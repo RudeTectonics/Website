@@ -519,7 +519,7 @@ export class Shell {
       });
       ul.append(el('li', {}, chapterBtn));
       for (const p of VISIBLE_PROJECTS.filter((q) => q.chapter === c.id)) {
-        const b = el('button', { type: 'button' }, el('span', { class: 'nm', text: p.info.name }), el('span', { class: 'ty', text: p.status === 'placeholder' ? `${p.info.typology} · placeholder` : p.info.typology }));
+        const b = el('button', { type: 'button' }, el('span', { class: 'nm', text: p.info.name }), el('span', { class: 'ty', text: p.status === 'placeholder' ? `${p.info.typology} · placeholder` : p.status === 'professional' ? `${p.info.typology} · professional project` : p.info.typology }));
         b.addEventListener('click', () => {
           this.closeOverlay();
           this.hooks.openProject(p.id);

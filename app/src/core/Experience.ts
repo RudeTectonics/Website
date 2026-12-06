@@ -513,7 +513,7 @@ export class Experience {
     };
     for (const lm of this.city.landmarks.values()) {
       const pl = lm.project;
-      push(pl.id, pl.info.name, pl.status === 'placeholder' ? `${pl.info.typology} · placeholder` : pl.info.typology, lm.anchor, lm.project.chapter === 'residential' ? 70 : 150);
+      push(pl.id, pl.info.name, pl.status === 'placeholder' ? `${pl.info.typology} · placeholder` : pl.status === 'professional' ? `${pl.info.typology} · reconstruction` : pl.info.typology, lm.anchor, lm.project.chapter === 'residential' ? 70 : 150);
     }
     if (this.rig.routeId === 'boulevard') push('__lane', 'Residential Lane', 'Side street', LANE_ANCHOR, 130, true);
     this.shell.updateLabels(list);

@@ -345,8 +345,11 @@ class Grower {
   }
 }
 
-function growSpecies(kind: Exclude<TreeKind, 'cypress'>, seed: number): { wood: BufferGeometry; leaves: BufferGeometry } {
-  const sp = SPECIES[kind];
+function growSpecies(kind: Exclude<TreeKind, 'cypress'>, seed: number, detail = 1): { wood: BufferGeometry; leaves: BufferGeometry } {
+  const full = SPECIES[kind];
+  // fewer cards, each larger, so the crown keeps its coverage and silhouette
+  const cards = Math.max(3, Math.round(full.cards * detail));
+  const sp: Species = { ...full, cards, cardSize: full.cardSize * Math.min(1.45, Math.sqrt(full.cards / cards)) };
   const g = new Grower(sp, mulberry32(seed));
   g.grow();
   return g.build(sp.leafTint);
@@ -447,7 +450,7 @@ function shrub(seed: number): BufferGeometry {
 export class Landscape {
   private meshes: InstancedMesh[] = [];
 
-  constructor(scene: Scene, spots: TreeSpot[], plants: PlantSpot[], density: number) {
+  constructor(scene: Scene, spots: TreeSpot[], plants: PlantSpot[], density: number, leafDetail = 1) {
     const rnd = mulberry32(77);
     const keep = spots.filter(() => rnd() < density + 0.0001);
     const bark = (t: [number, number, number]) => new MeshStandardMaterial({ color: new Color(...t).multiplyScalar(0.42), roughness: 0.94 });
@@ -470,7 +473,7 @@ export class Landscape {
       for (let v = 0; v < variants; v++) {
         const sub = list.filter((_, i) => i % variants === v);
         if (!sub.length) continue;
-        const geo = kind === 'cypress' ? growCypress(100 + v * 17) : growSpecies(kind, 200 + v * 31 + kind.length * 7);
+        const geo = kind === 'cypress' ? growCypress(100 + v * 17) : growSpecies(kind, 200 + v * 31 + kind.length * 7, leafDetail);
         const fol = new InstancedMesh(geo.leaves, leafMats[kind], sub.length);
         const tr = new InstancedMesh(geo.wood, woodMat, sub.length);
         sub.forEach((s, i) => {

@@ -53,6 +53,9 @@ function engrave(p: Project): CanvasTexture {
   if (p.status === 'placeholder') {
     ctx.globalAlpha = 0.5;
     track('PLACEHOLDER STUDY', 56, c.height - 110, 18, 400, 6);
+  } else if (p.status === 'professional') {
+    ctx.globalAlpha = 0.5;
+    track('APPROXIMATE RECONSTRUCTION', 56, c.height - 110, 16, 400, 5);
   }
   ctx.globalAlpha = 0.45;
   track('PARALLAX', 56, c.height - 64, 18, 400, 8);

@@ -11,6 +11,10 @@ export interface QualityProfile {
   waterResolution: number;
   bloom: boolean;
   treeDensity: number;
+  /** leaf cards per tree, as a fraction of the species' full count (fewer, larger cards on slower devices) */
+  leafDetail: number;
+  /** radial detail of the figures */
+  figureDetail: number;
   figures: number;
   textureSize: number;
   anisotropy: number;
@@ -35,11 +39,11 @@ export function profileFor(tier: QualityTier): QualityProfile {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   switch (tier) {
     case 'low':
-      return { tier, pixelRatio: Math.min(dpr, 1.25), shadowMap: 1024, msaa: 0, waterReflections: false, waterResolution: 256, bloom: true, treeDensity: 0.5, figures: 18, textureSize: 512, anisotropy: 2 };
+      return { tier, pixelRatio: Math.min(dpr, 1.25), shadowMap: 1024, msaa: 0, waterReflections: false, waterResolution: 256, bloom: true, treeDensity: 0.5, leafDetail: 0.5, figureDetail: 0.55, figures: 18, textureSize: 512, anisotropy: 2 };
     case 'medium':
-      return { tier, pixelRatio: Math.min(dpr, 1.5), shadowMap: 2048, msaa: 4, waterReflections: true, waterResolution: 512, bloom: true, treeDensity: 0.8, figures: 34, textureSize: 1024, anisotropy: 4 };
+      return { tier, pixelRatio: Math.min(dpr, 1.5), shadowMap: 2048, msaa: 4, waterReflections: true, waterResolution: 512, bloom: true, treeDensity: 0.8, leafDetail: 1, figureDetail: 1, figures: 34, textureSize: 1024, anisotropy: 4 };
     default:
-      return { tier, pixelRatio: dpr, shadowMap: 4096, msaa: 4, waterReflections: true, waterResolution: 1024, bloom: true, treeDensity: 1, figures: 48, textureSize: 1024, anisotropy: 8 };
+      return { tier, pixelRatio: dpr, shadowMap: 4096, msaa: 4, waterReflections: true, waterResolution: 1024, bloom: true, treeDensity: 1, leafDetail: 1, figureDetail: 1, figures: 48, textureSize: 1024, anisotropy: 8 };
   }
 }
 

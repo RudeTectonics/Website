@@ -1,17 +1,68 @@
 # PARALLAX — Project Status
 
-**Phase 1: cinematic architectural prototype. Built on the development branch, not deployed.**
+**Phase 1.1: visual engine refactor, new opening and the Javits Center pilot. Built on the development branch, not
+deployed.**
 
 | | |
 |---|---|
-| Development branch | `claude/gracious-bell-8w3rmi` |
+| Development branch | `claude/gracious-bell-8w3rmi` (Phase 1 and Phase 1.1 commits) |
 | Production branch | `main`, **unchanged** (still at `5b14e38 Update CNAME`) |
 | Live site (parallaxla.com) | **Unchanged.** It still serves the original root `index.html`. Nothing has been published. |
 | `CNAME` | Unchanged at the repository root (`parallaxla.com`). The build copies it into `dist/CNAME` and fails if it is missing. |
-| DNS, GitHub Pages settings | Not touched |
+| DNS, GitHub Pages settings, deployment workflows | Not touched; the deploy template stays inactive |
 | Last updated | December 2026 |
 
-## 1. What Phase 1 delivers
+## Phase 1.1 summary
+
+| Workstream | State |
+|---|---|
+| A. Repository audit, reference analysis, project inventory | Done: `VISUAL_REFERENCE_MATRIX.md`, `PROJECT_INVENTORY.md`, `app/src/content/portfolio.json` (20 records from the architect's Project List and Portfolio; nothing invented; discrepancies recorded) |
+| B. Unified sunset → blue-hour environment | Done. One configuration (`app/src/config/environment.ts`): the walk runs from about 5.5° solar elevation at the Meridian Wall to about −7° (blue hour, never full night) at the Museum. CC0 HDRI image-based light, authored dusk sky with drifting cloud, warm 2700–3500 K interiors |
+| B. Materials | Done: macro-variation against tiling on every large surface; interior-mapped rooms behind glazing (ceilings, back walls, light fittings, tenancy-zoned occupancy) instead of flat lit panels |
+| C. Landscape | Done: recursively grown trees (canopy, pine, olive, maple; spindle cypress), three variants per species, wind; grasses and shrubs in designed beds |
+| C. People | **Improved, not photoreal.** Articulated procedural figures (walking, standing, seated, in groups) replace the capsules. Licensed photoreal people were not available without a paid library; see `ASSET_REGISTER.md` §3.1 |
+| C. Water and atmosphere | Done: calmer planar reflections, exponential fog graded with the sky, stars appearing in blue hour |
+| D. New opening (about 31 s, states A–E) | Done: the slit in darkness → the city drawn in lines of light from the slit → the sundial and the Threshold → release to the boulevard at dusk → PARALLAX title and handoff. Skip (button, Space or Enter), reduced-motion version, deterministic timing |
+| E. Javits Center pilot | Done as an **approximate reconstruction**: exterior, atrium (simplified), rooftop (simplified); info panel with sourced facts, contributions as a team member, project team, sources. See `ARCHITECTURAL_MODELING_STANDARD.md` §6 |
+| E. Data-driven registration | Done: a project is registered in `app/src/content/projects.ts` (parcel, reserve, viewpoints, disclosure, portfolio record) without engine changes |
+| F. Tests, measurements, documents | Done: `PHASE_1_1_TEST_REPORT.md`, before/after screenshots in `documentation/screenshots/phase-1-1/` |
+
+Superseded from Phase 1: the morning-to-night progression, the 48 s sunrise orbit, the Hall Study and Drum Study
+placeholders (their site is now the Javits Center). `DESIGN_BIBLE.md` Part III records the new rules.
+
+### How to preview Phase 1.1
+
+```bash
+npm install
+npm run dev
+```
+
+New debug parameter: `?elev=2` fixes the solar elevation in degrees (−7.5 to 60) instead of following the walk.
+The others are listed in §2 below. A private browser preview link was supplied in the conversation; it is not a
+publication of the site.
+
+### Awaiting the architect's approval before any publication
+
+- The 20 portfolio records and the Javits text: facts, the wording of contributions, the project team list.
+- Which projects to model next, and in what order (`PROJECT_INVENTORY.md` proposes one).
+- Photographs and drawings for the Javits panel (none is shown until approved and licensed).
+- A licensed scanned-people library, if photoreal figures are wanted (paid; needs approval).
+- Narration (none written).
+
+### Phase 1.1 known issues
+
+1. The boulevard at sunset is in the shade of the western blocks and reads dim on the first approach; the sunlit
+   faces are on the far sides of the buildings.
+2. Javits: the exhibition halls, ballroom and meeting rooms are not modelled; the atrium and the roof are
+   simplified and labelled so. Heights and spans are estimated.
+3. People are articulated but not photoreal (no faces, simple clothing).
+4. Performance on a real GPU, Safari, real touch devices and screen readers is unverified (see the test report).
+
+---
+
+# Phase 1 record (December 2026)
+
+## 1. What Phase 1 delivered
 
 | Area | State |
 |---|---|

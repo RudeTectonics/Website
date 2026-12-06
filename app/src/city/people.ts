@@ -78,8 +78,11 @@ function lathe(profile: Array<[number, number]>, depth: number, segs = 14): Buff
 
 type Wardrobe = 'suit' | 'dress' | 'coat';
 
-function figure(w: Wardrobe): BufferGeometry {
+/** detail 1 = full; lower values reduce the radial segments (the silhouette at walking distance barely changes) */
+function figure(w: Wardrobe, detail = 1): BufferGeometry {
   const parts: BufferGeometry[] = [];
+  const n = (full: number, min: number) => Math.max(min, Math.round(full * detail));
+  const ls = n(8, 5);
   const broad = w === 'dress' ? 0.9 : 1;
   // torso: hips → waist → chest → shoulders (lathe, flattened front to back)
   const torso = lathe(
@@ -95,20 +98,21 @@ function figure(w: Wardrobe): BufferGeometry {
       [0.0, 1.5],
     ],
     0.68,
+    n(14, 8),
   );
   parts.push(tag(torso, P.body, Z.top));
   // neck and head (head ≈ 0.233 m tall, 7.5 heads)
-  parts.push(tag(limb(0.052, 0.047, 1.47, 1.56, 0), P.body, Z.skin));
-  const head = new SphereGeometry(0.1, 16, 12);
+  parts.push(tag(limb(0.052, 0.047, 1.47, 1.56, 0, ls), P.body, Z.skin));
+  const head = new SphereGeometry(0.1, n(16, 10), n(12, 7));
   head.scale(0.88, 1.16, 1.0);
   head.translate(0, 1.64, 0.008);
   parts.push(tag(head, P.body, Z.skin));
-  const hair = new SphereGeometry(0.106, 14, 10, 0, Math.PI * 2, 0, Math.PI * (w === 'dress' ? 0.72 : 0.5));
+  const hair = new SphereGeometry(0.106, n(14, 9), n(10, 6), 0, Math.PI * 2, 0, Math.PI * (w === 'dress' ? 0.72 : 0.5));
   hair.scale(0.9, 1.1, 1.02);
   hair.translate(0, 1.655, -0.006);
   parts.push(tag(hair, P.body, Z.hair));
   if (w === 'dress') {
-    const long = new CylinderGeometry(0.085, 0.1, 0.26, 12, 1, true, Math.PI * 0.5, Math.PI);
+    const long = new CylinderGeometry(0.085, 0.1, 0.26, n(12, 7), 1, true, Math.PI * 0.5, Math.PI);
     long.translate(0, 1.5, -0.03);
     parts.push(tag(long, P.body, Z.hair));
   }
@@ -119,19 +123,19 @@ function figure(w: Wardrobe): BufferGeometry {
   ] as const) {
     const x = side * J.hipX;
     const legZone = w === 'dress' ? Z.skin : Z.bottom;
-    parts.push(tag(limb(0.088, 0.064, J.knee, J.hip + 0.02, x), thigh, w === 'dress' ? Z.bottom : Z.bottom));
-    parts.push(tag(limb(0.062, 0.042, 0.09, J.knee + 0.02, x), shin, legZone));
-    const shoe = new SphereGeometry(0.06, 10, 6);
+    parts.push(tag(limb(0.088, 0.064, J.knee, J.hip + 0.02, x, ls), thigh, w === 'dress' ? Z.bottom : Z.bottom));
+    parts.push(tag(limb(0.062, 0.042, 0.09, J.knee + 0.02, x, ls), shin, legZone));
+    const shoe = new SphereGeometry(0.06, n(10, 6), n(6, 4));
     shoe.scale(0.82, 0.62, 2.05);
     shoe.translate(x, 0.045, 0.045);
     parts.push(tag(shoe, shin, Z.shoe));
   }
   // skirt / coat hem hangs from the hips (rides with the body)
   if (w === 'dress') {
-    const skirt = lathe([[0.16, 0.9], [0.19, 0.72], [0.23, 0.52], [0.0, 0.52]], 0.8);
+    const skirt = lathe([[0.16, 0.9], [0.19, 0.72], [0.23, 0.52], [0.0, 0.52]], 0.8, n(14, 8));
     parts.push(tag(skirt, P.body, Z.bottom));
   } else if (w === 'coat') {
-    const coat = lathe([[0.165, 0.9], [0.19, 0.7], [0.21, 0.45], [0.0, 0.45]], 0.74);
+    const coat = lathe([[0.165, 0.9], [0.19, 0.7], [0.21, 0.45], [0.0, 0.45]], 0.74, n(14, 8));
     parts.push(tag(coat, P.body, Z.top));
   }
   // arms: upper arm at the shoulder, forearm and hand at the elbow
@@ -140,9 +144,9 @@ function figure(w: Wardrobe): BufferGeometry {
     [1, P.upperR, P.foreR],
   ] as const) {
     const x = side * J.shoulderX * broad;
-    parts.push(tag(limb(0.047, 0.056, J.elbow, J.shoulder + 0.02, x), upper, Z.top));
-    parts.push(tag(limb(0.036, 0.044, 0.86, J.elbow + 0.02, x), fore, w === 'dress' ? Z.skin : Z.top));
-    const hand = new SphereGeometry(0.042, 8, 6);
+    parts.push(tag(limb(0.047, 0.056, J.elbow, J.shoulder + 0.02, x, ls), upper, Z.top));
+    parts.push(tag(limb(0.036, 0.044, 0.86, J.elbow + 0.02, x, ls), fore, w === 'dress' ? Z.skin : Z.top));
+    const hand = new SphereGeometry(0.042, n(8, 5), n(6, 4));
     hand.scale(0.7, 1.35, 0.95);
     hand.translate(x, 0.8, 0);
     parts.push(tag(hand, fore, Z.skin));
@@ -247,7 +251,7 @@ export class People {
   private up = new Vector3(0, 1, 0);
   private timeU = { value: 0 };
 
-  constructor(scene: Scene, walks: Walk[], stations: Station[], count: number) {
+  constructor(scene: Scene, walks: Walk[], stations: Station[], count: number, detail = 1) {
     const rnd = mulberry32(2024);
     const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0 });
     mat.onBeforeCompile = (sh) => skin(sh, this.timeU, true);
@@ -274,7 +278,7 @@ export class People {
     for (const w of wardrobes) {
       const list = assign.filter((a) => a.w === w);
       if (!list.length) continue;
-      const geo = figure(w);
+      const geo = figure(w, detail);
       const n = list.length;
       const gait = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
       const cols = { cTop: new Float32Array(n * 3), cBot: new Float32Array(n * 3), cSkin: new Float32Array(n * 3), cHair: new Float32Array(n * 3) };

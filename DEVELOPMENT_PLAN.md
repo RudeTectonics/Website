@@ -42,15 +42,19 @@ No paid services, API keys or servers are used.
 
 ```
 main.ts                 bootstrap: capability check → UI shell → Experience (or the accessible fallback)
-config/                 experience.ts (site constants, journey, timings) · quality.ts (tiers + adaptive resolution)
+config/                 experience.ts (site constants, timings) · environment.ts (the dusk: every light and atmosphere
+                        parameter by solar elevation; the journey) · quality.ts (tiers + adaptive resolution)
 core/                   Experience.ts (state machine, loop) · Pipeline.ts (renderer, composer, grade) · math.ts · events.ts
-lighting/               solar.ts (sun position, sundial geometry) · TimeOfDay.ts (sky, sun, IBL, fog, stars, night)
-materials/              textures.ts (procedural maps) · library.ts (shared PBR materials, night emissive) · uv.ts
+lighting/               solar.ts (sun position, sundial geometry) · TimeOfDay.ts (dusk sky, sun/afterglow, HDRI IBL, fog)
+materials/              textures.ts (procedural maps) · library.ts (shared PBR materials, interior levels) · uv.ts ·
+                        surface.ts (shader layers: macro variation, interior-mapped glazing)
 architecture/           kit.ts (merged-geometry builder) · generators/* (one file per family) · registry.ts
-city/                   masterplan.ts (axis, chapters, parcels, routes) · City.ts · landscape.ts · people.ts ·
-                        streetlights.ts · context.ts (distant skyline, mountains) · signage.ts
+city/                   masterplan.ts (axis, chapters, parcels, routes) · City.ts · landscape.ts (grown trees, planting) ·
+                        people.ts (articulated figures) · wireframe.ts (opening's drawn city) · streetlights.ts ·
+                        context.ts (distant skyline, mountains) · signage.ts
 camera/                 Route.ts · CameraRig.ts (follow, look, transit) · Input.ts · OpeningSequence.ts
-content/                projects.ts (all project data, placeholders) · narration.ts (owner-supplied cues; empty)
+content/                projects.ts (all project data and registration) · portfolio.json (normalised portfolio registry)
+                        · narration.ts (owner-supplied cues; empty)
 museum/                 collections.ts (galleries model) · installations/cube.ts (reserved framework)
 audio/                  AudioEngine.ts (buses, zones, narration, captions) · synth.ts (procedural sound)
 ui/                     Shell.ts and components · styles.css
@@ -58,10 +62,11 @@ ui/                     Shell.ts and components · styles.css
 
 **Data flow.** `masterplan` defines the space, `projects` fill the parcels, `registry` turns a project into geometry
 (a generator or a GLB), and `City` assembles everything. `CameraRig` walks the routes. Route progress drives
-`TimeOfDay`, the audio zones and the UI chapter.
+the solar elevation (`config/environment.ts` → `TimeOfDay`), the audio zones and the UI chapter.
 
 **Expansion paths (no restructuring needed):**
-- *New project*: add an entry to `content/projects.ts`.
+- *New project*: add an entry to `content/projects.ts`. A professional project also needs a `portfolio.json`
+  record, viewpoints and a disclosure; follow `ARCHITECTURAL_MODELING_STANDARD.md`.
 - *New typology*: add a generator in `architecture/generators/` and register it.
 - *New neighbourhood*: add a route and parcels to `masterplan.ts`. Side streets are generic.
 - *Real model*: set `model: 'models/<name>.glb'`. The model is lazy-loaded by distance, and the generator stays as a
@@ -100,8 +105,9 @@ ui/                     Shell.ts and components · styles.css
 
 | Phase | Scope | State |
 |---|---|---|
-| **1. Foundation and cinematic prototype** | Architecture, opening sequence, Meridian Wall, True North and sundial, camera, boulevard, representative buildings, controls, the morning-to-night light, museum exterior, identity and UI | **Prototype complete, awaiting review (see `PROJECT_STATUS.md`)** |
-| 2. Project integration | Real projects replace placeholders, project experiences, richer signage, expand neighbourhoods, material realism (scanned textures) | Planned |
+| 1. Foundation and cinematic prototype | Architecture, opening sequence, Meridian Wall, True North and sundial, camera, boulevard, representative buildings, controls, the morning-to-night light, museum exterior, identity and UI | Complete; reviewed by the architect |
+| **1.1 Visual engine refactor, cinematic opening, Javits pilot** | One dusk (sunset → blue hour) with HDRI light; interior-mapped glazing; Salk concrete and macro variation; grown trees and designed planting; articulated people; new opening (states A–E); portfolio registry (20 projects); data-driven registration; Javits Center reconstruction with exterior, atrium and rooftop | **Built, awaiting review (see `PROJECT_STATUS.md`, `PHASE_1_1_TEST_REPORT.md`)** |
+| 2. Project integration | The remaining 19 portfolio projects (after the architect approves the registry and supplies models or imagery), real projects replace placeholders, project experiences, richer signage, expand neighbourhoods, material realism (scanned textures) | Planned |
 | 3. Museum and art | Museum interiors (code-split scene), gallery navigation, artwork integration, experimental installations | Planned |
 | 4. Advanced immersion | Owner narration, sound design with recorded stems, interactive interiors, more transitions | Planned |
 | 5. AI integration | Controlled generation workflow (draft → review → approve), new neighbourhoods, personalised Cube | Planned. **Needs server-side design (§8)** |

@@ -396,7 +396,7 @@ export class City {
       add(x + 8, -438.5, 0.95, (x / 16) % 2 < 1 ? 'olive' : 'maple');
     }
     for (let x = 36; x <= 280; x += 2.2) for (const z of [-418.6, -441.4]) if (rnd() < 0.75) plant(x, z, 0.75, rnd() < 0.5 ? 'grass' : 'shrub');
-    this.landscape = new Landscape(this.scene, T, P, this.q.treeDensity);
+    this.landscape = new Landscape(this.scene, T, P, this.q.treeDensity, this.q.leafDetail);
   }
 
   private buildLights(): void {
@@ -510,7 +510,7 @@ export class City {
       at(-48, 52, 2, 40.12);
     }
     this.group.add(b.build('benches', { cast: true, receive: true }));
-    this.people = new People(this.scene, walks, st, this.q.figures + extra);
+    this.people = new People(this.scene, walks, st, this.q.figures + extra, this.q.figureDetail);
   }
 
   // ---------------------------------------------------------------- frame update
@@ -520,7 +520,7 @@ export class City {
     this.lights.setNight(env.night);
     this.signage.setNight(env.night);
     this.metropolis.emissiveIntensity = 0.02 + env.interiors * 2.2;
-    for (const s of this.spots) s.intensity = env.night * 520;
+    for (const s of this.spots) s.intensity = env.night * 950;
     // without planar reflections, a faint warm sheen stands in for the lit city mirrored at night
     if (!this.q.waterReflections) (this.water.material as MeshStandardMaterial).emissiveIntensity = env.night * 0.035;
     if (this.water instanceof Water) {

@@ -4,7 +4,9 @@
 
 This is the permanent creative direction for **parallaxla.com**. Every session, human or AI, must read it before
 changing the experience. Part I restates the brief the owner approved. Part II sets out the architectural and urban
-language created in Phase 1 to carry it out, and every later addition must follow it.
+language created in Phase 1 to carry it out, and every later addition must follow it. **Part III (Phase 1.1) revises
+the light, the opening, the materials, the landscape, the inhabitants and the presentation of real projects. Where
+Part III differs from Parts I and II, Part III governs.**
 
 ---
 
@@ -31,6 +33,9 @@ Explore monumental simplicity, mathematical order, surreal perspectives, organic
 release, controlled natural light and orchestrated architectural sequences. **Never reproduce a known building.**
 
 ### 4. Opening experience
+> *Superseded in its choreography by Part III §III.2. The principles below still hold; the orbit around the wall and
+> the sunrise do not.*
+
 - The visit begins in darkness, and sound is the first thing to arrive.
 - A narrow reveal of natural light follows.
 - A monumental exposed-concrete wall aligned with **True North** slowly appears. It speaks of architecture, time,
@@ -64,7 +69,10 @@ wood, reflective water and sculptural landscape. Use reveals, joints, structural
 **No generic low-poly, no cartoon, no artificial-looking materials.**
 
 ### 8. Light and time
-The journey runs from **morning → daylight → afternoon shadow → golden hour → night at the museum**. At night,
+> *Superseded by Part III §III.1: the city now lives in one continuous dusk, from the last sun at the wall to blue
+> hour at the museum. It never reaches full night.*
+
+~~The journey runs from **morning → daylight → afternoon shadow → golden hour → night at the museum**.~~ At night,
 architectural lighting reveals interiors, textures, landscape and reflections. Light is a design element, and every
 transition is smooth.
 
@@ -186,6 +194,8 @@ New side streets go at chapter transitions or at the midpoint of a chapter, neve
 No other colours enter the city. Colour comes from **light**, not paint.
 
 ### II.5 Light
+> *Revised by Part III §III.1.*
+
 - One sun, astronomically placed, with an atmospheric sky. Every building is lit by the same sky (image-based
   lighting regenerated as the sun moves).
 - Night is not darkness but **architectural lighting**: interiors glow warm (≈ 2700 K), slots and reveals are washed,
@@ -214,3 +224,82 @@ No other colours enter the city. Colour comes from **light**, not paint.
 5. Mark generated content `status: "draft"` with `source: "ai"`. Draft content is excluded from production builds
    until the owner sets `status: "approved"`.
 6. Never publish, never merge to `main` and never touch `CNAME` or Pages settings.
+
+---
+
+## Part III — Phase 1.1 revisions (December 2026)
+
+Phase 1.1 answered the architect's review of the prototype: stamped-looking concrete, cheap materials, stick figures,
+generic trees, no depth, an opening that lost tension circling the wall, and an overall "game" look. The standard is
+photoreal architectural visualisation, subtly surreal. Compilation is not acceptance: every change below was checked
+in rendered frames (see `PHASE_1_1_TEST_REPORT.md`).
+
+### III.1 One dusk (supersedes §8 and II.5)
+- The city lives in **one continuous sunset-to-blue-hour**. The sun stands about 5.5° above the western horizon at the
+  Meridian Wall, sets around the Forum and is about 7° below the horizon at the Museum. **Blue hour is the floor; the
+  experience never reaches full night.**
+- The equinox sun sets due west, so the last light passes through the Meridian Wall's east–west slit and lays a blade
+  of light on the plaza (the sunrise of Phase 1 becomes a sunset).
+- Everything is driven from the solar elevation through one file, `app/src/config/environment.ts`: sky, sun,
+  afterglow, image-based light, fog, exposure, bloom, interiors and street lights. Re-author the mood there, never in
+  the engine.
+- Image-based light comes from a real sunset sky (CC0 HDRI), rotated so its sun lies where the city's sun is, blended
+  toward an authored blue-hour sky as the sun sets. The visible sky is the physical sky with an authored dusk sky and a
+  slow, thin cloud field over it.
+- **Warm interiors against a cool dusk.** Interiors are 2700–3500 K and already lit at sunset. About 60 % of rooms
+  are lit, switched by floor plate and tenancy zone, never as a uniform grid. Rooms are traced in depth behind the
+  glass (ceiling fittings, floors, back walls), not painted on it.
+- Avoid: excessive bloom, saturation, neon, uniform windows, pitch-black surfaces, heavy fog, artificial reflections.
+
+### III.2 The opening (supersedes the choreography of §4)
+About 31 s, deterministic, skippable at any moment, replayable from the menu.
+
+| State | Time | What happens |
+|---|---|---|
+| A · Darkness | 0–6 s | Black, then a single vertical line of sunset light: the slit in the Meridian Wall, seen close with a long lens |
+| B · Discovery | 6–13 s | The architecture is drawn outward from the slit as lines of light (edges extracted from the real geometry), then resolves into concrete, stone and bronze. The wall and the sundial appear whole |
+| C · Compression | 13–20.5 s | Low past the gnomon and its long evening shadow, then into the Threshold: 34 m of concrete 12 m apart, the field of view narrowing |
+| D · Release | 20.5–27 s | Out of the Threshold the camera lifts and the lens widens: water channels, lit towers, trees, people, mountains in haze |
+| E · Title | 27–31 s | PARALLAX and the philosophy; the camera settles to eye level and hands over to walking |
+
+- The camera follows centripetal splines with eased timing and keyed field of view; it never rolls and never passes
+  through geometry. The wall is part of a sequence, no longer an object to orbit.
+- **Reduced motion:** five still compositions joined by fades replace the camera travel.
+- Narration, when supplied, is cued to the state boundaries. None is written.
+
+### III.3 Materials
+- Concrete follows the Salk standard: warm grey-beige, restrained variation, 1.8 × 0.9 m formwork panels with
+  V-groove joints, pour lines, lead-plugged tie holes, refined edges, minimal weathering.
+- Repetition is broken in the shader with world-space macro variation (building-scale tone and roughness, per-panel
+  tone, faint vertical weathering, darker feet of walls) measured in metres.
+- New materials: brushed aluminium, dark steel, white-painted steel, mullion metal, clear transparent glass, damp
+  paving, soil and clipped hedge.
+
+### III.4 Landscape
+- Trees are grown: recursive branching structures with leaf cards, three variants per species, instanced. Species:
+  London plane (boulevard), Italian cypress (garden allée, museum water's edge), umbrella pine (Forum and garden),
+  olive (Meridian grove, terraces), Japanese maple (garden beds, lane).
+- Understorey: ornamental grasses and low shrubs in designed beds and hedgerows. Never scattered.
+- The western field stays open so the low sun reaches the wall.
+
+### III.5 Inhabitants
+- Proportioned (7.5-head canon), clothed, articulated figures: walking with knee and elbow motion, standing in
+  conversation, seated on benches, inside the Javits atrium and on its roof. Three wardrobes, varied skin tones and
+  colours, no faces, no identities.
+- Licensed scanned people would be better; none could be obtained without a purchase (see `ASSET_REGISTER.md`).
+  **Never revert to stick figures.**
+
+### III.6 Professional projects
+- A new category sits beside the placeholder studies and the site architecture: **professional projects**, the
+  architect's real work, shown as **approximate reconstructions in the fictional city**. Facts come only from the
+  normalised registry `app/src/content/portfolio.json`, which records sources, verification and discrepancies.
+- A professional project says so on its sign, label and panel; states that it is an approximate reconstruction; lists
+  the architect's contributions **as a member of the project team** (never sole authorship) and the project team;
+  and keeps reconstructions and photographs distinct. Unfinished environments are labelled "simplified".
+- Personal contact details from the portfolio are never displayed or committed.
+- The Javits Center expansion is the pilot (Forum, west side). The Museum remains the culmination.
+
+### III.7 Registration and modelling
+- Every project is registered as data: generator or model, parcel or placement, reserved site, viewpoints (exterior,
+  interior, roof), disclosure, loading priority. The engine holds no project-specific logic.
+- See `ARCHITECTURAL_MODELING_STANDARD.md` for how a project is modelled, documented and registered.
