@@ -11,7 +11,7 @@ import { clamp, smoothstep } from '../core/math';
  *   E    particles  +5–10.5  The letters fragment left to right into graphite dust, which disperses around the
  *                            visitor and then travels to the city's own edges (fx/EdgeCapture) — the dust
  *                            draws the city.
- *   F    revelation +10–20   The drawing becomes real: a wavefront spreads from the boulevard to the horizon
+ *   F    revelation +10–20.5 The drawing becomes real: a wavefront spreads from the boulevard to the horizon
  *                            (surfaces appear as white model, then materials, then light); the sky rises out of
  *                            the dark; the camera, held on a wide composed view, descends to eye level at the
  *                            head of the boulevard, where the walk begins.
@@ -108,10 +108,12 @@ export class Intro {
     if (this.reduced) return this.updateReduced(r, camera, done);
 
     // camera: held on the wide view with a slow push through the dust, then the descent
-    const desc = ease((r - 14.0) / 6.2);
+    // 7.5 s for the descent: a quintic over L metres in T seconds peaks at 5.77·L/T², so a longer T reads as a
+    // crane move rather than a drop
+    const desc = ease((r - 13.0) / 7.5);
     if (desc <= 0) {
       const fwd = GRAND_VIEW.target.clone().sub(GRAND_VIEW.pos).normalize();
-      this.push.copy(GRAND_VIEW.pos).addScaledVector(fwd, 5 * smoothstep(-0.5, 14, r) - 5);
+      this.push.copy(GRAND_VIEW.pos).addScaledVector(fwd, 5 * smoothstep(-0.5, 13, r) - 5);
       camera.position.copy(this.push);
       camera.quaternion.copy(this.qA);
     } else {

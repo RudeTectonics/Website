@@ -413,7 +413,9 @@ export class MaterializeController {
     const { far, near, floor, latch, hysteresis } = e.opts;
     let t = floor + (1 - floor) * smoothstep(far, near, d);
     if (latch) t = Math.max(t, e.peak);
-    else if (t < e.m) t = Math.max(t, floor + (1 - floor) * smoothstep(far + hysteresis, near + hysteresis, d));
+    // receding (unlatched): follow the curve shifted outward by the hysteresis distance, but never above the
+    // current state, so a small step back holds the building where it is instead of flickering
+    else if (t < e.m) t = Math.min(e.m, Math.max(t, floor + (1 - floor) * smoothstep(far + hysteresis, near + hysteresis, d)));
     return t;
   }
 

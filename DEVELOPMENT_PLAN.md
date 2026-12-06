@@ -57,12 +57,16 @@ world/   (Phase 1.2)    heightfield.ts (terrain height, house platforms, road be
 architecture/           kit.ts (merged-geometry builder) · generators/museum.ts (in use) · other generators (fallback)
 city/                   masterplan.ts (districts, routes, parcels, chapters) · routePath.ts (the one route geometry: camera, grading, road) · City.ts (assembly) · streetlights.ts · signage.ts
 camera/                 Route.ts (arc-length routes) · Flight.ts (planned flights) · CameraRig.ts · Input.ts ·
-                        OpeningSequence.ts (five sequences)
+                        Intro.ts (Phase 1.3 opening D–F: identity, particles, revelation, descent)
+fx/      (Phase 1.3)    Materialize.ts (reveal layer in every material, sketch lines, sketch-to-reality controller) ·
+                        ParticleField.ts (GPU particle field, seven states) · EdgeCapture.ts (the city's lines as
+                        particle targets)
 content/                projects.ts · destinations.ts (navigation registry) · portfolio.json · narration.ts (empty)
 museum/                 collections.ts · installations/cube.ts (reserved)
 audio/                  AudioEngine.ts · synth.ts
-ui/                     Shell.ts (HUD, district bar, panels, index, text edition) · styles.css
-tools/blender/          offline asset scripts (see its README) · tools/assets/ (CC0 downloaders)
+ui/                     Shell.ts (HUD, district bar, panels, index, text edition) · Film.ts (opening film player) · styles.css
+tools/blender/          offline asset scripts (see its README) · tools/assets/ (CC0 downloaders, sky encoder)
+tools/cinematic/        (Phase 1.3) offline drawing film: Blender Cycles + numpy + ffmpeg (see its README)
 ```
 
 **Data flow.** `masterplan` defines the districts, routes and parcels; `heightfield` the ground; `projects` fill the
@@ -82,7 +86,7 @@ field. Position drives the solar elevation (`config/environment.ts` → `TimeOfD
 
 ## 4. Experience state machine
 
-`boot → entry (choose sound) → opening (≈42 s, skippable) → explore ⇄ (panel | index | settings | transit)`
+`boot → entry (choose sound) → opening (film 16 s + real time 20.5 s, skippable) → explore ⇄ (panel | index | settings | transit)`
 
 - **Explore**: the camera follows a route at progress *s* with a critically damped spring (natural acceleration).
   Input changes the target *s*. Look offsets ease back toward the path direction only while the visitor moves.
@@ -113,7 +117,8 @@ field. Position drives the solar elevation (`config/environment.ts` → `TimeOfD
 |---|---|---|
 | 1. Foundation and cinematic prototype | Architecture, opening sequence, Meridian Wall, True North and sundial, camera, boulevard, representative buildings, controls, the morning-to-night light, museum exterior, identity and UI | Complete; reviewed by the architect |
 | 1.1 Visual engine refactor, cinematic opening, Javits pilot | One dusk (sunset → blue hour) with HDRI light; interior-mapped glazing; Salk concrete and macro variation; grown trees and designed planting; articulated people; new opening (states A–E); portfolio registry (20 projects); data-driven registration; Javits Center reconstruction with exterior, atrium and rooftop | Built; superseded by 1.2 |
-| **1.2 World engine, master plan, cinematic navigation** | Metropolitan master plan (Projects Boulevard, Downtown, Hillside, Museum); terrain; Blender asset pipeline; photographic materials; CC0 vegetation; new five-sequence opening; flights and the district bar; Javits entrance corrected; placeholders and procedural people removed | **Built, awaiting review (see `PHASE_1_2_TEST_REPORT.md`)** |
+| 1.2 World engine, master plan, cinematic navigation | Metropolitan master plan (Projects Boulevard, Downtown, Hillside, Museum); terrain; Blender asset pipeline; photographic materials; CC0 vegetation; new five-sequence opening; flights and the district bar; Javits entrance corrected; placeholders and procedural people removed | Built; superseded by 1.3 |
+| **1.3 Imagination to reality** | Drawing film (Blender Cycles, no hand); particle typography that draws the city; sketch-to-reality engine (Javits first); photographed permanent sunset; calmer concrete, travertine paving; production document `PHASE_1_3_PRODUCTION.md` | **Built, awaiting review (see `PHASE_1_3_TEST_REPORT.md`)** |
 | 2. Project integration | The remaining 19 portfolio projects (after the architect approves the registry and supplies models or imagery), real projects replace placeholders, project experiences, richer signage, expand neighbourhoods, material realism (scanned textures) | Planned |
 | 3. Museum and art | Museum interiors (code-split scene), gallery navigation, artwork integration, experimental installations | Planned |
 | 4. Advanced immersion | Owner narration, sound design with recorded stems, interactive interiors, more transitions | Planned |

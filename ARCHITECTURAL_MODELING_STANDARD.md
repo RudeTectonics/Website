@@ -96,6 +96,24 @@ The city transforms viewpoints into world space, places people inside and on the
 adds the sign, the label and the panel. Visiting an interior or a roof is a cut through darkness (a flight would pass
 through walls); the exterior is reached by the usual eased flight.
 
+### 5.1 Sketch to reality (Phase 1.3)
+
+A building can arrive as a drawing and become real as the visitor approaches (`fx/Materialize.ts`,
+`PHASE_1_3_PRODUCTION.md` §4). Registration is one call, made after the building's geometry exists:
+
+```ts
+materialize.register('javits', frame, scene, { far: 185, near: 38, latch: true, rate: 0.28 });
+```
+
+The engine derives the drawing from the model's own feature edges, so **no separate drawing is authored and no
+geometry is invented for it**: what is drawn is exactly what is modelled. Requirements for a model to read well:
+
+- Closed, clean feature edges (no co-planar slivers): the drawing shows every crease sharper than 28°.
+- Repeated elements (mullions, louvres) as real geometry, since they become the hatching of the drawing.
+- At most about 40 000 edge segments after merging; beyond that the shortest are dropped.
+- Leaves and other alpha-tested materials skip the white-model stage automatically.
+- At most eight buildings can be registered at once (shader volumes); the choice is editorial.
+
 ## 6. The Javits Center pilot
 
 ### 6.1 Sources consulted
@@ -162,7 +180,15 @@ Cycles previews were compared with the portfolio photograph for composition (not
 - Approved photographs were not supplied, so none is shown. The panel says so.
 - The label on the sign, the panel and the text edition reads "approximate reconstruction".
 
-### 6.5 Viewpoints
+### 6.5 Sketch to reality (Phase 1.3)
+
+Javits is the first building registered with the sketch-to-reality engine: a graphite drawing beyond 185 m, a white
+model, then its materials, fully real within 38 m; once real it stays real (departure latch), and replay returns it to
+the drawing. **Its geometry was not changed in Phase 1.3.** The drawing and the white model show the Phase 1.2
+reconstruction exactly, including its approximations (§6.3, §6.4): the estimated dimensions, the schematic roof and
+the entrance as corrected in §6.2. No entrance geometry was added or invented.
+
+### 6.6 Viewpoints
 
 | Viewpoint | Kind | Completeness |
 |---|---|---|
@@ -179,4 +205,5 @@ Cycles previews were compared with the portfolio photograph for composition (not
 - [ ] Components separated; materials from the library; repeated elements instanced
 - [ ] Each viewpoint rendered and inspected at dusk; nothing visible through gaps; no camera clipping
 - [ ] Unfinished environments labelled "simplified" or withheld
-- [ ] Console free of errors; frame time measured (see `PHASE_1_2_TEST_REPORT.md`)
+- [ ] Console free of errors; frame time measured (see `PHASE_1_3_TEST_REPORT.md`)
+- [ ] If registered for sketch to reality: drawing, white model and materialising states inspected (§5.1)

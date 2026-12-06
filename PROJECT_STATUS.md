@@ -1,17 +1,39 @@
 # PARALLAX — Project Status
 
-**Phase 1.2: photorealistic world engine (pipeline), urban master plan and cinematic navigation. Built on the
-development branch, not deployed. The visual quality target was not fully reached; see
-`PHASE_1_2_TEST_REPORT.md` §0 and §7.**
+**Phase 1.3: imagination to reality — a drawing film, particle typography that draws the city, the
+sketch-to-reality engine (Javits first) and a photographed permanent sunset. Built on the development branch, not
+deployed. See `PHASE_1_3_TEST_REPORT.md` and `PHASE_1_3_PRODUCTION.md`.**
 
 | | |
 |---|---|
-| Development branch | `claude/gracious-bell-8w3rmi` (Phase 1, 1.1 and 1.2 commits) |
+| Development branch | `claude/gracious-bell-8w3rmi` (Phase 1 to 1.3 commits) |
 | Production branch | `main`, **unchanged** (still at `5b14e38 Update CNAME`) |
 | Live site (parallaxla.com) | **Unchanged.** It still serves the original root `index.html`. Nothing has been published. |
 | `CNAME` | Unchanged at the repository root (`parallaxla.com`). The build copies it into `dist/CNAME` and fails if it is missing. |
 | DNS, GitHub Pages settings, deployment workflows | Not touched; the deploy template stays inactive |
 | Last updated | December 2026 |
+
+## Phase 1.3 summary
+
+| Workstream | State |
+|---|---|
+| Opening film (A–C) | Built offline with Blender Cycles (`tools/cinematic/`): first line on tracing paper, three 2-second drawing shots, the tower sketch becoming its dusk render, a fall to the handoff colour. **No hand**: a procedural hand is forbidden and a real one could not be filmed, licensed or rendered here; the shots are framed on the graphite point. Filming specification in `PHASE_1_3_PRODUCTION.md` §9.2 |
+| Identity and particles (D–E) | P A R A L L A X and the statement, fragmenting into graphite dust (GPU, 42k–140k particles) that travels to the city's own edges and draws it |
+| Revelation (F) | A wavefront turns the drawing into white model, materials and light; the sky rises from the dark; the wide view (FOV 44°, about 45 % sky) descends to eye level in 7.5 s |
+| Sketch to reality | Data-driven engine: drawing, white model, materialising, real; departure latch, hysteresis, rate limit, reset on replay; independent of asset loading. Javits registered (geometry unchanged) |
+| Atmosphere | Photographed CC0 sky (Poly Haven, Industrial Sunset), graded in the shader; sun held at 3–4° (permanent sunset), brighter than Phase 1.2; directional fog |
+| Materials | Calm cast concrete (stain blotches removed), travertine paving in running bond, darker ordinary city |
+| People | Still removed (no realistic source approved) |
+| Audio | Film soundtrack synthesised from the stroke timeline; graphite dust in the real-time opening; city ambience. No narration written. Sound only after the visitor chooses it |
+| Tests | `PHASE_1_3_TEST_REPORT.md`: functional suite, verification screenshots with Phase 1.2 comparisons, performance at three tiers |
+
+### Phase 1.3 known issues
+
+1. The hand is absent (see above).
+2. The two-skyscraper reference and the GIFs mentioned in the directive were not attached, so no comparison with them
+   was possible.
+3. Downtown infill façades remain procedural; distant fabric reads hazy.
+4. All performance figures come from software rendering; real GPUs and phones are unverified.
 
 ## Phase 1.2 summary
 
