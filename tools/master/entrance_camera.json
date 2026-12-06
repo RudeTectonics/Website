@@ -1,0 +1,23 @@
+{
+  "_doc": "Authoritative entrance camera of the master architectural scene. Every stage of the experience (sketchbook drawing, immersive graphite perspective, Cycles reveal, Three.js first-person start) is derived from these numbers. Blender frame: X east, Y north, Z up, metres. Three.js/glTF frame: x east, y up, z south, so three = (X, Z, -Y).",
+  "version": 1,
+  "scene": "master_plaza_v1",
+  "units": "metres",
+  "trueNorth": "+Y (Blender) / -z (three.js)",
+  "position_blender": [-3.0, 0.0, 1.65],
+  "eyeHeight": 1.65,
+  "heading_deg": 5.0,
+  "_heading": "degrees clockwise from True North (east of north is positive)",
+  "pitch_deg": 0.0,
+  "roll_deg": 0.0,
+  "_pitch": "zero pitch keeps verticals vertical (architectural photography); the horizon is lowered with a lens shift instead of tilting the camera",
+  "focalLength_mm": 24.0,
+  "sensorWidth_mm": 36.0,
+  "sensorFit": "HORIZONTAL",
+  "aspect": [16, 9],
+  "shiftY": 0.05625,
+  "_shiftY": "Blender lens shift in units of the image width; it places the horizon 40 % up from the bottom of the frame. three.js: projectionMatrix.elements[9] = 2 * shiftY * width / height",
+  "clip": [0.1, 6000.0],
+  "horizon_fromBottom": 0.4,
+  "derived": "see entrance_camera.derived.json (written by master_scene.py: FOVs, vanishing points, horizon pixel row)"
+}

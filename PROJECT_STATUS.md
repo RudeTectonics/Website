@@ -15,15 +15,30 @@ deployed. See `PHASE_1_3_TEST_REPORT.md` and `PHASE_1_3_PRODUCTION.md`.**
 
 ## Current direction (December 2026)
 
-Development of the procedural real-time city is **suspended**, including city expansion and cinematic work. The
-technical audit found that the realism ceiling comes from scripted massing models and real-time lighting without
-global illumination. A hybrid photorealistic pipeline is being investigated instead: Blender Cycles on a rented
-cloud GPU, producing pre-rendered panoramas and transition films for a Three.js viewer on GitHub Pages. See
-`PHOTOREAL_PIPELINE_FEASIBILITY.md`.
+Development of the procedural real-time city stays **suspended**. The master cinematic directive replaces the
+opening: one shared master scene in Blender (`tools/master/`), one recorded entrance camera, and a film that runs
+from a pencil line on a sketchbook page to the rendered city and hands over to the interactive camera with no
+jump. See `PHOTOREAL_PIPELINE_FEASIBILITY.md` for the pipeline choice.
 
-Nothing in that study is implemented yet. The next step is a proof of concept: one plaza at sunset. It needs your
-authorisation for a GPU rental account and a spending cap, and your approval of a benchmark still image before any
-web work.
+**Done (proof of concept, low resolution, CPU only, nothing deployed):**
+
+- Master scene of the arrival plaza: the meridian wall (board-formed panels and tie holes), pool, sundial with its
+  gnomon at 34.05°, three glass buildings, the distant city, CC0 planting, the sunset HDRI and sun lamp.
+  `tools/master/master_scene.py`, camera in `tools/master/entrance_camera.json`.
+- The drawing computed from that scene through that camera (visible edges, construction lines, formwork, hatching,
+  notes). `tools/master/drawing.py`.
+- Shot 07, the sketchbook: the pencil draws the wall's top edge and the camera ends square to the page, which is
+  then exactly the entrance frame (0 px offset).
+- Shots 08–12: inside the drawing, the seven stages to the Cycles frame, the quote once, the hold. The film is
+  `lab/handoff/assets/poc.mp4`; stills in `documentation/screenshots/master-poc/`.
+- The interactive handoff lab (`npm run lab`, never part of the production build): measured continuity in
+  `documentation/master/HANDOFF_TEST.md`.
+- Storyboard and production plan, the method study for the architect and the café, costs and GPU scripts:
+  `documentation/master/`, `tools/master/runpod/`.
+
+**Waiting for you:** the method for the architect and the hand (and approval of any spend), approval of the
+drawing and transformation direction, whether narration exists, and authorisation of a GPU rental for final
+renders. No paid service has been used.
 
 ## Phase 1.3 summary
 

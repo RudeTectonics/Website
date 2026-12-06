@@ -2,13 +2,15 @@
   "name": "parallax-la",
   "private": true,
   "version": "0.1.0",
-  "description": "PARALLAX — an immersive architectural city. parallaxla.com",
+  "description": "PARALLAX \u2014 an immersive architectural city. parallaxla.com",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lab": "vite --config vite.lab.config.ts --host",
+    "lab:typecheck": "tsc --noEmit -p lab/tsconfig.json"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",

@@ -133,6 +133,26 @@ reachable from the build environment, and their licences restrict redistribution
 public repository would do; licensed or filmed footage needs the owner's decision (production document §2).
 Rigged realistic people — still unavailable under a redistributable licence (§3.1).
 
+### 2.4 Master cinematic proof of concept (December 2026)
+
+Fetched by `tools/master/fetch_assets.py` from the publishers (Poly Haven via api.polyhaven.com / dl.polyhaven.org;
+fonts from the google/fonts repository). Licences read on polyhaven.com/license (CC0 1.0) and in each font's
+`OFL.txt` (SIL OFL 1.1). **Inputs to offline renders only: none of these files is committed**, except the 1k HDRI
+copied into the lab page (below).
+
+| Input | Source | Authors | Licence | Use |
+|---|---|---|---|---|
+| Industrial Sunset 02 (Pure Sky), 4k and 1k HDR | polyhaven.com/a/industrial_sunset_02_puresky | Sergej Majboroda, Jarod Guest | CC0 1.0 | Sky and light of the master scene; the 1k copy is `lab/handoff/assets/sky_1k.hdr` (1.0 MB, committed) |
+| Textures, 2k: concrete_slab_wall, smooth_concrete_floor, granite_tile, concrete_tiles_02, wood_textured_concrete, preconcrete_wall_001 | polyhaven.com/a/<id> | Poly Haven authors (per asset page) | CC0 1.0 | Wall, paving, basalt, precast (box-projected); the GLB embeds downscaled WebP copies |
+| Plants, 2k glTF: jacaranda_tree, island_tree_02, shrub_02, shrub_04, fern_02 | polyhaven.com/a/<id> | Poly Haven authors (per asset page) | CC0 1.0 | Planting in the Cycles renders; the lab page uses the app's existing optimised copies (§2.2) |
+| Architects Daughter (Regular) | github.com/google/fonts/tree/main/ofl/architectsdaughter | Kimberly Geswein | SIL OFL 1.1 | Handwritten notes rendered into the drawing's pixels |
+| Cormorant Garamond Italic (variable, Light instance) | github.com/google/fonts/tree/main/ofl/cormorantgaramond | Christian Thalmann (Catharsis Fonts) | SIL OFL 1.1 | The quote in the film (rendered into pixels) |
+| Timber colour texture | `app/public/textures/timber/color.jpg` (Poly Haven japanese_cedar_planks, already registered in §2.2) | Poly Haven | CC0 1.0 | The café table in the sketchbook shot |
+
+Own work, committed: `lab/handoff/assets/master_plaza.glb` (0.7 MB, from `master_scene.py`), `final_frame.jpg`,
+`entrance_distance.f16`, `handoff.json`, `grade.json`, `poc.mp4` (the proof-of-concept film) and the preview stills
+in `documentation/screenshots/master-poc/`. No person, footage, generated video or narration is used.
+
 ## 3. Procedural assets (generated at runtime, no files)
 
 Phase 1.2 replaced most procedural surfaces with the photographic sets above. What remains procedural:
