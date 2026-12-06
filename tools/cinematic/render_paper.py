@@ -50,7 +50,7 @@ SHOTS = {
                pencil=dict(az=-42.0, el=57.0, roll=40.0),
                lamp=dict(center=(-6.0, 4.0), energy=16.0)),
     "B2": dict(maps="B2", drawing="plan", phases=["B2"],
-               cam=dict(az=-150.0, el=21.0, dist=50.0, lens=100.0, fstop=7.1, push=(1.0, 0.93)),
+               cam=dict(az=-150.0, el=32.0, dist=58.0, lens=100.0, fstop=11.0, push=(1.0, 0.93)),
                follow=dict(tau=0.9, offset=(0.8, -0.8), start=(-14.8, 8.8), lead=0.6),
                pencil=dict(az=-32.0, el=54.0, roll=-10.0),
                lamp=dict(center=(-14.0, 8.0), energy=16.0)),
