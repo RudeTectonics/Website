@@ -44,7 +44,25 @@ All are actual renders of the scene built by `tools/city2/`. They are in `docume
 
 ## 3. Quality assessment (directive §25)
 
-*In progress: this section is written after every final render has been inspected.*
+Every image was inspected at full size. **None of them is hyperrealistic, and none should be presented as final.**
+The strongest are convincing as architectural visualisation at a distance; up close, every view shows that it is
+computer-generated.
+
+| View | What works | What does not (yet) |
+|---|---|---|
+| Hero A/B/C | The composition: the axis, the pool, the atrium framing the low sun, which glows through the glass between the towers; the meridian wall; the sky is not orange or over-bloomed | The paving reads as a reddish deck; the plaza is empty and over-scaled for its few people; the project sites are grey placeholders by design; the towers behind the museum are mostly straight extrusions |
+| Skyline | The best image of the set: varied silhouettes, believable glass reflecting the sky, reflections in the bay | Façade detail is repetitive at this distance; no lights, signage or rooftop plant |
+| Street | Scale, street trees, lit retail bases, tower glass | Cars are crude rounded blocks (one is in the foreground); no street furniture or signage; empty sidewalks |
+| Cliff, cliff coast | The house reads as built into the rock; warm interiors against cool stone; a single glitter path on the water | The cliff faces are planar and uniform; the house is a simple stack of trays; one house in view only |
+| Hills up, road, down | Continuous chaparral; houses on terraced pads with roads; the downtown seen across the hills | Houses are small white boxes at this distance; upper-slope road cuts read like quarry benches; the shrub texture repeats |
+| Coast | A natural shoreline, the headland, the sun on the water | The shallows are too turquoise for this coast at dusk; the beach reads as a flat grey slab |
+| Aerial, aerial far | The plan reads clearly: bay, headland, downtown, museum, hills | The haze is too warm and brown, and the mountains read as dunes; buildings from above are white boxes without roof detail |
+| Plan top | Clear, legible, true to the plan | A diagram rather than a photograph (as intended) |
+| Museum exterior | The Hadid–Calatrava idea reads: ribbed shells, the glass atrium, the gallery glazing with artworks visible inside | The shell is perfectly smooth; no joints, weathering or base detail |
+| Museum atrium, gallery | Clean volumes, the atrium's glass and ribs, the double height | The gallery is a bare white corridor; the light strips are over-exposed; the artworks are small placeholders |
+| Lineup | Fifteen distinct typologies at their real heights | Several differ more in plan than in silhouette; crowns and bases are underdeveloped |
+| Material boards | Glass reads as glass (reflections, mullions, lit interiors), not "blue plastic"; masonry window rhythm | The five curtain walls are too alike; the masonry is clean CG without weathering |
+| Real-time | Geometry and framing transfer exactly | Without baking it is a white massing model (see `BLENDER_VS_THREEJS.md`) |
 
 ## 4. Fixed during this stage
 
