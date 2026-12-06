@@ -1,4 +1,4 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["handoff", "../vite.lab.config.ts"]
+  "include": ["handoff", "city2", "../vite.lab.config.ts", "../vite.city2.config.ts"]
 }

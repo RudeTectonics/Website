@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "lab": "vite --config vite.lab.config.ts --host",
-    "lab:typecheck": "tsc --noEmit -p lab/tsconfig.json"
+    "lab:typecheck": "tsc --noEmit -p lab/tsconfig.json",
+    "lab:city2": "vite --config vite.city2.config.ts --host"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",

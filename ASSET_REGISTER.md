@@ -153,6 +153,28 @@ Own work, committed: `lab/handoff/assets/master_plaza.glb` (0.7 MB, from `master
 `entrance_distance.f16`, `handoff.json`, `grade.json`, `poc.mp4` (the proof-of-concept film) and the preview stills
 in `documentation/screenshots/master-poc/`. No person, footage, generated video or narration is used.
 
+### 2.5 Phase 2 city (December 2026)
+
+Fetched by `tools/city2/fetch_city_assets.py` (and `tools/master/fetch_assets.py`) from Poly Haven via
+api.polyhaven.com / dl.polyhaven.org. Licence read on polyhaven.com/license (CC0 1.0). **Inputs to offline renders
+only: none of these files is committed**, except the 1k HDRI copied into the comparison lab page (below).
+
+| Input | Source | Licence | Use |
+|---|---|---|---|
+| Belfast Sunset (Pure Sky), 4k and 1k HDR | polyhaven.com/a/belfast_sunset_puresky | CC0 1.0 | Sky and light of the city renders (chosen in the sky study); the 1k copy is `lab/city2/assets/sky_1k.hdr` (1.2 MB, committed) |
+| Kloppenheim 06, Qwantani Sunset, Industrial Sunset, Industrial Sunset 02 (Pure Sky), 4k HDR | polyhaven.com/a/<id> | CC0 1.0 | Candidates in the sunset and atmosphere study |
+| 18 further Pure Sky HDRIs, 1k (listed in `SKY_CANDIDATES_1K` in `fetch_city_assets.py`) | polyhaven.com/a/<id> | CC0 1.0 | Contact sheet for choosing the sky; not used in the scene |
+| Textures, 2k, used: cliff_side, aerial_rocks_02, dry_ground_rocks, coast_sand_01, asphalt_02, red_sandstone_wall, sparse_grass | polyhaven.com/a/<id> | CC0 1.0 | Terrain strata, rock, ground, beach, roads, house stone and the boulevard lawn (box-projected in Cycles) |
+| Textures, 2k, downloaded for evaluation and not used in build c6: aerial_grass_rock, marble_01, gray_rocks, metal_plate | polyhaven.com/a/<id> | CC0 1.0 | — |
+| Plants, glTF: shrub_01, wild_rooibos_bush, grass_medium_02, island_tree_03, crystalline_iceplant (plus the master-scene plants of §2.4) | polyhaven.com/a/<id> | CC0 1.0 | About 1 million instances of chaparral, canyon trees and coastal iceplant |
+| Models, glTF: rock_face_01, rock_face_02, namaqualand_cliff_02, coastal_cliff_01, street_lamp_02 | polyhaven.com/a/<id> | CC0 1.0 | Downloaded for evaluation; not used in build c6 |
+
+Own work, committed: the scripts in `tools/city2/`, `tools/city2/museum_artworks.json` (12 labelled
+**placeholder** artworks, generated colour fields), `lab/city2/assets/city2_hero.glb` (2.0 MB, exported from the
+scene) and `city2_hero.json`, and the renders in `documentation/screenshots/city2/`. The four project sites hold
+grey **placeholder** volumes, not designs. The eleven inspiration images of the Phase 2 directive are private and are
+not committed. No person, footage, generated video or narration is used.
+
 ## 3. Procedural assets (generated at runtime, no files)
 
 Phase 1.2 replaced most procedural surfaces with the photographic sets above. What remains procedural:

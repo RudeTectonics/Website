@@ -1,0 +1,263 @@
+{
+ "schema": {
+  "id": "unique string",
+  "placeholder": "true until the real artwork is supplied",
+  "image": "path relative to the build directory (or absolute)",
+  "title": "string",
+  "date": "string",
+  "medium": "string",
+  "dimensions_cm": "[width, height] in centimetres (sets the frame size in the model)",
+  "description": "short text",
+  "narrative": "longer text for the gallery panel",
+  "details": "list of detail images",
+  "placement": "{wall: one of the wall ids, slot: index along that wall}"
+ },
+ "walls": {
+  "WL1": {
+   "level": 0,
+   "slots": 6
+  },
+  "WL2": {
+   "level": 1,
+   "slots": 5
+  },
+  "WR1": {
+   "level": 0,
+   "slots": 6
+  },
+  "WR2": {
+   "level": 1,
+   "slots": 5
+  }
+ },
+ "artworks": [
+  {
+   "id": "placeholder-01",
+   "placeholder": true,
+   "image": "art/placeholder_01.jpg",
+   "title": "Artwork placeholder 01",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    90,
+    120
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL1",
+    "slot": 0
+   }
+  },
+  {
+   "id": "placeholder-02",
+   "placeholder": true,
+   "image": "art/placeholder_02.jpg",
+   "title": "Artwork placeholder 02",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    120,
+    90
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL1",
+    "slot": 1
+   }
+  },
+  {
+   "id": "placeholder-03",
+   "placeholder": true,
+   "image": "art/placeholder_03.jpg",
+   "title": "Artwork placeholder 03",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    110,
+    110
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL1",
+    "slot": 2
+   }
+  },
+  {
+   "id": "placeholder-04",
+   "placeholder": true,
+   "image": "art/placeholder_04.jpg",
+   "title": "Artwork placeholder 04",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    90,
+    120
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL1",
+    "slot": 3
+   }
+  },
+  {
+   "id": "placeholder-05",
+   "placeholder": true,
+   "image": "art/placeholder_05.jpg",
+   "title": "Artwork placeholder 05",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    120,
+    90
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL1",
+    "slot": 4
+   }
+  },
+  {
+   "id": "placeholder-06",
+   "placeholder": true,
+   "image": "art/placeholder_06.jpg",
+   "title": "Artwork placeholder 06",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    110,
+    110
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL1",
+    "slot": 5
+   }
+  },
+  {
+   "id": "placeholder-07",
+   "placeholder": true,
+   "image": "art/placeholder_07.jpg",
+   "title": "Artwork placeholder 07",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    90,
+    120
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL2",
+    "slot": 0
+   }
+  },
+  {
+   "id": "placeholder-08",
+   "placeholder": true,
+   "image": "art/placeholder_08.jpg",
+   "title": "Artwork placeholder 08",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    120,
+    90
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL2",
+    "slot": 1
+   }
+  },
+  {
+   "id": "placeholder-09",
+   "placeholder": true,
+   "image": "art/placeholder_09.jpg",
+   "title": "Artwork placeholder 09",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    110,
+    110
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL2",
+    "slot": 2
+   }
+  },
+  {
+   "id": "placeholder-10",
+   "placeholder": true,
+   "image": "art/placeholder_10.jpg",
+   "title": "Artwork placeholder 10",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    90,
+    120
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL2",
+    "slot": 3
+   }
+  },
+  {
+   "id": "placeholder-11",
+   "placeholder": true,
+   "image": "art/placeholder_11.jpg",
+   "title": "Artwork placeholder 11",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    120,
+    90
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WL2",
+    "slot": 4
+   }
+  },
+  {
+   "id": "placeholder-12",
+   "placeholder": true,
+   "image": "art/placeholder_12.jpg",
+   "title": "Artwork placeholder 12",
+   "date": "",
+   "medium": "",
+   "dimensions_cm": [
+    110,
+    110
+   ],
+   "description": "Placeholder canvas: replace with the architect's artwork (image, title, date, medium, dimensions).",
+   "narrative": "",
+   "details": [],
+   "placement": {
+    "wall": "WR1",
+    "slot": 0
+   }
+  }
+ ]
+}
