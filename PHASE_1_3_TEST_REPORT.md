@@ -64,6 +64,9 @@ DNS, `CNAME` or the GitHub Pages settings. Design intent: `DESIGN_BIBLE.md` Part
 | Reduced motion | Camera holds still within a composition; navigation is a cut | PASS |
 | Mobile (iPhone 13 emulation) | Bar fits; portrait FOV 66°; navigation without errors | PASS |
 
+**Film (separate browser test):** the film loads (16.0 s), plays when the visitor enters, drives the opening's clock,
+and hands off on the dark to the typography with no flash (film layer hidden, typography at +0.6 s); no errors.
+
 Not automated: audio (no audio device in the test browser; the graphite, dust and ambience routing was checked in
 code, and the film's soundtrack in its waveform), and real autoplay behaviour on Safari and Chrome on devices.
 
@@ -160,7 +163,17 @@ predicts a real GPU.
 
 ### 4.3 Weight
 
-WEIGHT_TABLE
+| | Phase 1.2 | Phase 1.3 |
+|---|---|---|
+| Main JavaScript | 896 KB (244 KB gzip) | 927 KB (254 KB gzip) |
+| Models (GLB) | 31 MB | 31 MB (unchanged) |
+| Textures | 14 MB | 14 MB |
+| Sky and light (`env/`) | 1.4 MB | 4.0 MB (8k and 4k sky JPEGs, 1k HDR; the Venice HDR stays for the offline tools) |
+| Opening film (`media/`) | — | 17 MB on disk, of which a visitor downloads **one** file: 2.2 MB (VP9 WebM, 1080p), 11 MB (H.264 1080p, where WebM is unsupported) or 3.8 MB (H.264 720p, low tier and small screens) |
+| Whole `dist/` | 47 MB | 66 MB (CNAME present) |
+
+The film starts downloading behind the entry screen; if it is not ready to play through within 9 s, the opening
+starts at the typography without it.
 
 ## 5. Quality gate — honest assessment
 

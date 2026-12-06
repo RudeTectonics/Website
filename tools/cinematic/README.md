@@ -100,14 +100,14 @@ motion blur (shutter 0.5 frame), AgX view, 16-bit PNG, rendered at **1600x900** 
   cedar wood with blade facets, lead radius 1 mm, tip rounding 0.28 mm.
 * Lamp: one spot, 34° cone, 420 mm from the action, azimuth 125° / elevation 17° in the sheet frame,
   colour (1.0, 0.83, 0.64), radius 22 mm. In A the lamp energy ramps up from black and its aim slides onto the point.
-* Cameras: macro lenses 50–100 mm at f/7.1–f/9 (shallow but readable depth of field at these distances),
+* Cameras: macro lenses 50–100 mm at f/8–f/11 (shallow but readable depth of field at these distances),
   critically damped spring follow of the pencil tip (operator feel), focus pulled to the tip every frame.
 
 | Shot | Camera | Pencil | Notes |
 |---|---|---|---|
 | A  | az −138°, el 30°, 60 mm, 100 mm f/9, push-in 10 % | az −28°, el 56° | lamp reveal; 0.55 s of black before the first touch |
 | B1 | az −90°, el 78°, 74 mm, 50 mm f/8 | az −42°, el 57° | 8 strokes at 72 mm/s (accelerated) |
-| B2 | az −150°, el 21°, 50 mm, 100 mm f/7.1 | az −32°, el 54° | the crossing is drawn with overshoots, three graphite layers keep the crossing honest |
+| B2 | az −150°, el 32°, 58 mm, 100 mm f/11 | az −32°, el 54° | the crossing is drawn with overshoots, three graphite layers keep the crossing honest |
 | B3 | az −100°, el 36°, 92 mm, 70 mm f/8 | az −38°, el 55° | last 10 floor lines of the perspective |
 | S0 | orthographic, 192 mm wide | — | frontal sketch for C (64 spp), plus the same sheet with nothing drawn |
 
@@ -126,12 +126,34 @@ granular paper-tooth modulation, level ∝ speed^0.6 × pressure, brightness ∝
 while lifted; soft paper movement at 4, 6, 8 and 10 s; from 9.6 s a restrained low tone (55 Hz root, fifth and
 octave joining later, filtered room noise) fading to digital silence at 16.0 s. No music, impacts, whooshes or voice.
 
-Encode (encode.py): H.264 High, yuv420p, CRF 20 (raised automatically if over budget), `-tune film`, GOP 48,
-`+faststart`, AAC 160 kb/s; 720p at CRF 21; VP9 CRF 34 two-pass + Opus 128 kb/s.
+Encode (encode.py): H.264 High, yuv420p BT.709 limited range (tagged), `-tune film`, GOP 48, `+faststart`,
+AAC 160 kb/s. CRF starts at 20 and is raised by 1 while the file is over budget: with the film grain the
+1080p file is 14.5 MiB at CRF 20, so the shipped file is CRF 21 (10.9 MiB); 720p CRF 21 (3.8 MiB). VP9 CRF 31
+two-pass + Opus 128 kb/s (2.1 MiB). The flat tail (frames 378–383) is written as the YUV code nearest to
+`#0e0d0c` (Y 28 / Cb 127 / Cr 128, which decodes to RGB 14, 14, 12; 8-bit 4:2:0 cannot hold 14, 13, 12 exactly) and
+starts on a keyframe, so the last six decoded frames are bit-identical in all three files.
 
 ## Measured timings
 
-TIMINGS
+Measured on the 4-core build container with `PX_THREADS=3` (Cycles CPU + OIDN). During the paper renders another
+job's headless browser was using about two cores as well, so these are pessimistic.
+
+| Step | Settings | Time |
+|---|---|---|
+| A  (96 frames)  | 1600x900, 16 spp, motion blur | 2440 s (25.4 s/frame) |
+| B1 (48 frames)  | 1600x900, 16 spp | 1033 s (21.5 s/frame) |
+| B2 (48 frames)  | 1600x900, 16 spp | 1125 s (23.4 s/frame) |
+| B3 (48 frames)  | 1600x900, 16 spp | 1048 s (21.8 s/frame) |
+| S0 still + blank sheet | 2304x1296, 64 spp, orthographic | 169 s |
+| masks / clay / material | 2304x1296, 16 / 96 / 128 spp | 5 s / 27 s / 72 s |
+| dusk_off / dusk_on | 2304x1296, 160 spp, 8k HDRI | 194 s / 191 s |
+| compose.py, sequence C + handoff (144 frames) | numpy, 1 core | 382 s (2.7 s/frame) |
+| compose.py, paper shots (240 frames) | numpy, 1 core | about 1 s/frame |
+| sound.py | numpy | 2 s |
+
+Total Cycles time for the final film: about 1 h 45 min (the first B2 pass, rejected because its depth of field
+was too shallow to read the crossing, cost another 20 min). A 1920x1080 paper frame would cost about
+2x, which is why the paper shots are rendered at 1600x900 and upscaled.
 
 ## Replacing shot A with a filmed hand clip
 

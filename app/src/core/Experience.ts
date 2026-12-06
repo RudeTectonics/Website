@@ -76,7 +76,7 @@ export class Experience {
     this.city = new City(this.scene, this.lib, q);
     this.adaptive = new AdaptiveResolution((s) => this.pipeline.setResolutionScale(s));
     const lowFilm = q.tier === 'low' || Math.min(screen.width, screen.height) < 800;
-    this.film = new Film(lowFilm ? ['media/intro/intro_720.mp4'] : ['media/intro/intro_1080.webm', 'media/intro/intro_1080.mp4']);
+    this.film = new Film(lowFilm ? ['media/intro/intro_720.mp4', 'media/intro/intro_1080.webm'] : ['media/intro/intro_1080.webm', 'media/intro/intro_1080.mp4']);
     this.particles = new ParticleField(q.tier === 'high' ? 140000 : q.tier === 'medium' ? 90000 : 42000);
     this.scene.add(this.particles.points, this.particles.type);
     this.loadSettings();

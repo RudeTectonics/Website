@@ -104,10 +104,26 @@ Downloaded from the publisher in this phase (dl.polyhaven.org); licence read on 
 `app/public/env/venice_sunset_1k.hdr` stays in the repository for the offline Blender preview and impostor scripts;
 the site no longer loads it.
 
-**Opening film** (`app/public/media/intro/`): rendered in this repository by `tools/cinematic/` from the project's own
-models (a downtown tower, the master plan) and procedural paper, graphite and pencil materials. Its third-party
-inputs, if any, are listed in `tools/cinematic/README.md` and in §2.4 below. Its soundtrack is synthesised from the
-film's own stroke timeline: no recorded sound, no music, no voice.
+**Opening film** (`app/public/media/intro/`): rendered in this repository by `tools/cinematic/` (Blender Cycles) from
+the project's own tower models (T08 "Twisted Plates" as the hero, T07, T12, T10, T05 as context) and procedural
+pencil, graphite, lamp and city materials. No hand or person appears. Its soundtrack is synthesised with numpy from the
+film's own stroke timeline: no recorded sound, music or voice.
+
+| File | Size | Use | Status |
+|---|---|---|---|
+| `intro_1080.webm` | 2.2 MB | VP9 + Opus, 1920 × 1080, 16.0 s; first choice | own work |
+| `intro_1080.mp4` | 11.0 MB | H.264 + AAC, 1080p; fallback | own work |
+| `intro_720.mp4` | 3.8 MB | H.264 + AAC, 720p; low tier and small screens | own work |
+| `intro_timeline.json` | 1 KB | Shot timing and the handoff colour `#0e0d0c` | own work |
+
+Third-party inputs used **offline only** (downloaded to scratch space, not committed; they appear in the film's
+pixels):
+
+| Input | Source | Author | Licence |
+|---|---|---|---|
+| Paper003 (colour): tracing-paper formation | ambientCG, ambientcg.com/view?id=Paper003 | Lennart Demes (ambientCG) | CC0 1.0 |
+| Paper001 (colour, normal): paper tooth | ambientCG, ambientcg.com/view?id=Paper001 | Lennart Demes (ambientCG) | CC0 1.0 |
+| Industrial Sunset (Pure Sky), 8k HDR: the dusk in sequence C | Poly Haven | Sergej Majboroda, Jarod Guest | CC0 1.0 |
 
 **Typography in the opening:** Jost and Cormorant Garamond (SIL OFL 1.1, self-hosted, §2) drawn into a canvas at
 runtime.

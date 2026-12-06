@@ -54,6 +54,18 @@ the pencil point is, and how loud and bright the graphite sound is. Line, point 
 the line being drawn when A cuts to B1 continues in B1. Full instructions, settings and per-shot tables are in
 `tools/cinematic/README.md`.
 
+**Film as rendered.** 16.0 s, 24 fps, 384 frames, 1920 × 1080. Paper shots A and B rendered in Cycles at
+1600 × 900 (16 samples, adaptive, OIDN denoiser, motion blur) and upscaled with a light sharpen; camera-C stages at
+2304 × 1296 (up to 160 samples) and composed in 2D. Shipped Cycles time about 1 h 45 min on three CPU threads.
+The 1080p H.264 file is CRF 21 (CRF 20 exceeded the 14 MB budget). The last six frames are identical and decode to
+RGB (14, 14, 12), the nearest 8-bit 4:2:0 value to the scene's handoff colour `#0e0d0c`.
+
+**Honest assessment of the film.** The macro shots (A, B) read as plausible photography in stills: warm lamp, real
+depth of field and motion blur, graphite grain from the paper tooth, a correct pencil shadow. Still synthetic: the
+graphite cone has no wear facets, the wood is too clean, the paper is slightly flat; B2 is soft. Sequence C reads as
+competent architectural visualisation rather than photography: the low-rise context is procedural with block-pattern
+lit windows, and C is a 2D push on stills rather than a true camera move.
+
 **Film delivery.** The page picks `intro_720.mp4` on the low tier and on small screens; otherwise VP9 WebM with an
 H.264 MP4 fallback. The video plays with sound only when the visitor chose sound on the entry screen; if the browser
 refuses audible autoplay it plays muted (the choice was a user gesture, so this is rare). While the film is on

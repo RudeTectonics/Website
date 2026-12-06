@@ -1,0 +1,43 @@
+{
+ "fps": 24,
+ "duration": 16.0,
+ "shots": [
+  {
+   "id": "A",
+   "start": 0.0,
+   "end": 4.0,
+   "description": "The First Line: darkness; a warm desk lamp reveals a macro graphite point drawing the first grid lines on tracing paper"
+  },
+  {
+   "id": "B1",
+   "start": 4.0,
+   "end": 6.0,
+   "description": "Overhead: the floor plan of the tower drawn on tracing paper (core walls), accelerated"
+  },
+  {
+   "id": "B2",
+   "start": 6.0,
+   "end": 8.0,
+   "description": "Extreme close-up: wall lines crossing at a core corner with architectural overshoots"
+  },
+  {
+   "id": "B3",
+   "start": 8.0,
+   "end": 10.0,
+   "description": "Oblique: the perspective sketch of the twisting tower, generated from the model, receives its last floor lines"
+  },
+  {
+   "id": "C",
+   "start": 10.0,
+   "end": 15.0,
+   "description": "Drawings become reality: sketch, clean linework, clay massing, material study, dusk render, all aligned to camera C"
+  },
+  {
+   "id": "H",
+   "start": 15.0,
+   "end": 16.0,
+   "description": "Handoff: the image defocuses and darkens to a uniform warm-graphite field (#0e0d0c)"
+  }
+ ],
+ "handoffColor": "#0e0d0c"
+}

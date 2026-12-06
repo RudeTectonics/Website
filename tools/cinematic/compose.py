@@ -77,7 +77,7 @@ def grain(i, amount):
     g = _GRAIN[i % 6]
     g = np.roll(np.roll(g, (i * 137) % (cc.H // 2), 0), (i * 251) % (cc.W // 2), 1)
     g = np.repeat(np.repeat(g, 2, 0), 2, 1)
-    g = 0.65 * g + 0.35 * cc.blur(g, 0.8)
+    g = 0.45 * g + 0.55 * cc.blur(g, 0.9)
     return g * amount
 
 
@@ -139,7 +139,7 @@ def paper_frame(f):
         # true black at the start; the lamp brings the picture up (render) — keep the first frames at black
         k = cc.ease((t - 0.05) / 0.9)
         x = x * k
-    return finish(x, f, 0.011)
+    return finish(x, f, 0.0065)
 
 
 # ----------------------------------------------------------------------------- sequence C assets
@@ -374,7 +374,7 @@ def c_frame(A, k, f):
         lines = camera_sample(A.L[..., None].repeat(3, axis=2), k, 2.0)
         lw = 0.045 * math.sin(math.pi * min(1.0, max(0.0, (k - 124) / 14)))
         x = x + lw * lines
-    gamt = 0.010 * (1 - cc.ease((k - 122) / 14))
+    gamt = 0.0060 * (1 - cc.ease((k - 122) / 14))
     x = finish(x, f, gamt)
     if k >= 138:
         x = np.broadcast_to(HAND, x.shape).copy()
