@@ -19,12 +19,17 @@ export interface InputHooks {
 
 export class Input {
   private keys = new Set<string>();
-  private drag: { id: number; x: number; y: number; sx: number; sy: number; axis: 'none' | 'look' | 'walk'; type: string; moved: number } | null = null;
+  private drag: { id: number; x: number; y: number; sx: number; sy: number; axis: 'none' | 'look' | 'walk'; type: string; moved: number; label: boolean } | null = null;
   private touches = new Map<number, { x: number; y: number }>();
 
   constructor(private el: HTMLElement, private rig: CameraRig, private hooks: InputHooks) {
-    el.addEventListener('wheel', this.onWheel, { passive: false });
+    // the wheel walks wherever the pointer is (over labels and the HUD too), except over scrollable panels
+    window.addEventListener('wheel', this.onWheel, { passive: false });
     el.addEventListener('pointerdown', this.onDown);
+    // a drag may also start on a floating label (they sit in front of the scene); a plain click still opens it
+    window.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement | null)?.closest?.('#labels .label')) this.onDown(e);
+    });
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
     window.addEventListener('pointercancel', this.onUp);
@@ -35,6 +40,8 @@ export class Input {
 
   private onWheel = (e: WheelEvent) => {
     if (!this.hooks.enabled()) return;
+    const t = e.target as HTMLElement | null;
+    if (t && t !== this.el && t.closest?.('#panel, .overlay, .text-edition, #notice')) return;
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
     const dy = e.deltaY * unit;
@@ -48,8 +55,9 @@ export class Input {
     if (!this.hooks.enabled()) return;
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.drag) return;
-    this.el.setPointerCapture?.(e.pointerId);
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, axis: 'none', type: e.pointerType, moved: 0 };
+    const label = e.target !== this.el;
+    if (!label) this.el.setPointerCapture?.(e.pointerId);
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, axis: 'none', type: e.pointerType, moved: 0, label };
     this.el.classList.add('is-dragging');
     this.hooks.onActivity();
   };
@@ -91,7 +99,16 @@ export class Input {
     if (!d || d.id !== e.pointerId) return;
     this.drag = null;
     this.el.classList.remove('is-dragging');
-    if (d.moved < 6 && e.type === 'pointerup') this.hooks.onPick(e.clientX, e.clientY);
+    if (d.moved < 6 && e.type === 'pointerup' && !d.label) this.hooks.onPick(e.clientX, e.clientY);
+    // a look-drag that began on a label must not end as a click on it
+    if (d.label && d.moved >= 6) {
+      const swallow = (ev: Event) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+    }
   };
 
   private onKeyDown = (e: KeyboardEvent) => {

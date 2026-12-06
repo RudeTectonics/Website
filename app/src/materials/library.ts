@@ -214,7 +214,7 @@ export class MaterialLibrary {
     this.night.push({ mat: clear, day: 0.02, night: 0.35 });
 
     const mkLight = (key: MaterialKey, c: Color, day: number, night: number) => {
-      const m = new MeshBasicMaterial({ color: c.clone().multiplyScalar(day), toneMapped: true });
+      const m = new MeshBasicMaterial({ color: c.clone().multiplyScalar(day), toneMapped: true, side: DoubleSide });
       m.name = key;
       this.mats.set(key, m);
       this.night.push({ mat: m, day, night, basic: c });

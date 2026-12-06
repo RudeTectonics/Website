@@ -1,6 +1,6 @@
-import { Raycaster, Scene, Vector2, Vector3 } from 'three';
+import { Euler, Quaternion, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { Pipeline } from './Pipeline';
-import { clamp, piecewise, smoothstep } from './math';
+import { clamp, damp, piecewise } from './math';
 import { DEBUG } from '../config/experience';
 import { DUSK_JOURNEY } from '../config/environment';
 import { AdaptiveResolution, profileFor, type QualityProfile, type QualityTier } from '../config/quality';
@@ -8,20 +8,23 @@ import { MaterialLibrary } from '../materials/library';
 import { TimeOfDay } from '../lighting/TimeOfDay';
 import { formatSolarTime } from '../lighting/solar';
 import { City, type Landmark } from '../city/City';
-import { CHAPTERS, chapterAt, ROUTES, sAtZ, type ChapterId, type RouteId } from '../city/masterplan';
+import { CHAPTERS, chapterAt, sAtZ, type ChapterId, type RouteId } from '../city/masterplan';
 import { CameraRig } from '../camera/CameraRig';
 import { Input } from '../camera/Input';
-import { DRAW_ORIGIN, OpeningSequence } from '../camera/OpeningSequence';
-import { Wireframe } from '../city/wireframe';
+import { OpeningSequence } from '../camera/OpeningSequence';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Shell, type LabelView } from '../ui/Shell';
 import { projectById } from '../content/projects';
+import { chapterDestination, destinationById, districtAt, DISTRICT_NAV } from '../content/destinations';
 
 type State = 'loading' | 'entry' | 'opening' | 'explore';
 
-const LANE_JUNCTION_S = ROUTES.residential.junction!.s;
-const LANE_ANCHOR = new Vector3(30, 3.2, -430);
 const SETTINGS_KEY = 'parallax.settings';
+/** the walk begins at the head of the boulevard, at the foot of the Meridian stair */
+const HANDOFF_Z = -62;
+/** permanent dusk by district (solar elevation, degrees); the boulevard follows DUSK_JOURNEY */
+const DUSK_DOWNTOWN = -2.6;
+const DUSK_HILLS = -1.6;
 
 /** The orchestrator: state machine, frame loop, and the wiring between city, camera, light, sound and interface. */
 export class Experience {
@@ -45,7 +48,7 @@ export class Experience {
   private fadeOverride: { from: number; to: number; t: number; dur: number; then?: () => void } | null = null;
   private fade = 0;
   private revealed = false;
-  private wire: Wireframe | null = null;
+  private elevation = DUSK_JOURNEY[0][1];
   private currentViewpoint: { kind: string } | null = null;
   private raycaster = new Raycaster();
   private ndc = new Vector2();
@@ -75,9 +78,7 @@ export class Experience {
       approach: (id) => this.approach(id),
       visit: (id, vp) => this.visit(id, vp),
       travelToChapter: (id) => this.travelToChapter(id),
-      travelToProgress: (p) => this.travel('boulevard', p * this.rig.routes.boulevard.length),
-      takeLane: () => this.takeLane(),
-      returnToBoulevard: () => this.travel('boulevard', LANE_JUNCTION_S),
+      goTo: (id) => this.goTo(id),
       leaveFocus: () => this.leaveFocus(),
       toggleSound: () => this.toggleSound(),
       setLevel: (bus, v) => {
@@ -133,21 +134,41 @@ export class Experience {
   // ------------------------------------------------------------------ boot
   async init(): Promise<void> {
     const P = (a: number, b: number) => (f: number) => this.shell.setLoading(a + (b - a) * f);
-    await this.lib.build(this.pipeline.quality, P(0, 0.55));
-    await this.city.build(P(0.55, 0.92));
+    await this.lib.build(this.pipeline.quality, P(0, 0.3));
+    await this.city.build(P(0.3, 0.86));
+    this.rig.clearance = this.city.clearance;
     this.resize();
-    // the drawn city of the opening: edges of the architecture around the wall and the threshold
-    this.wire = new Wireframe(this.city.group, new Vector3(0, 0, -45), 140);
-    this.scene.add(this.wire.lines);
-    // place the camera at the first frame of the opening and compile every shader now
-    this.opening = new OpeningSequence(this.rig.reducedMotion);
-    this.opening.update(0, this.rig.camera, this.baseFov());
-    this.tod.setElevation(DUSK_JOURNEY[0][1]);
     await this.tod.loadHdri();
-    this.tod.followShadow(new Vector3(-16, 0, -10), 40);
-    this.tod.update(0, this.rig.camera);
+    // terrain detail where the visitor starts
+    this.city.prepare(new Vector3(0, 0, 0));
+    this.city.prepare(new Vector3(0, 0, -300));
+    this.opening = this.newOpening();
+    this.tod.setElevation(DUSK_JOURNEY[0][1]);
+    this.tod.followShadow(new Vector3(0, 8, 40), 60);
+    // compile every shader now, then warm the GPU at each district (uploads, shadow maps, LOD swaps),
+    // so no arrival hitches on first visit
     this.pipeline.grade.uniforms.fade.value = 0;
-    await this.pipeline.renderer.compileAsync(this.scene, this.rig.camera);
+    const cam = this.rig.camera;
+    const warm: Array<[number, number, number, number, number, number]> = [
+      [0, 9.7, 80, 0, 9, 40],
+      [0, 34, -38, -130, 16, -900],
+      [-650, 2, -2330, -650, 120, -2700],
+      [420, 40, -500, -200, 30, -800],
+      [0, 2, -1000, 0, 15, -1090],
+    ];
+    for (const [x, y, z, tx, ty, tz] of warm) {
+      cam.position.set(x, y, z);
+      cam.lookAt(tx, ty, tz);
+      cam.updateMatrixWorld();
+      this.city.update(0.016, 0, this.cityEnv(cam.position));
+      this.tod.update(0, cam);
+      await this.pipeline.renderer.compileAsync(this.scene, cam);
+      this.pipeline.render(0.016);
+      this.shell.setLoading(0.86 + 0.13 * ((warm.indexOf([x, y, z, tx, ty, tz]) + 1) / warm.length));
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    this.opening.update(0, cam, this.baseFov());
+    this.tod.update(0, cam);
     this.shell.setLoading(1);
     this.state = 'entry';
     this.loop();
@@ -160,6 +181,32 @@ export class Experience {
     }
     if (DEBUG.autoplay || resume) this.enter(false);
     else this.shell.ready();
+  }
+
+  /** the walking pose at the head of the boulevard; the opening ends exactly on it */
+  private handoffPose(): { pos: Vector3; quat: Quaternion } {
+    const r = this.rig.routes.boulevard;
+    const s = sAtZ(HANDOFF_Z);
+    const g = r.gazeAt(s);
+    const quat = new Quaternion().setFromEuler(new Euler(g.pitch, r.yawAt(s) + g.yaw, 0, 'YXZ'));
+    return { pos: r.pointAt(s), quat };
+  }
+
+  private newOpening(): OpeningSequence {
+    return new OpeningSequence(this.rig.reducedMotion, this.handoffPose());
+  }
+
+  private cityEnv(camera: Vector3) {
+    return {
+      night: this.tod.night,
+      interiors: this.tod.interiors,
+      sunDir: this.tod.sunDir,
+      sunColor: this.tod.sun.color,
+      sunIntensity: this.tod.sun.intensity,
+      sky: this.tod.hemi.color,
+      ground: this.tod.hemi.groundColor,
+      camera,
+    };
   }
 
   private enter(sound: boolean): void {
@@ -194,11 +241,9 @@ export class Experience {
     } catch {
       /* storage unavailable */
     }
-    this.wire?.set(DRAW_ORIGIN, 0, 0, 0);
     this.rig.resize(this.rig.camera.aspect);
-    const startS = DEBUG.at !== null ? clamp(DEBUG.at, 0, 1) * this.rig.routes.boulevard.length : sAtZ(this.opening.handoff.z);
+    const startS = DEBUG.at !== null ? clamp(DEBUG.at, 0, 1) * this.rig.routes.boulevard.length : sAtZ(HANDOFF_Z);
     this.rig.placeOnRoute('boulevard', startS);
-    if (DEBUG.at === null) this.rig.adoptCurrentView();
     this.tod.ambientScale = 1;
     this.tod.exposureScale = 1;
     this.pipeline.grade.uniforms.letterbox.value = 0;
@@ -209,7 +254,7 @@ export class Experience {
   private replayIntro(): void {
     this.shell.closeProject();
     this.shell.hideHud();
-    this.opening = new OpeningSequence(this.rig.reducedMotion);
+    this.opening = this.newOpening();
     this.rig.mode = 'scripted';
     this.revealed = false;
     this.state = 'opening';
@@ -233,6 +278,7 @@ export class Experience {
     });
   }
 
+  /** glide along the current route, or fly to another route */
   private travel(route: RouteId, s: number, done?: () => void): void {
     this.stash = null;
     if (this.reduced) {
@@ -242,18 +288,48 @@ export class Experience {
       });
       return;
     }
-    this.rig.travelTo(route, s, done);
+    const sameRoute = route === this.rig.routeId && (this.rig.mode === 'route' || this.rig.mode === 'travel');
+    if (sameRoute && Math.abs(s - this.rig.s.value) < 260) {
+      this.rig.travelTo(route, s, done);
+      return;
+    }
+    this.city.prepare(this.rig.routes[route].pointAt(s));
+    this.rig.flyToRoute(route, s, done);
+  }
+
+  /** a registered destination: a district, a place, or a composed view */
+  private goTo(id: string): void {
+    const d = destinationById(id);
+    if (!d) return;
+    this.shell.closeProject();
+    this.currentViewpoint = null;
+    // a second request during a flight interrupts it: arrive at once through a short fade
+    if (this.rig.inTransit) {
+      this.fadeTo(0, 0.25, () => {
+        this.rig.finishTransit();
+        this.goTo(id);
+        this.fadeTo(1, 0.5);
+      });
+      return;
+    }
+    const arrive = () => {
+      this.shell.announce(d.description);
+      if (d.project) this.openProject(d.project);
+    };
+    if (d.route) this.travel(d.route.id, d.route.s, arrive);
+    else if (d.view) {
+      const pos = new Vector3(...d.view.pos);
+      const target = new Vector3(...d.view.target);
+      this.city.prepare(pos);
+      if (this.rig.mode !== 'focus') this.stash = { route: this.rig.routeId, s: this.rig.s.value };
+      if (this.reduced) this.cut(() => this.rig.focus(pos, target, arrive, true));
+      else this.rig.flyToPose(pos, target, arrive);
+    }
   }
 
   private travelToChapter(id: ChapterId): void {
-    const c = CHAPTERS.find((x) => x.id === id)!;
-    this.shell.closeProject();
-    this.travel(c.route, c.route === 'residential' ? 0 : Math.max(0, c.from + 4));
-  }
-
-  private takeLane(): void {
-    this.shell.closeProject();
-    this.travel('residential', 0);
+    const dest = chapterDestination[id];
+    if (dest) this.goTo(dest);
   }
 
   private openProject(id: string): void {
@@ -275,6 +351,7 @@ export class Experience {
     const lm = this.city.landmarks.get(id);
     if (!lm) return;
     if (this.rig.mode !== 'focus') this.stash = { route: this.rig.routeId, s: this.rig.s.value };
+    this.city.prepare(lm.view.pos);
     const go = () => this.rig.focus(lm.view.pos, lm.view.target);
     if (this.reduced) this.cut(() => {
       go();
@@ -334,6 +411,13 @@ export class Experience {
 
   private onKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') {
+      if (this.rig.inTransit) {
+        this.fadeTo(0, 0.25, () => {
+          this.rig.finishTransit();
+          this.fadeTo(1, 0.5);
+        });
+        return true;
+      }
       if (this.shell.overlayOpen) this.shell.closeOverlay();
       else if (this.shell.panelOpen) this.shell.closeProject();
       else if (this.rig.mode === 'focus') this.leaveFocus();
@@ -354,6 +438,12 @@ export class Experience {
     }
     if (e.code === 'KeyM') {
       this.toggleSound();
+      return true;
+    }
+    // 1–4: the districts
+    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+    if (n >= 0) {
+      this.goTo(DISTRICT_NAV[n]);
       return true;
     }
     return false;
@@ -416,27 +506,27 @@ export class Experience {
     }
   };
 
+  /** permanent dusk: a position on the boulevard is a moment of dusk; the other districts hold their own */
+  private duskFor(route: RouteId, pos: Vector3): number {
+    const boulevard = piecewise(DUSK_JOURNEY, clamp(sAtZ(Math.min(pos.z, 0)) / this.rig.routes.boulevard.length, 0, 1));
+    if (route === 'downtown' || pos.z < -1900) return DUSK_DOWNTOWN;
+    if (route === 'residential' || pos.x > 240) return DUSK_HILLS;
+    return boulevard;
+  }
+
   private frame(dt: number): void {
     const cam = this.rig.camera;
     let fade = 1;
-    let bladeStrength = 0;
-    let elevation: number;
 
     if (this.state === 'opening') {
       const st = this.opening.update(dt, cam, this.baseFov());
       fade = st.fade;
-      elevation = st.elevation;
+      this.elevation = DUSK_JOURNEY[0][1];
       this.tod.ambientScale = st.ambient;
       this.tod.exposureScale = st.exposure;
       this.pipeline.grade.uniforms.letterbox.value = st.letterbox;
-      bladeStrength = st.blade;
-      if (this.wire) {
-        // lines of light: constant on screen while the eye adapts, so compensate the exposure
-        const exp = Math.max(0.02, this.tod.exposure * st.exposure);
-        this.wire.set(DRAW_ORIGIN, st.drawFront, (st.draw * 0.9) / exp, 1);
-      }
       this.shell.opening(st.title, this.opening.time > 1.5 && !st.done);
-      if (!this.revealed && this.opening.time > 6.5) {
+      if (!this.revealed && this.opening.time > 29) {
         this.revealed = true;
         this.audio.revealTone();
       }
@@ -444,12 +534,8 @@ export class Experience {
     } else {
       this.input.update(dt);
       this.rig.update(dt);
-      // the passage of time follows the walk: a position on the boulevard is an hour of the day
-      const onLane = cam.position.x > 24 && cam.position.z < -380 && cam.position.z > -480;
-      const s = onLane ? LANE_JUNCTION_S : clamp(sAtZ(cam.position.z), 0, this.rig.routes.boulevard.length);
-      elevation = piecewise(DUSK_JOURNEY, s / this.rig.routes.boulevard.length);
-      // at the wall, the low sun still threads the slit
-      bladeStrength = 0.7 * smoothstep(3.5, 5, elevation) * (1 - smoothstep(60, 110, Math.abs(cam.position.z + 8)));
+      // dusk eases between districts over a few seconds, never jumps
+      this.elevation = damp(this.elevation, this.duskFor(this.rig.routeId, cam.position), 0.8, dt);
     }
 
     if (this.fadeOverride) {
@@ -466,18 +552,16 @@ export class Experience {
     // light and time
     if (DEBUG.hour !== null && this.state === 'explore') this.tod.setHour(DEBUG.hour);
     else if (DEBUG.elev !== null && this.state === 'explore') this.tod.setElevation(DEBUG.elev);
-    else this.tod.setElevation(elevation);
-    if (this.state === 'opening') this.tod.followShadow(this.v.set(-18, 0, -14), 42);
-    else this.tod.followShadow(this.rig.focusPoint(this.focusV), 95);
+    else this.tod.setElevation(this.elevation);
+    this.tod.followShadow(this.rig.focusPoint(this.focusV), 110);
     this.tod.update(dt, cam);
     this.lib.setNight(this.tod.interiors);
     this.pipeline.renderer.toneMappingExposure = this.tod.exposure * this.tod.exposureScale;
-    this.pipeline.bloom.strength = this.tod.bloomStrength + bladeStrength * 0.25;
+    this.pipeline.bloom.strength = this.tod.bloomStrength;
     this.pipeline.bloom.threshold = this.tod.bloomThreshold;
-    this.city.blade.update(this.tod.sunDir, bladeStrength);
-    this.city.update(dt, this.time, { night: this.tod.night, interiors: this.tod.interiors, sunDir: this.tod.sunDir, sunColor: this.tod.sun.color, sunIntensity: this.tod.sun.intensity, camera: cam.position });
+    this.city.update(dt, this.time, this.cityEnv(cam.position));
 
-    // sound follows the chapters
+    // sound follows the districts
     const route = this.rig.routeId;
     const chapter = this.state === 'opening' ? CHAPTERS[0] : chapterAt(route, this.rig.s.value);
     this.audio.setZone(AudioEngine.zoneFor(chapter.id, this.tod.night));
@@ -488,10 +572,8 @@ export class Experience {
       this.shell.updateHud({
         chapter: chapter.name,
         time: formatSolarTime(this.tod.hour),
-        progress: route === 'boulevard' ? this.rig.progress : LANE_JUNCTION_S / this.rig.routes.boulevard.length,
-        route,
+        district: this.rig.inTransit ? null : districtAt(route, this.rig.s.value),
         mode,
-        nearLane: route === 'boulevard' && Math.abs(this.rig.s.value - LANE_JUNCTION_S) < 40,
       });
       this.updateLabels();
     }
@@ -513,9 +595,8 @@ export class Experience {
     };
     for (const lm of this.city.landmarks.values()) {
       const pl = lm.project;
-      push(pl.id, pl.info.name, pl.status === 'placeholder' ? `${pl.info.typology} · placeholder` : pl.status === 'professional' ? `${pl.info.typology} · reconstruction` : pl.info.typology, lm.anchor, lm.project.chapter === 'residential' ? 70 : 150);
+      push(pl.id, pl.info.name, pl.status === 'professional' ? `${pl.info.typology} · approximate reconstruction` : pl.info.typology, lm.anchor, 240);
     }
-    if (this.rig.routeId === 'boulevard') push('__lane', 'Residential Lane', 'Side street', LANE_ANCHOR, 130, true);
     this.shell.updateLabels(list);
   }
 

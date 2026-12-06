@@ -1,13 +1,15 @@
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { Route } from './Route';
+import { Flight, type ClearanceFn } from './Flight';
 import { ROUTES, type RouteId } from '../city/masterplan';
 import { MOVEMENT } from '../config/experience';
 import { angleDelta, clamp, damp, easeInOutCubic, SmoothDamp } from '../core/math';
+import { EYE_HEIGHT } from '../config/experience';
 
 /**
  * The cinematic rig (DESIGN_BIBLE §6): a refined Street View, not a game.
  * Travel is a critically damped spring along routes; looking is free with inertia;
- * transitions are eased flights. Nothing snaps, nothing spins.
+ * transitions are planned flights (camera/Flight.ts). Nothing snaps, nothing spins, nothing bobs.
  */
 export type RigMode = 'scripted' | 'route' | 'travel' | 'transit' | 'focus';
 
@@ -32,11 +34,12 @@ export class CameraRig {
   private pitchVel = 0;
   private walk = 0;
   private run = false;
-  private bobDist = 0;
   private time = 0;
+  /** obstacle height field used to plan flights over the city */
+  clearance: ClearanceFn = () => 0;
 
   private travel: { from: number; to: number; t: number; dur: number; done?: () => void } | null = null;
-  private transit: { from: Pose; to: Pose; t: number; dur: number; c1: Vector3; c2: Vector3; then: () => void } | null = null;
+  private transit: { flight: Flight; then: () => void } | null = null;
   private focusPose: { pos: Vector3; baseYaw: number; basePitch: number } | null = null;
   private e = new Euler(0, 0, 0, 'YXZ');
   private tmp = new Vector3();
@@ -47,12 +50,17 @@ export class CameraRig {
     this.routes = {
       boulevard: new Route(ROUTES.boulevard),
       residential: new Route(ROUTES.residential),
+      downtown: new Route(ROUTES.downtown),
     };
   }
 
   fovFor(aspect: number): number {
-    // portrait screens get a wider vertical field so buildings still read
-    return aspect < 0.8 ? 68 : aspect < 1.2 ? 60 : 50;
+    // Phase 1.2: 55–66° vertical, by aspect. Composition is made by the geometry, not by a narrow lens;
+    // portrait screens get the widest vertical field so towers and sky still read.
+    if (aspect < 0.8) return 66;
+    if (aspect < 1.2) return 62;
+    if (aspect > 2.1) return 55;
+    return 58;
   }
 
   resize(aspect: number): void {
@@ -175,19 +183,50 @@ export class CameraRig {
     });
   }
 
-  private flyTo(to: Pose, then: () => void): void {
+  private flyTo(to: Pose, then: () => void, minDuration = 0): void {
     const from: Pose = { pos: this.camera.position.clone(), quat: this.camera.quaternion.clone() };
-    const d = from.pos.distanceTo(to.pos);
-    const fwdA = new Vector3(0, 0, -1).applyQuaternion(from.quat).setY(0).normalize();
-    const fwdB = new Vector3(0, 0, -1).applyQuaternion(to.quat).setY(0).normalize();
-    const c1 = from.pos.clone().addScaledVector(fwdA, d * 0.3);
-    const c2 = to.pos.clone().addScaledVector(fwdB, -d * 0.3);
-    // a gentle rise for long flights reveals the plan of the city
-    const lift = clamp(d * 0.08, 0, 40);
-    c1.y += lift;
-    c2.y += lift;
+    const flight = new Flight(from, to, this.clearance, { reducedMotion: this.reducedMotion, minDuration });
     this.mode = 'transit';
-    this.transit = { from, to, t: 0, dur: this.reducedMotion ? 0.001 : clamp(1.6 + d / 55, 2.2, 7), c1, c2, then };
+    this.transit = { flight, then };
+  }
+
+  /** Fly to an arbitrary composed pose (district arrivals); ends in focus at that pose unless a route takes over. */
+  flyToPose(pos: Vector3, target: Vector3, then?: () => void): number {
+    const dir = this.tmp.copy(target).sub(pos);
+    const baseYaw = Math.atan2(-dir.x, -dir.z);
+    const basePitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+    this.flyTo({ pos: pos.clone(), quat: this.quatFor(baseYaw, basePitch) }, () => {
+      this.mode = 'focus';
+      this.focusPose = { pos: pos.clone(), baseYaw, basePitch };
+      this.yaw = 0;
+      this.pitch = 0;
+      then?.();
+    });
+    return this.transit?.flight.duration ?? 0;
+  }
+
+  /** Fly to a route position and continue walking there; returns the flight duration (s). */
+  flyToRoute(route: RouteId, s: number, then?: () => void): number {
+    const r = this.routes[route];
+    const g = r.gazeAt(s);
+    this.flyTo({ pos: r.pointAt(s), quat: this.quatFor(r.yawAt(s) + g.yaw, g.pitch) }, () => {
+      this.placeOnRoute(route, s);
+      then?.();
+    });
+    return this.transit?.flight.duration ?? 0;
+  }
+
+  get inTransit(): boolean {
+    return this.mode === 'transit';
+  }
+
+  /** Interrupt a flight: arrive at once (the caller covers the cut with a fade). */
+  finishTransit(): void {
+    const tr = this.transit;
+    if (!tr) return;
+    tr.flight.finish(this.camera.position, this.camera.quaternion);
+    this.transit = null;
+    tr.then();
   }
 
   private quatFor(yaw: number, pitch: number): Quaternion {
@@ -251,15 +290,12 @@ export class CameraRig {
       this.pitch = damp(this.pitch, 0, rate * 0.8, dt);
     }
     r.pointAt(s, this.camera.position);
-    this.bobDist += Math.abs(v) * dt;
-    if (!this.reducedMotion) {
-      const walking = clamp(Math.abs(v) / 3, 0, 1);
-      this.camera.position.y += Math.sin(this.bobDist * Math.PI * 1.25) * 0.012 * walking;
-    }
+    // no head bob (Phase 1.2): the eye glides. On slopes the view follows a third of the gradient.
     const g = r.gazeAt(s);
+    const slope = r.slopeAt(s) * 0.33;
     // walking backwards still faces forward: the boulevard is read toward the museum
     const breath = this.reducedMotion ? 0 : Math.sin(this.time * 0.31) * 0.004;
-    this.e.set(g.pitch + this.pitch + breath * 0.6, r.yawAt(s) + g.yaw + this.yaw + breath, 0, 'YXZ');
+    this.e.set(g.pitch + slope + this.pitch + breath * 0.6, r.yawAt(s) + g.yaw + this.yaw + breath, 0, 'YXZ');
     this.camera.quaternion.setFromEuler(this.e);
   }
 
@@ -273,18 +309,7 @@ export class CameraRig {
 
   private updateTransit(dt: number): void {
     const tr = this.transit!;
-    tr.t = Math.min(1, tr.t + dt / tr.dur);
-    const u = easeInOutCubic(tr.t);
-    const a = tr.from.pos;
-    const b = tr.to.pos;
-    const iu = 1 - u;
-    this.camera.position.set(0, 0, 0)
-      .addScaledVector(a, iu * iu * iu)
-      .addScaledVector(tr.c1, 3 * iu * iu * u)
-      .addScaledVector(tr.c2, 3 * iu * u * u)
-      .addScaledVector(b, u * u * u);
-    this.camera.quaternion.slerpQuaternions(tr.from.quat, tr.to.quat, easeInOutCubic(Math.min(1, tr.t * 1.1)));
-    if (tr.t >= 1) {
+    if (tr.flight.update(dt, this.camera.position, this.camera.quaternion)) {
       this.transit = null;
       tr.then();
     }
@@ -293,6 +318,7 @@ export class CameraRig {
   /** World position currently "in focus" — drives the shadow frustum. */
   focusPoint(out: Vector3): Vector3 {
     const fwd = this.tmp.set(0, 0, -1).applyQuaternion(this.camera.quaternion).setY(0).normalize();
-    return out.copy(this.camera.position).addScaledVector(fwd, 55).setY(0);
+    const ground = this.camera.position.y - EYE_HEIGHT;
+    return out.copy(this.camera.position).addScaledVector(fwd, 55).setY(Math.max(0, ground));
   }
 }

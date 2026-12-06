@@ -1,0 +1,290 @@
+[
+  {
+    "id": "T01",
+    "tris": {
+      "near": 51736,
+      "far": 688
+    },
+    "name": "Faceted Spire",
+    "height_m": 420,
+    "roofProfile": "faceted crown with lit re-entrant corners and spire",
+    "notes": "Obelisk taper 60\u219237 m, each fa\u00e7ade folded on a silver crease blade; notched corners in dark glass; two recessed outrigger reveals; 2.4 m warm halo band under a dark faceted crown; 22 m spire. Triple-height (12 m) lobby.",
+    "footprint_m": [
+      62.6,
+      62.6
+    ],
+    "bbox_m": [
+      62.6,
+      67.5,
+      420.0
+    ],
+    "files": {
+      "near": "T01_near.glb",
+      "far": "T01_far.glb"
+    }
+  },
+  {
+    "id": "T02",
+    "tris": {
+      "near": 24426,
+      "far": 542
+    },
+    "name": "Lantern Twin North",
+    "height_m": 260,
+    "roofProfile": "glass lantern with sky garden",
+    "notes": "Soft-cornered 32 m shaft with aluminium fins, recessed reveal at 60% height, aluminium transfer band and a 34 m glass_clear lantern holding a garden (lawn crowns, planting_soil beds, warm cove light, halo under the roof overhang). Twin of T03.",
+    "footprint_m": [
+      33.4,
+      33.4
+    ],
+    "bbox_m": [
+      33.4,
+      37.2,
+      260.0
+    ],
+    "files": {
+      "near": "T02_near.glb",
+      "far": "T02_far.glb"
+    }
+  },
+  {
+    "id": "T03",
+    "tris": {
+      "near": 22898,
+      "far": 542
+    },
+    "name": "Lantern Twin South",
+    "height_m": 230,
+    "roofProfile": "glass lantern with sky garden",
+    "notes": "Shorter, slimmer twin of T02 (30 m shaft, 30 m lantern, garden mirrored).",
+    "footprint_m": [
+      31.4,
+      31.4
+    ],
+    "bbox_m": [
+      31.4,
+      35.2,
+      230.0
+    ],
+    "files": {
+      "near": "T03_near.glb",
+      "far": "T03_far.glb"
+    }
+  },
+  {
+    "id": "T04",
+    "tris": {
+      "near": 24692,
+      "far": 1774
+    },
+    "name": "Shifted Stack",
+    "height_m": 300,
+    "roofProfile": "louvred crown box over a sky garden",
+    "notes": "Four chamfered glass blocks shifted alternately in x/y, separated by 12 m sky gardens (concrete core, columns, planters, tree crowns, glass balustrade); block soffits carry a warm light line; aluminium edge frames; finely louvred silver crown.",
+    "footprint_m": [
+      55.8,
+      42.8
+    ],
+    "bbox_m": [
+      55.8,
+      47.9,
+      300.0
+    ],
+    "files": {
+      "near": "T04_near.glb",
+      "far": "T04_far.glb"
+    }
+  },
+  {
+    "id": "T05",
+    "tris": {
+      "near": 28596,
+      "far": 1742
+    },
+    "name": "Bronze Rib Ellipse",
+    "height_m": 240,
+    "roofProfile": "arched crest of bronze ribs",
+    "notes": "Superelliptic plan 48\u00d733 m, softly tapering in the upper half; bronze ribs every ~2.3 m (near) descend to the street as a colonnade and rise above the roof in an arch peaking mid-fa\u00e7ade; warm halo on the roof washes the rib screen.",
+    "footprint_m": [
+      50.3,
+      35.4
+    ],
+    "bbox_m": [
+      50.9,
+      39.5,
+      240.0
+    ],
+    "files": {
+      "near": "T05_near.glb",
+      "far": "T05_far.glb"
+    }
+  },
+  {
+    "id": "T06",
+    "tris": {
+      "near": 31514,
+      "far": 1244
+    },
+    "name": "Diagrid Lantern",
+    "height_m": 210,
+    "roofProfile": "open diagrid lattice crown",
+    "notes": "Rounded-square plan tapering 44\u219234 m; dark steel diagrid 1.7 m proud of the glass (16 bays, 15 m nodes) springs from the street (apex over the entrance) and continues 14 m above the roof as an open lattice crown lit by a warm roof halo.",
+    "footprint_m": [
+      48.2,
+      48.2
+    ],
+    "bbox_m": [
+      48.4,
+      50.5,
+      210.8
+    ],
+    "files": {
+      "near": "T06_near.glb",
+      "far": "T06_far.glb"
+    }
+  },
+  {
+    "id": "T07",
+    "tris": {
+      "near": 26966,
+      "far": 1056
+    },
+    "name": "Terraced Travertine",
+    "height_m": 180,
+    "roofProfile": "stepped setbacks to a lit fin crown",
+    "notes": "Four setback tiers (50\u00d740 \u2192 26\u00d722 m) of continuous travertine piers over recessed glass, heavy corner piers, double cornices with bronze lintels, warm light lines at each terrace; crown of travertine fins over a glowing frieze. Piers reach the street as a colonnade.",
+    "footprint_m": [
+      51.2,
+      41.2
+    ],
+    "bbox_m": [
+      51.2,
+      44.6,
+      180.0
+    ],
+    "files": {
+      "near": "T07_near.glb",
+      "far": "T07_far.glb"
+    }
+  },
+  {
+    "id": "T08",
+    "tris": {
+      "near": 23048,
+      "far": 1348
+    },
+    "name": "Twisted Plates",
+    "height_m": 200,
+    "roofProfile": "open stack of rotated plates",
+    "notes": "Elongated 44\u00d726 m rounded floor plates rotate 45\u00b0 over the height; every floor slab projects 1.3 m as an aluminium plate (near; every second floor on far); the top three plates are open over a concrete core with warm soffit lines.",
+    "footprint_m": [
+      49.6,
+      46.7
+    ],
+    "bbox_m": [
+      49.6,
+      46.7,
+      199.75
+    ],
+    "files": {
+      "near": "T08_near.glb",
+      "far": "T08_far.glb"
+    }
+  },
+  {
+    "id": "T09",
+    "tris": {
+      "near": 34694,
+      "far": 430
+    },
+    "name": "Fin Slab",
+    "height_m": 160,
+    "roofProfile": "monopitch fin screen between granite gables",
+    "notes": "58\u00d722 m slab; deep aluminium fins every 2.4 m (near) sweep \u00b124\u00b0 across each long fa\u00e7ade and rise above the roof in a monopitch screen (136\u2192159 m); blind granite gables with a glazed slot; fin uplights on a ledge over the recessed lobby.",
+    "footprint_m": [
+      58.0,
+      22.0
+    ],
+    "bbox_m": [
+      58.0,
+      24.2,
+      160.0
+    ],
+    "files": {
+      "near": "T09_near.glb",
+      "far": "T09_far.glb"
+    }
+  },
+  {
+    "id": "T10",
+    "tris": {
+      "near": 18400,
+      "far": 2008
+    },
+    "name": "Oblique Cylinder",
+    "height_m": 190,
+    "roofProfile": "oblique elliptical cut with lit rim",
+    "notes": "40 m cylinder sliced by an inclined plane (160\u2192190 m, rising to -X); silver sunshade bands every floor (near; every second floor on far), eccentric \u2014 1.8 m deep on the -Y side, 0.9 m behind; dark glass roof ellipse with a silver rim and a warm halo line.",
+    "footprint_m": [
+      42.0,
+      42.8
+    ],
+    "bbox_m": [
+      42.0,
+      46.0,
+      190.05
+    ],
+    "files": {
+      "near": "T10_near.glb",
+      "far": "T10_far.glb"
+    }
+  },
+  {
+    "id": "T11",
+    "tris": {
+      "near": 28326,
+      "far": 398
+    },
+    "name": "Pencil Sail",
+    "height_m": 280,
+    "roofProfile": "parabolic sail to a thin silver cap",
+    "notes": "22\u00d722 m (1:12.7) shaft with notched dark-glass corners; the -X and -Y faces rise sheer with silver piers while above 196 m the +X and +Y faces curve inward in a parabolic sail to a 5\u00d75 m blade, so the profile reads from every direction; piers step down with the sail; silver corner spine; warm line under the cap.",
+    "footprint_m": [
+      23.1,
+      23.1
+    ],
+    "bbox_m": [
+      23.5,
+      26.6,
+      280.0
+    ],
+    "files": {
+      "near": "T11_near.glb",
+      "far": "T11_far.glb"
+    }
+  },
+  {
+    "id": "T12",
+    "tris": {
+      "near": 34610,
+      "far": 1406
+    },
+    "name": "Concrete Frame",
+    "height_m": 170,
+    "roofProfile": "frame crown with circular oculi",
+    "notes": "36 m glass box inside a free-standing cast-concrete exoskeleton (16 tapering columns 2.8\u21921.6 m, ring beams every 3 floors, a 16 m giant order at the street); the crown is a screen of 16 concrete panels pierced by oculi in front of a lit penthouse.",
+    "footprint_m": [
+      44.7,
+      44.7
+    ],
+    "bbox_m": [
+      44.8,
+      44.8,
+      170.0
+    ],
+    "files": {
+      "near": "T12_near.glb",
+      "far": "T12_far.glb"
+    }
+  }
+]

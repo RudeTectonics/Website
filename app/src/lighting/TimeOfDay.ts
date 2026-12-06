@@ -66,12 +66,13 @@ float dfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a 
 vec3 duskSky(vec3 d){
   float y = d.y;
   float up = max(y, 0.0);
-  vec3 c = mix(horizon, zenith, pow(up, 0.42));
+  vec3 c = mix(horizon, zenith, pow(up, 0.34));
   vec3 hd = normalize(vec3(d.x, 0.0, d.z) + 1e-5);
   float toward = max(dot(hd, sunH), 0.0);
   // the afterglow: a warm band on the western horizon, widest under the sun
-  c += glow * pow(toward, 2.5) * pow(1.0 - up, 7.0) * 0.9;
-  c += glow * 0.12 * pow(1.0 - up, 3.0);
+  // (Phase 1.2) amber only toward the west; the rest of the horizon stays cool, the zenith deep blue
+  c += glow * pow(toward, 1.8) * pow(1.0 - up, 9.0) * 1.05;
+  c += glow * 0.05 * pow(toward, 0.6) * pow(1.0 - up, 3.0);
   // high, thin cloud: stretched, drifting slowly from the west, lit warm underneath toward the sun
   vec2 p = d.xz / max(y, 0.06) * 0.55 + vec2(time, time * 0.25);
   float n = dfbm(p * vec2(0.6, 1.9));
@@ -327,6 +328,10 @@ export class TimeOfDay {
     cam.bottom = -extent;
     cam.updateProjectionMatrix();
     const texel = (extent * 2) / this.sun.shadow.mapSize.x;
+    // (Phase 1.2) bias in proportion to the texel: with the sun on the horizon a fixed bias leaves acne in
+    // triangle-shaped patches across large walls
+    this.sun.shadow.normalBias = texel * 1.6;
+    this.sun.shadow.bias = -0.0004;
     const up = Math.abs(dir.y) > 0.99 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
     const right = new Vector3().crossVectors(up, dir).normalize();
     const up2 = new Vector3().crossVectors(dir, right).normalize();

@@ -84,3 +84,43 @@ export function piecewise(keys: ReadonlyArray<readonly [number, number]>, x: num
   }
   return keys[keys.length - 1][1];
 }
+
+/**
+ * Fritsch–Carlson monotone cubic Hermite through (x, y) keys (x increasing): C1, never overshoots the keys, and
+ * flat wherever the data turns or levels off. With restEnds the slope is zero at both ends.
+ */
+export function monotoneCubic(keys: ReadonlyArray<readonly [number, number]>, restEnds = true): (x: number) => number {
+  const n = keys.length;
+  if (n === 1) return () => keys[0][1];
+  const d: number[] = [];
+  const m: number[] = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d.push((keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0]));
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  m[0] = restEnds ? 0 : d[0];
+  m[n - 1] = restEnds ? 0 : d[n - 2];
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) {
+      m[i] = m[i + 1] = 0;
+      continue;
+    }
+    const a = m[i] / d[i];
+    const b = m[i + 1] / d[i];
+    const q = a * a + b * b;
+    if (q > 9) {
+      const t = 3 / Math.sqrt(q);
+      m[i] = t * a * d[i];
+      m[i + 1] = t * b * d[i];
+    }
+  }
+  return (x: number) => {
+    if (x <= keys[0][0]) return keys[0][1];
+    if (x >= keys[n - 1][0]) return keys[n - 1][1];
+    let i = 0;
+    while (x > keys[i + 1][0]) i++;
+    const h = keys[i + 1][0] - keys[i][0];
+    const u = (x - keys[i][0]) / h;
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * keys[i][1] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * keys[i + 1][1] + (u3 - u2) * h * m[i + 1];
+  };
+}

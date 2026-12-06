@@ -30,7 +30,9 @@ export function detectTier(gl: WebGL2RenderingContext | null): QualityTier {
     renderer = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
   }
   if (/swiftshader|llvmpipe|software|basic render/.test(renderer)) return 'low';
-  if (mobile) return cores >= 6 && /apple|adreno 7|mali-g7|mali-g6/.test(renderer) ? 'medium' : 'low';
+  // phones: low. Since Phase 1.2, medium carries the same geometry as high (about 9 M triangles per frame on the
+  // boulevard, PHASE_1_2_TEST_REPORT §4), which no phone should be given until medium is made lighter
+  if (mobile) return 'low';
   if (/intel/.test(renderer) && !/arc/.test(renderer)) return 'medium';
   return cores >= 4 ? 'high' : 'medium';
 }

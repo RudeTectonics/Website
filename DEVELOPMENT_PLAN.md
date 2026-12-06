@@ -27,8 +27,11 @@ source-only page. Production deployment is a separate, deliberate step (§7).
 | Language | **TypeScript** (strict) | Long-lived codebase that future agents extend safely |
 | Build | **Vite 8** | Fast, static output, relative base `./` so `dist/` runs from any static host or sub-path |
 | UI framework | **None (vanilla DOM + CSS)** | The interface is nearly invisible: a few overlays. React or R3F would add weight and a second render loop with nothing gained for Phase 1. R3F stays an option if interiors grow complex |
-| Geometry | **Procedural, data-driven generators** now, with **GLB/GLTF** models slotting in per project later | No external assets yet. Generators keep the language coherent. GLB replaces a generator just by setting `model` on a project |
-| Textures | **Procedural canvas textures** (albedo, roughness, normal, emissive) generated at load | Zero download, no licensing questions, crisp at any scale. Photographic scans can replace them later (see the asset register) |
+| Geometry | **Phase 1.2: Blender (bpy) scripts → glTF** (`tools/blender/`), meshopt-compressed, `PX_<role>` materials, Cycles-baked AO. The ordinary city and the terrain stay procedural | Architecture as real geometry (joints, reveals, mullions) that can be reviewed and rebuilt from code; no paid tools |
+| Textures | **Phase 1.2: photographic CC0 PBR sets** (Poly Haven, ambientCG), 1K JPEG, in metres; procedural façade maps for the ordinary city | Realism; redistributable. KTX2/Basis not yet (encoder unavailable in the build environment) |
+| Vegetation | CC0 Poly Haven plants → LOD0/LOD1/8-view impostor, instanced, wind in the vertex shader | Real plants at a web budget |
+| Terrain | Deterministic height function, 500 m tiles streamed at three levels of detail, photographic splat | Metropolitan scale with hills and mountains, no download |
+| WebGPU | **Evaluated, not adopted** in Phase 1.2: WebGL 2 stays the renderer | `three/webgpu` would require porting every custom shader chunk (`onBeforeCompile`) to TSL, and support is still uneven across browsers and mobile GPUs; nothing visible in this phase needs it. Revisit when the shader layer is rewritten |
 | Sky and light | Preetham `Sky`, astronomical sun, PMREM environment regenerated as the sun moves | Correct, coherent light on every material |
 | Water | `three/examples` `Water` (planar reflection) on medium and high quality, glossy env-mapped fallback on low | Real reflections of the museum at night |
 | Post | MSAA HDR render target → Unreal bloom → OutputPass (ACES) → film grade (vignette, grain, fades) | Cinematic but restrained |
@@ -42,27 +45,30 @@ No paid services, API keys or servers are used.
 
 ```
 main.ts                 bootstrap: capability check → UI shell → Experience (or the accessible fallback)
-config/                 experience.ts (site constants, timings) · environment.ts (the dusk: every light and atmosphere
-                        parameter by solar elevation; the journey) · quality.ts (tiers + adaptive resolution)
-core/                   Experience.ts (state machine, loop) · Pipeline.ts (renderer, composer, grade) · math.ts · events.ts
-lighting/               solar.ts (sun position, sundial geometry) · TimeOfDay.ts (dusk sky, sun/afterglow, HDRI IBL, fog)
-materials/              textures.ts (procedural maps) · library.ts (shared PBR materials, interior levels) · uv.ts ·
-                        surface.ts (shader layers: macro variation, interior-mapped glazing)
-architecture/           kit.ts (merged-geometry builder) · generators/* (one file per family) · registry.ts
-city/                   masterplan.ts (axis, chapters, parcels, routes) · City.ts · landscape.ts (grown trees, planting) ·
-                        people.ts (articulated figures) · wireframe.ts (opening's drawn city) · streetlights.ts ·
-                        context.ts (distant skyline, mountains) · signage.ts
-camera/                 Route.ts · CameraRig.ts (follow, look, transit) · Input.ts · OpeningSequence.ts
-content/                projects.ts (all project data and registration) · portfolio.json (normalised portfolio registry)
-                        · narration.ts (owner-supplied cues; empty)
-museum/                 collections.ts (galleries model) · installations/cube.ts (reserved framework)
-audio/                  AudioEngine.ts (buses, zones, narration, captions) · synth.ts (procedural sound)
-ui/                     Shell.ts and components · styles.css
+config/                 experience.ts · environment.ts (the dusk by solar elevation) · quality.ts (tiers, adaptive resolution)
+core/                   Experience.ts (state machine, loop, navigation, dusk by district) · Pipeline.ts · math.ts
+lighting/               solar.ts · TimeOfDay.ts (dusk sky, sun/afterglow, HDRI IBL, fog, shadows)
+materials/              textures.ts (procedural maps) · library.ts · uv.ts · surface.ts (macro variation, interior glazing)
+world/   (Phase 1.2)    heightfield.ts (terrain height, house platforms, road benches, obstacles for flights) ·
+                        Terrain.ts (streamed tiles) · assets.ts (GLB loading, dequantisation, role materials, AO) ·
+                        materials.ts (role materials from the PBR sets) · textures.ts (PBR set loader) ·
+                        Boulevard.ts · Downtown.ts · Hillside.ts · fabric.ts (the ordinary city) ·
+                        Vegetation.ts (LOD + impostor instancing, wind) · planting.ts
+architecture/           kit.ts (merged-geometry builder) · generators/museum.ts (in use) · other generators (fallback)
+city/                   masterplan.ts (districts, routes, parcels, chapters) · routePath.ts (the one route geometry: camera, grading, road) · City.ts (assembly) · streetlights.ts · signage.ts
+camera/                 Route.ts (arc-length routes) · Flight.ts (planned flights) · CameraRig.ts · Input.ts ·
+                        OpeningSequence.ts (five sequences)
+content/                projects.ts · destinations.ts (navigation registry) · portfolio.json · narration.ts (empty)
+museum/                 collections.ts · installations/cube.ts (reserved)
+audio/                  AudioEngine.ts · synth.ts
+ui/                     Shell.ts (HUD, district bar, panels, index, text edition) · styles.css
+tools/blender/          offline asset scripts (see its README) · tools/assets/ (CC0 downloaders)
 ```
 
-**Data flow.** `masterplan` defines the space, `projects` fill the parcels, `registry` turns a project into geometry
-(a generator or a GLB), and `City` assembles everything. `CameraRig` walks the routes. Route progress drives
-the solar elevation (`config/environment.ts` → `TimeOfDay`), the audio zones and the UI chapter.
+**Data flow.** `masterplan` defines the districts, routes and parcels; `heightfield` the ground; `projects` fill the
+parcels (a GLB, or a generator); `destinations` lists where the interface can take the visitor; `City` assembles
+the world and streams the terrain. `CameraRig` walks the routes and plans flights (`Flight`) over the obstacle height
+field. Position drives the solar elevation (`config/environment.ts` → `TimeOfDay`), the audio zones and the UI.
 
 **Expansion paths (no restructuring needed):**
 - *New project*: add an entry to `content/projects.ts`. A professional project also needs a `portfolio.json`
@@ -106,7 +112,8 @@ the solar elevation (`config/environment.ts` → `TimeOfDay`), the audio zones a
 | Phase | Scope | State |
 |---|---|---|
 | 1. Foundation and cinematic prototype | Architecture, opening sequence, Meridian Wall, True North and sundial, camera, boulevard, representative buildings, controls, the morning-to-night light, museum exterior, identity and UI | Complete; reviewed by the architect |
-| **1.1 Visual engine refactor, cinematic opening, Javits pilot** | One dusk (sunset → blue hour) with HDRI light; interior-mapped glazing; Salk concrete and macro variation; grown trees and designed planting; articulated people; new opening (states A–E); portfolio registry (20 projects); data-driven registration; Javits Center reconstruction with exterior, atrium and rooftop | **Built, awaiting review (see `PROJECT_STATUS.md`, `PHASE_1_1_TEST_REPORT.md`)** |
+| 1.1 Visual engine refactor, cinematic opening, Javits pilot | One dusk (sunset → blue hour) with HDRI light; interior-mapped glazing; Salk concrete and macro variation; grown trees and designed planting; articulated people; new opening (states A–E); portfolio registry (20 projects); data-driven registration; Javits Center reconstruction with exterior, atrium and rooftop | Built; superseded by 1.2 |
+| **1.2 World engine, master plan, cinematic navigation** | Metropolitan master plan (Projects Boulevard, Downtown, Hillside, Museum); terrain; Blender asset pipeline; photographic materials; CC0 vegetation; new five-sequence opening; flights and the district bar; Javits entrance corrected; placeholders and procedural people removed | **Built, awaiting review (see `PHASE_1_2_TEST_REPORT.md`)** |
 | 2. Project integration | The remaining 19 portfolio projects (after the architect approves the registry and supplies models or imagery), real projects replace placeholders, project experiences, richer signage, expand neighbourhoods, material realism (scanned textures) | Planned |
 | 3. Museum and art | Museum interiors (code-split scene), gallery navigation, artwork integration, experimental installations | Planned |
 | 4. Advanced immersion | Owner narration, sound design with recorded stems, interactive interiors, more transitions | Planned |
@@ -146,5 +153,8 @@ npm run build      # typecheck + production build to dist/
 npm run preview    # serve dist/
 ```
 
-Debug URL parameters (development aid, harmless in production): `?skip` (skip the intro), `?at=0.62`
+Asset rebuilds (offline; see `tools/blender/README.md`): `python tools/blender/meridian_court.py`, `javits.py`,
+`towers.py`, `residences.py`, `vegetation.py`, `python3 tools/assets/fetch_textures.py`.
+
+Debug URL parameters (development aid, harmless in production): `?skip` (skip the intro), `?autoplay`, `?at=0.62`
 (boulevard progress), `?quality=low|medium|high`, `?hour=17.5` (force the solar hour), `?nohud`.

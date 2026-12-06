@@ -1,0 +1,354 @@
+[
+ {
+  "id": "H1",
+  "name": "Cantilever",
+  "footprint_m": [
+   24.8,
+   31.0
+  ],
+  "livingLevel": 0,
+  "lowestFloor_m": -3.8,
+  "lowestExtent_m": -22.31,
+  "downhillExtent_m": 17.01,
+  "uphillExtent_m": 14.0,
+  "roadLevel_m": 8.08,
+  "entry": {
+   "x": -3.0,
+   "y": 8.08,
+   "z": -13.0
+  },
+  "tris": {
+   "near": 33592,
+   "far": 744
+  },
+  "bounds": {
+   "min": [
+    -14.41,
+    -22.31,
+    -14.0
+   ],
+   "max": [
+    10.41,
+    11.13,
+    17.01
+   ]
+  },
+  "terrainCuts": [
+   {
+    "x0": -14.0,
+    "x1": 10.0,
+    "z0": -7.9,
+    "z1": 2.0,
+    "y": -0.45
+   },
+   {
+    "x0": -14.0,
+    "x1": 10.0,
+    "z0": -9.5,
+    "z1": -7.9,
+    "y": 3.55
+   }
+  ],
+  "files": {
+   "near": "H1.glb",
+   "far": "H1_far.glb"
+  },
+  "notes": "Upper bar cantilevers 12 m past the glass living pavilion; infinity pool partly beneath it.",
+  "bytes": {
+   "near": 525576,
+   "far": 36224
+  },
+  "convention": "Hillside houses. Blender authoring: slope falls to -Y (three.js +Z), terrain y = z_blender*tan30 through the origin. Coordinates below are three.js (x, y up, z = downhill)."
+ },
+ {
+  "id": "H2",
+  "name": "Stone Terraces",
+  "footprint_m": [
+   30.6,
+   32.0
+  ],
+  "livingLevel": 0,
+  "lowestFloor_m": -4.0,
+  "lowestExtent_m": -22.51,
+  "downhillExtent_m": 17.96,
+  "uphillExtent_m": 14.0,
+  "roadLevel_m": 8.08,
+  "entry": {
+   "x": 14.4,
+   "y": 8.08,
+   "z": -10.6
+  },
+  "tris": {
+   "near": 32116,
+   "far": 860
+  },
+  "bounds": {
+   "min": [
+    -14.61,
+    -22.51,
+    -14.0
+   ],
+   "max": [
+    16.01,
+    11.04,
+    17.96
+   ]
+  },
+  "terrainCuts": [
+   {
+    "x0": -14.0,
+    "x1": 13.0,
+    "z0": 4.1,
+    "z1": 13.0,
+    "y": -4.45
+   },
+   {
+    "x0": -14.0,
+    "x1": 13.0,
+    "z0": -2.9,
+    "z1": 6.0,
+    "y": -0.45
+   },
+   {
+    "x0": -10.0,
+    "x1": 13.0,
+    "z0": -9.9,
+    "z1": -1.0,
+    "y": 3.55
+   }
+  ],
+  "files": {
+   "near": "H2.glb",
+   "far": "H2_far.glb"
+  },
+  "notes": "Three stone pavilions step 4 m per tier with the slope; roofs are the green/travertine terraces above.",
+  "bytes": {
+   "near": 595508,
+   "far": 40556
+  },
+  "convention": "Hillside houses. Blender authoring: slope falls to -Y (three.js +Z), terrain y = z_blender*tan30 through the origin. Coordinates below are three.js (x, y up, z = downhill)."
+ },
+ {
+  "id": "H3",
+  "name": "Glass Pavilion",
+  "footprint_m": [
+   32.8,
+   26.0
+  ],
+  "livingLevel": 0,
+  "lowestFloor_m": 0.0,
+  "lowestExtent_m": -18.51,
+  "downhillExtent_m": 11.96,
+  "uphillExtent_m": 14.0,
+  "roadLevel_m": 8.08,
+  "entry": {
+   "x": -14.2,
+   "y": 8.08,
+   "z": -9.8
+  },
+  "tris": {
+   "near": 27784,
+   "far": 576
+  },
+  "bounds": {
+   "min": [
+    -16.41,
+    -18.51,
+    -14.0
+   ],
+   "max": [
+    16.4,
+    11.38,
+    11.96
+   ]
+  },
+  "terrainCuts": [
+   {
+    "x0": -16.0,
+    "x1": 16.0,
+    "z0": -8.0,
+    "z1": 1.0,
+    "y": -0.45
+   }
+  ],
+  "files": {
+   "near": "H3.glb",
+   "far": "H3_far.glb"
+  },
+  "notes": "Floating 0.3 m roof on slender columns over a fully glazed box; plinth bridges onto two blade walls.",
+  "bytes": {
+   "near": 442520,
+   "far": 30788
+  },
+  "convention": "Hillside houses. Blender authoring: slope falls to -Y (three.js +Z), terrain y = z_blender*tan30 through the origin. Coordinates below are three.js (x, y up, z = downhill)."
+ },
+ {
+  "id": "H4",
+  "name": "Monolith",
+  "footprint_m": [
+   25.8,
+   27.4
+  ],
+  "livingLevel": 0,
+  "lowestFloor_m": -4.2,
+  "lowestExtent_m": -22.71,
+  "downhillExtent_m": 13.36,
+  "uphillExtent_m": 14.0,
+  "roadLevel_m": 8.08,
+  "entry": {
+   "x": 0.0,
+   "y": 8.08,
+   "z": -10.3
+  },
+  "tris": {
+   "near": 36488,
+   "far": 600
+  },
+  "bounds": {
+   "min": [
+    -9.01,
+    -22.71,
+    -14.0
+   ],
+   "max": [
+    16.81,
+    10.79,
+    13.36
+   ]
+  },
+  "terrainCuts": [
+   {
+    "x0": -9.0,
+    "x1": 9.0,
+    "z0": -6.0,
+    "z1": 8.0,
+    "y": -5.05
+   },
+   {
+    "x0": 9.0,
+    "x1": 16.4,
+    "z0": -1.0,
+    "z1": 1.0,
+    "y": -0.45
+   }
+  ],
+  "files": {
+   "near": "H4.glb",
+   "far": "H4_far.glb"
+  },
+  "notes": "Board-formed box (1.2 m lifts) with one 12 x 6.4 m opening, 2.6 m deep, timber-lined; roof reached by bridge.",
+  "bytes": {
+   "near": 591964,
+   "far": 31388
+  },
+  "convention": "Hillside houses. Blender authoring: slope falls to -Y (three.js +Z), terrain y = z_blender*tan30 through the origin. Coordinates below are three.js (x, y up, z = downhill)."
+ },
+ {
+  "id": "H5",
+  "name": "Long House",
+  "footprint_m": [
+   40,
+   20.8
+  ],
+  "livingLevel": 0,
+  "lowestFloor_m": -3.6,
+  "lowestExtent_m": -22.11,
+  "downhillExtent_m": 10.76,
+  "uphillExtent_m": 10.01,
+  "roadLevel_m": 5.77,
+  "entry": {
+   "x": 18.0,
+   "y": 5.77,
+   "z": -8.4
+  },
+  "tris": {
+   "near": 34616,
+   "far": 684
+  },
+  "bounds": {
+   "min": [
+    -20.01,
+    -22.11,
+    -10.01
+   ],
+   "max": [
+    20.01,
+    8.74,
+    10.76
+   ]
+  },
+  "terrainCuts": [
+   {
+    "x0": -19.6,
+    "x1": 19.6,
+    "z0": -8.0,
+    "z1": 1.0,
+    "y": -0.45
+   }
+  ],
+  "files": {
+   "near": "H5.glb",
+   "far": "H5_far.glb"
+  },
+  "notes": "40 m bar on the contour; parallel 25 m lap pool spills over the stone base; stair along rear wall to road.",
+  "bytes": {
+   "near": 544792,
+   "far": 34988
+  },
+  "convention": "Hillside houses. Blender authoring: slope falls to -Y (three.js +Z), terrain y = z_blender*tan30 through the origin. Coordinates below are three.js (x, y up, z = downhill)."
+ },
+ {
+  "id": "H6",
+  "name": "Courtyard",
+  "footprint_m": [
+   33.6,
+   30.1
+  ],
+  "livingLevel": 0,
+  "lowestFloor_m": 0.0,
+  "lowestExtent_m": -18.51,
+  "downhillExtent_m": 16.07,
+  "uphillExtent_m": 14.0,
+  "roadLevel_m": 8.08,
+  "entry": {
+   "x": 0.0,
+   "y": 8.08,
+   "z": -12.6
+  },
+  "tris": {
+   "near": 29336,
+   "far": 636
+  },
+  "bounds": {
+   "min": [
+    -16.8,
+    -18.51,
+    -14.0
+   ],
+   "max": [
+    16.8,
+    11.39,
+    16.07
+   ]
+  },
+  "terrainCuts": [
+   {
+    "x0": -16.4,
+    "x1": 16.4,
+    "z0": -11.4,
+    "z1": 6.0,
+    "y": -0.45
+   }
+  ],
+  "files": {
+   "near": "H6.glb",
+   "far": "H6_far.glb"
+  },
+  "notes": "U plan around a courtyard with a tree planter and reflecting basin; living wing cantilevers 10 m.",
+  "bytes": {
+   "near": 475828,
+   "far": 33288
+  },
+  "convention": "Hillside houses. Blender authoring: slope falls to -Y (three.js +Z), terrain y = z_blender*tan30 through the origin. Coordinates below are three.js (x, y up, z = downhill)."
+ }
+]

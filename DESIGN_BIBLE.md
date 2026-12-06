@@ -303,3 +303,88 @@ About 31 s, deterministic, skippable at any moment, replayable from the menu.
 - Every project is registered as data: generator or model, parcel or placement, reserved site, viewpoints (exterior,
   interior, roof), disclosure, loading priority. The engine holds no project-specific logic.
 - See `ARCHITECTURAL_MODELING_STANDARD.md` for how a project is modelled, documented and registered.
+
+---
+
+## Part IV — Phase 1.2: the world engine (December 2026)
+
+Phase 1.2 answered the second review: the procedural environment did not reach the visual or architectural standard,
+the opening was rejected, and the Javits entrance was wrong. The direction is professional architectural
+visualisation in a browser: **it must feel like architecture, not a video game.** Where this part conflicts with
+Parts I–III, this part wins. What was verified, and what was not, is in `PHASE_1_2_TEST_REPORT.md`.
+
+### IV.1 The master plan (supersedes §5, II.2 and II.3)
+The city is now metropolitan in scale, composed by geometry and sightlines, not by lens tricks. North is −z.
+
+| District | Where | Character |
+|---|---|---|
+| **Arrival: the Meridian Court** | A plateau 8 m above the city, z +104 to −24 | Entered through a 3.6 m passage of board-formed concrete with a spring at its head; a court on True North between two low concrete wings; a stair and cascades descend to the boulevard |
+| **A · Projects Boulevard** | z −60 to −1070, ≈ 156 m wide | The first district after the arrival: a promenade with reflecting canals, tree avenues, gardens and three plazas. Six project parcels with open sightlines; the corrected Javits Center on the first western parcel (PRJ‑W1). The other five are **reserved sites** (plinth, lawn, trees) — no building is invented for them |
+| **B · Downtown** | 2.2–3.5 km north-west | Twelve tower designs (160–420 m) over podium blocks; a distant skyline from the boulevard, walkable along its central avenue |
+| **C · Hillside Residential** | East of x ≈ 230 m, to the right of the arrival's orientation | Rolling hills (≈ 20 % grade) rising to a 430 m ridge, Hillside Drive winding up them, six houses terraced into the 30° slopes, window lights across the hills |
+| **D · The Museum** | z −1090, end of the boulevard | The culmination, across still water |
+
+The ordinary city fills the plain between them at 13–50 m on an 84 m grid; mountains close the east and north.
+
+### IV.2 Camera and composition
+- Vertical field of view 55–66°, chosen by aspect ratio (portrait wider). Composition comes from where the camera is,
+  never from zooming. No head bob.
+- Elevated viewpoints (the court's edge, the top of Hillside Drive) give panoramas with roughly a third to a half
+  of the frame in sky.
+- Between districts the camera **flies**: a planned path that climbs above every roof and hill it passes (with a
+  14 m margin), 3–6 s depending on distance, quintic easing so it leaves and arrives at rest, orientation blended
+  by quaternion. A flight can be interrupted (Escape, or another destination). With reduced motion it is a cut
+  through darkness.
+
+### IV.3 Permanent dusk (supersedes III.1's elevations)
+- Deep blue overhead, cool blue-grey distance, **amber only on the western horizon**; lit towers, warm interiors,
+  concealed lighting, lit water. Not too dark; restrained bloom.
+- Solar elevation: +1.4° at the court, setting along the boulevard, −3.2° at the museum; downtown holds −2.6° and the
+  hills −1.6°. All values in `app/src/config/environment.ts`.
+
+### IV.4 The opening (supersedes III.2)
+About 52 s, one continuous camera move, skippable and replayable.
+
+| Sequence | Time | What happens |
+|---|---|---|
+| I · Abstraction | 0–9 s | Darkness; water rising in a bronze-rimmed basin; a line of light at the foot of a concrete wall. Scale not yet legible |
+| II · Suspense | 9–19 s | The eye lifts and moves north along the passage: 14 m of concrete either side, a slot of sky, light at the end |
+| III · Threshold | 19–29 s | Release into the court; the water line on True North runs ahead between the wings; the bronze gnomon, a quiet signature |
+| IV · Revelation | 29–43 s | At the open edge the eye rises 26 m over the cascades: the boulevard and its water, the Javits Center, downtown on the horizon, the hills to the right, mountains beyond. Held |
+| V · Handoff | 43–52 s | Descent along the axis to the head of the boulevard; PARALLAX appears in restrained type and withdraws; the walk begins exactly where the camera stops |
+
+Engineering: one centripetal spline traversed by arc length; distance over time by a monotone cubic (continuous
+velocity, at rest at both ends); orientation looks along a second spline and settles by quaternion onto the walking
+pose; all a function of elapsed time, so frame-rate independent. Shaders are compiled before the opening starts.
+Reduced motion: five still compositions joined by fades. No narration is written.
+
+### IV.5 Navigation
+- A permanent, minimal bar at the bottom centre: **PROJECTS · DOWNTOWN · RESIDENTIAL · MUSEUM**. Ghosted,
+  letter-spaced type, no button backgrounds, the current district marked by a short rule; compact on phones;
+  keys 1–4.
+- Every place is a registered destination (`app/src/content/destinations.ts`): id, label, district, arrival (a route
+  position to walk on from, or a composed view), description (announced to screen readers), asset groups.
+- Walking stays as before: scroll or swipe, drag to look, keyboard; the text edition remains the alternative.
+
+### IV.6 Materials (supersedes III.3's means, keeps its standard)
+- Photographic CC0 PBR sets (colour, normal, roughness/occlusion) in metres, broken up by the macro-variation layer.
+- The Salk standard is carried by **geometry**: formwork panels, 22 mm joints and lead tie holes are modelled, not
+  painted. Glass has interiors; metals are brushed aluminium, silver panel, dark steel and bronze; stone is travertine,
+  dark granite and rubble; timber is cedar; water has Fresnel reflection, and the cascades have lit weirs.
+- Ambient occlusion is baked offline (Cycles) into every asset.
+
+### IV.7 Landscape (supersedes III.4)
+- Real plants: CC0 scanned and modelled trees, shrubs, grasses and rocks from Poly Haven, converted to two levels of
+  detail and an eight-view impostor, instanced, moving in the wind. Jacaranda and island trees on the boulevard and
+  in downtown; pines and firs on the hills; chaparral (terrain) with shrubs and boulders.
+- The terrain is a continuous height field with streamed levels of detail, splatted with photographic grass,
+  chaparral, rock and gravel.
+
+### IV.8 Inhabitants (supersedes III.5)
+The procedural figures did not meet the standard and were **removed**. The city is shown without people until
+realistic, rigged figures with a redistributable licence are approved (see `ASSET_REGISTER.md` §3.1).
+
+### IV.9 Professional projects
+Unchanged in principle (III.6). The Javits entrance was reconstructed at the south end of the 11th Avenue frontage;
+the assumptions are documented in `ARCHITECTURAL_MODELING_STANDARD.md` §6. No other professional project is
+reconstructed until the pipeline is validated. All placeholder studies were removed.

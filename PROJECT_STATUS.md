@@ -1,16 +1,57 @@
 # PARALLAX — Project Status
 
-**Phase 1.1: visual engine refactor, new opening and the Javits Center pilot. Built on the development branch, not
-deployed.**
+**Phase 1.2: photorealistic world engine (pipeline), urban master plan and cinematic navigation. Built on the
+development branch, not deployed. The visual quality target was not fully reached; see
+`PHASE_1_2_TEST_REPORT.md` §0 and §7.**
 
 | | |
 |---|---|
-| Development branch | `claude/gracious-bell-8w3rmi` (Phase 1 and Phase 1.1 commits) |
+| Development branch | `claude/gracious-bell-8w3rmi` (Phase 1, 1.1 and 1.2 commits) |
 | Production branch | `main`, **unchanged** (still at `5b14e38 Update CNAME`) |
 | Live site (parallaxla.com) | **Unchanged.** It still serves the original root `index.html`. Nothing has been published. |
 | `CNAME` | Unchanged at the repository root (`parallaxla.com`). The build copies it into `dist/CNAME` and fails if it is missing. |
 | DNS, GitHub Pages settings, deployment workflows | Not touched; the deploy template stays inactive |
 | Last updated | December 2026 |
+
+## Phase 1.2 summary
+
+| Workstream | State |
+|---|---|
+| Pipeline | Done: Blender (`bpy`) scripts in `tools/blender/` author the architecture and convert vegetation; Cycles bakes ambient occlusion; GLB with meshopt compression; 15 CC0 PBR texture sets and 17 CC0 Poly Haven plants and rocks, every one listed with author and source in `ASSET_REGISTER.md` §2.2. KTX2 not used (encoder unavailable). WebGPU evaluated and **not adopted** (`DEVELOPMENT_PLAN.md`) |
+| Master plan | Done: A Projects Boulevard (first after the opening; Javits; reserved sites, no invented buildings), B Downtown (twelve Blender towers, navigable street), C Hillside Residential (east of the opening's view; six terraced houses in a 30° slope; mountains), D Museum (the culmination across still water). `DESIGN_BIBLE.md` Part IV |
+| Dusk | Done: permanent dusk, deep blue zenith, amber horizon, graded with solar elevation along the walk |
+| Opening | Done: five sequences (Abstraction, Suspense, Threshold, Revelation, Handoff), 52 s, one arc-length camera spline with a monotone distance profile. It hands over exactly to the walking pose. Skip, replay and reduced-motion stills. No narration written |
+| Navigation | Done: permanent district bar (PROJECTS / DOWNTOWN / RESIDENTIAL / MUSEUM) at the bottom centre. Flights of 3–6 s plan around terrain and buildings and can be interrupted (Escape, or choosing another destination, which arrives through a short fade). Cuts in reduced motion. Keys 1–4. Destination registry in `app/src/content/destinations.ts` |
+| Materials | Done: board-formed concrete with joints, tie holes and reveals as geometry; scanned stone, timber, metals; interior-mapped and clear glass; water with planar reflection |
+| Landscape | Done: CC0 trees with LOD, impostors, instancing and wind; hill palette of pines and chaparral; rocks |
+| People | **Removed.** The procedural figures lowered every view. Realistic people need an approved CC0 or paid source (`ASSET_REGISTER.md` §3) |
+| Javits | Entrance corrected: the glass cube moved to the south end of the 11th Avenue frontage; assumptions tabled in `ARCHITECTURAL_MODELING_STANDARD.md` §6 |
+| Tests | `PHASE_1_2_TEST_REPORT.md`: 14 viewpoints with before/after pairs, functional suite, per-pass performance at two tiers, limitations, alternative workflow |
+
+### How to preview Phase 1.2
+
+```bash
+npm install
+npm run dev
+```
+
+The binary assets are in `app/public/` and are rebuilt with the scripts listed in `tools/blender/README.md`. A
+private browser preview link was supplied in the conversation; it is not a publication of the site.
+
+### Phase 1.2 known issues
+
+1. The visual target (photography-grade archviz) is not reached: procedural infill façades downtown, large plain
+   paving, middle-distance trees that read as card clusters, no people. See the test report §5 and §7 for the
+   recommended offline-render route.
+2. Heavy first load: about 47 MB of models and textures, all loaded up front; per-district streaming is designed,
+   not built.
+3. All measurements are from software rendering; real devices are unverified.
+
+### Awaiting the architect's approval
+
+- The quality route for the next phase (test report §7: offline renders, Gaussian splats, or paid pixel streaming).
+- A source for realistic people (CC0 MakeHuman-based or a paid scanned library).
+- Everything still listed under Phase 1.1 below (portfolio records, project order, Javits imagery, narration).
 
 ## Phase 1.1 summary
 

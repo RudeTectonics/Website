@@ -5,8 +5,8 @@ import PORTFOLIO from './portfolio.json';
 /**
  * PROJECT DATA — the content of the city.
  *
- * Every building in Phase 1 is a PLACEHOLDER conceptual study created for the prototype.
- * Replace entries with the owner's real projects in Phase 2. Never invent clients,
+ * Phase 1.2: the conceptual placeholder studies are retired. The city shows its own site architecture
+ * and the architect's professional projects once each is modelled from sources. Never invent clients,
  * locations, dates, awards or credentials (DESIGN_BIBLE II.7).
  *
  * status:
@@ -107,87 +107,44 @@ export interface Project {
   info: ProjectInfo;
 }
 
-const placeholderMedia: MediaSlot[] = [
-  { kind: 'rendering' },
-  { kind: 'drawing' },
-  { kind: 'diagram' },
-  { kind: 'material' },
-];
-
-const ph = (name: string, typology: string, concept: string): ProjectInfo => ({
-  name,
-  typology,
-  location: undefined,
-  concept,
-  philosophy: undefined,
-  description: undefined,
-  media: placeholderMedia,
-});
-
 export const PROJECTS: Project[] = [
   // ------------------------------------------------------------ site architecture
   {
-    id: 'meridian-wall',
+    id: 'meridian-court',
     status: 'site',
     source: 'prototype',
-    chapter: 'meridian',
+    chapter: 'arrival',
     route: 'boulevard',
-    sign: [-9, -33],
+    sign: [-6, 20],
     info: {
-      name: 'The Meridian Wall',
-      typology: 'Monument · Sundial',
+      name: 'The Meridian Court',
+      typology: 'Arrival court',
       concept:
-        'A board-formed concrete wall, 54 metres long, aligned exactly with True North. A single slit, eighteen centimetres wide, lets the equinox sunrise pass through. At solar noon the wall casts almost no shadow to either side. Beside it, a bronze gnomon inclined at the latitude of Los Angeles (34.05°) marks the hours on a basalt dial.',
+        'A travertine court between two concrete wings, raised above the city. A narrow channel of water runs along the True North meridian, marked in bronze, and spills over the open northern edge where the city is first seen.',
       media: [],
     },
   },
-  {
-    id: 'threshold',
-    status: 'site',
-    source: 'prototype',
-    chapter: 'threshold',
-    route: 'boulevard',
-    sign: [-4.4, -50],
-    info: {
-      name: 'The Threshold',
-      typology: 'Gateway',
-      concept: 'Two monoliths, 34 metres tall and 12 metres apart. Compression before release: the sky is reduced to a single strip before the city opens.',
-      media: [],
-    },
-  },
-  // ------------------------------------------------------------ skyline
-  { id: 'tower-twist', status: 'placeholder', source: 'prototype', chapter: 'skyline', route: 'boulevard', parcel: 'SKY-W1', generator: 'towerTwist', params: { height: 214, twist: 84, width: 30 }, info: ph('Tower Study I', 'Conceptual skyscraper', 'Floor plates turn a fraction of a degree at each level, so the tower revolves slowly against the sky. A study in organic geometry and continuous rotation.') },
-  { id: 'tower-grid', status: 'placeholder', source: 'prototype', chapter: 'skyline', route: 'boulevard', parcel: 'SKY-E1', generator: 'towerGrid', params: { height: 150 }, info: ph('Tower Study II', 'Conceptual skyscraper', 'A white gridded slab on pilotis, with a curved stair drum and a brise-soleil veil. A study in order, whiteness and light.') },
-  { id: 'tower-fins', status: 'placeholder', source: 'prototype', chapter: 'skyline', route: 'boulevard', parcel: 'SKY-W2', generator: 'towerFins', params: { height: 226 }, info: ph('Tower Study III', 'Conceptual skyscraper', 'Three setbacks of dark bronze and glass. Vertical fins turn the façade into depth and shadow as the sun moves. A lantern of light crowns it.') },
-  { id: 'tower-stacked', status: 'placeholder', source: 'prototype', chapter: 'skyline', route: 'boulevard', parcel: 'SKY-E2', generator: 'towerStacked', params: { blocks: 6 }, info: ph('Tower Study IV', 'Conceptual mixed-use tower', 'Volumes stacked and shifted, each a small neighbourhood in the air, with terraces where the volumes overlap.') },
-  { id: 'tower-garden', status: 'placeholder', source: 'prototype', chapter: 'skyline', route: 'boulevard', parcel: 'SKY-W3', generator: 'towerSkyGarden', params: { height: 182 }, info: ph('Tower Study V', 'Conceptual residential tower', 'A concrete tower in which every eleventh floor is carved away to make a double-height garden open to the wind.') },
-  // ------------------------------------------------------------ arcade
-  { id: 'arcade-west', status: 'placeholder', source: 'prototype', chapter: 'arcade', route: 'boulevard', parcel: 'ARC-W1', generator: 'arcadeBlock', params: { height: 40 }, info: ph('Arcade Study I', 'Mixed-use · retail and residential', 'Shops behind a travertine colonnade of six-metre bays. Housing above, with timber soffits and a roof garden.') },
-  { id: 'terrace-east', status: 'placeholder', source: 'prototype', chapter: 'arcade', route: 'boulevard', parcel: 'ARC-E1', generator: 'terraceBlock', params: { height: 44 }, info: ph('Terrace Study', 'Mixed-use · commercial', 'Floors step back as they rise. Every terrace is planted, so the building becomes a hillside.') },
-  { id: 'arcade-west-2', status: 'placeholder', source: 'prototype', chapter: 'arcade', route: 'boulevard', parcel: 'ARC-W2', generator: 'arcadeBlock', params: { height: 34 }, info: ph('Arcade Study II', 'Mixed-use · retail and residential', 'A second colonnaded block continues the rhythm of the arcade.') },
-  { id: 'arcade-east-2', status: 'placeholder', source: 'prototype', chapter: 'arcade', route: 'boulevard', parcel: 'ARC-E2', generator: 'arcadeBlock', params: { height: 46 }, info: ph('Arcade Study III', 'Mixed-use · retail and residential', 'The colonnade turns the corner into the Residential Lane.') },
-  // ------------------------------------------------------------ forum
-  { id: 'canopy', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', generator: 'canopy', params: { span: 44, ribs: 13 }, place: { x: 0, z: -556 }, sign: [-16, -514], info: ph('Canopy Study', 'Public plaza · structure', 'Thirteen white ribs span the boulevard, leaning in turn like vertebrae. The canopy marks the entrance to the civic forum.') },
-  // Phase 1.1 pilot: the first professional project. It takes the Forum's west side, where the Hall
-  // and Drum studies stood (both retired from the plan; see PROJECT_STATUS.md).
+  // ------------------------------------------------------------ A · projects boulevard
+  // Phase 1.2: the placeholder studies of Phase 1 and 1.1 are retired. The boulevard holds only the
+  // professional projects that have been modelled from sources; every other site is held open (RESERVED_SITES).
   {
     id: 'javits',
     status: 'professional',
     source: 'owner',
-    chapter: 'forum',
+    chapter: 'projects',
     route: 'boulevard',
-    parcel: 'FOR-JAV',
-    generator: 'javitsExpansion',
+    parcel: 'PRJ-W1',
+    model: 'models/javits/javits.glb',
     portfolioId: 'javits',
-    reserve: [-280, -735, -32, -565],
+    reserve: [-330, -400, -70, -220],
     loading: 'eager',
-    interior: true,
+    interior: false,
     disclosure:
-      'Approximate reconstruction for visualisation, placed in the fictional city of PARALLAX. It is not an as-built model: massing, structure and façades were estimated from the architect’s portfolio photographs and section and from public descriptions. Interiors are simplified.',
+      'Approximate reconstruction for visualisation, placed in the fictional city of PARALLAX. It is not an as-built model: the massing, structure and 11th Avenue façade were estimated from the architect’s portfolio photographs and section and from public descriptions. The original 1986 building is not represented. Interiors are not modelled.',
     viewpoints: [
-      { id: 'exterior', name: 'Exterior', kind: 'exterior', pos: [18, 1.68, 166], target: [62, 21, 120], completeness: 'complete', note: 'The glass corner volume and the entrance canopy, seen from the boulevard.' },
-      { id: 'atrium', name: 'Atrium', kind: 'interior', pos: [70, 1.68, 114], target: [0, 17, 92], completeness: 'partial', note: 'Simplified interior: terraces, escalators and roof trusses; finishes and furniture are schematic.' },
-      { id: 'rooftop', name: 'Rooftop', kind: 'rooftop', pos: [56, 41.68, 76], target: [-4, 43, 30], completeness: 'partial', note: 'Schematic layout of the pavilion, terrace, green roof and farm.' },
+      { id: 'exterior', name: 'Entrance', kind: 'exterior', pos: [-46, 1.68, 150], target: [-60, 16, 100], completeness: 'complete', note: 'The glass entrance pavilion and its canopy, from across the plaza.' },
+      { id: 'approach', name: 'Canopy', kind: 'exterior', pos: [-62, 1.68, 98], target: [-58, 9, 70], completeness: 'complete', note: 'Under the entrance canopy, at the vestibule doors.' },
+      { id: 'rooftop', name: 'Rooftop', kind: 'rooftop', pos: [10, 50, 40], target: [-30, 50, -10], completeness: 'partial', note: 'Schematic layout of the pavilion, terrace and farm.' },
     ],
     info: {
       name: 'Jacob K. Javits Convention Center Expansion',
@@ -199,14 +156,7 @@ export const PROJECTS: Project[] = [
       ],
     },
   },
-  { id: 'sculpture-field', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', parcel: 'FOR-E1', generator: 'sculptureField', info: ph('Sculpture Field', 'Sculptural installation', 'Fifteen identical concrete boxes, each divided differently: repetition, variation and the space between.') },
-  { id: 'perspective', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', parcel: 'FOR-E2', generator: 'perspectivePavilion', info: ph('Perspective Pavilion', 'Experimental architecture', 'Stairs on three planes of gravity inside an open white frame, where the viewer’s perspective becomes the material.') },
-  // ------------------------------------------------------------ residential lane
-  { id: 'house-horizontal', status: 'placeholder', source: 'prototype', chapter: 'residential', route: 'residential', parcel: 'RES-N1', generator: 'houseCantilever', info: ph('House Study I', 'Single-family house', 'A stone hearth anchors long horizontal planes that cantilever toward the garden.') },
-  { id: 'house-courtyard', status: 'placeholder', source: 'prototype', chapter: 'residential', route: 'residential', parcel: 'RES-S1', generator: 'houseCourtyard', info: ph('House Study II', 'Courtyard house', 'A blank concrete wall faces the lane, and light is gathered into a court within.') },
-  { id: 'house-timber', status: 'placeholder', source: 'prototype', chapter: 'residential', route: 'residential', parcel: 'RES-N2', generator: 'houseTimber', info: ph('House Study III', 'Single-family house', 'A long, low volume of vertical timber on a concrete base, with deep bronze window boxes.') },
-  { id: 'house-white', status: 'placeholder', source: 'prototype', chapter: 'residential', route: 'residential', parcel: 'RES-S2', generator: 'houseWhite', info: ph('House Study IV', 'Single-family house', 'Crisp white volumes, a grid of glass, a curved wall and a ramp along the garden front.') },
-  // ------------------------------------------------------------ museum
+  // ------------------------------------------------------------ D · museum
   {
     id: 'museum',
     status: 'site',
@@ -214,7 +164,7 @@ export const PROJECTS: Project[] = [
     chapter: 'museum',
     route: 'boulevard',
     interior: true,
-    sign: [-4, -902],
+    sign: [-6, -900],
     info: {
       name: 'The Museum',
       typology: 'Art museum',

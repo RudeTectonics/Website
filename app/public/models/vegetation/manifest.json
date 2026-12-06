@@ -1,0 +1,477 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "jacaranda_tree",
+   "kind": "tree",
+   "files": {
+    "lod0": "jacaranda_tree_lod0.glb",
+    "lod1": "jacaranda_tree_lod1.glb",
+    "impostor_color": "impostors/jacaranda_tree_color.webp",
+    "impostor_normal": "impostors/jacaranda_tree_normal.webp"
+   },
+   "height_m": 19.32,
+   "crown_radius_m": 11.37,
+   "footprint_radius_m": 1.7,
+   "tris": {
+    "lod0": 23999,
+    "lod1": 2849
+   },
+   "impostor": {
+    "frames": 8,
+    "frameAspect": 1.0,
+    "frameWidthPx": 384,
+    "frameHeightPx": 384,
+    "worldWidth": 25.275,
+    "worldHeight": 25.275,
+    "pivotY": 0.1236,
+    "elevationDeg": 8
+   },
+   "source_url": "https://polyhaven.com/a/jacaranda_tree",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "island_tree_01",
+   "kind": "tree",
+   "files": {
+    "lod0": "island_tree_01_lod0.glb",
+    "lod1": "island_tree_01_lod1.glb",
+    "impostor_color": "impostors/island_tree_01_color.webp",
+    "impostor_normal": "impostors/island_tree_01_normal.webp"
+   },
+   "height_m": 5.01,
+   "crown_radius_m": 2.21,
+   "footprint_radius_m": 1.12,
+   "tris": {
+    "lod0": 14498,
+    "lod1": 2849
+   },
+   "impostor": {
+    "frames": 8,
+    "frameAspect": 1.0,
+    "frameWidthPx": 384,
+    "frameHeightPx": 384,
+    "worldWidth": 5.25,
+    "worldHeight": 5.25,
+    "pivotY": 0.0299,
+    "elevationDeg": 8
+   },
+   "source_url": "https://polyhaven.com/a/island_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "island_tree_02",
+   "kind": "tree",
+   "files": {
+    "lod0": "island_tree_02_lod0.glb",
+    "lod1": "island_tree_02_lod1.glb",
+    "impostor_color": "impostors/island_tree_02_color.webp",
+    "impostor_normal": "impostors/island_tree_02_normal.webp"
+   },
+   "height_m": 3.39,
+   "crown_radius_m": 2.79,
+   "footprint_radius_m": 0.71,
+   "tris": {
+    "lod0": 14497,
+    "lod1": 2850
+   },
+   "impostor": {
+    "frames": 8,
+    "frameAspect": 1.0,
+    "frameWidthPx": 384,
+    "frameHeightPx": 384,
+    "worldWidth": 6.401,
+    "worldHeight": 6.401,
+    "pivotY": 0.2267,
+    "elevationDeg": 8
+   },
+   "source_url": "https://polyhaven.com/a/island_tree_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "tree_small_02",
+   "kind": "tree",
+   "files": {
+    "lod0": "tree_small_02_lod0.glb",
+    "lod1": "tree_small_02_lod1.glb",
+    "impostor_color": "impostors/tree_small_02_color.webp",
+    "impostor_normal": "impostors/tree_small_02_normal.webp"
+   },
+   "height_m": 4.53,
+   "crown_radius_m": 2.53,
+   "footprint_radius_m": 0.17,
+   "tris": {
+    "lod0": 14499,
+    "lod1": 2850
+   },
+   "impostor": {
+    "frames": 8,
+    "frameAspect": 1.0,
+    "frameWidthPx": 384,
+    "frameHeightPx": 384,
+    "worldWidth": 5.865,
+    "worldHeight": 5.865,
+    "pivotY": 0.109,
+    "elevationDeg": 8
+   },
+   "source_url": "https://polyhaven.com/a/tree_small_02",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "pine_tree_01",
+   "kind": "tree",
+   "files": {
+    "lod0": "pine_tree_01_lod0.glb",
+    "lod1": "pine_tree_01_lod1.glb",
+    "impostor_color": "impostors/pine_tree_01_color.webp",
+    "impostor_normal": "impostors/pine_tree_01_normal.webp"
+   },
+   "height_m": 14.79,
+   "crown_radius_m": 3.27,
+   "footprint_radius_m": 0.73,
+   "tris": {
+    "lod0": 23000,
+    "lod1": 2850
+   },
+   "impostor": {
+    "frames": 8,
+    "frameAspect": 0.5,
+    "frameWidthPx": 256,
+    "frameHeightPx": 512,
+    "worldWidth": 8.008,
+    "worldHeight": 16.015,
+    "pivotY": 0.024,
+    "elevationDeg": 8
+   },
+   "source_url": "https://polyhaven.com/a/pine_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "fir_tree_01",
+   "kind": "tree",
+   "files": {
+    "lod0": "fir_tree_01_lod0.glb",
+    "lod1": "fir_tree_01_lod1.glb",
+    "impostor_color": "impostors/fir_tree_01_color.webp",
+    "impostor_normal": "impostors/fir_tree_01_normal.webp"
+   },
+   "height_m": 13.97,
+   "crown_radius_m": 2.68,
+   "footprint_radius_m": 0.73,
+   "tris": {
+    "lod0": 14500,
+    "lod1": 2845
+   },
+   "impostor": {
+    "frames": 8,
+    "frameAspect": 0.5,
+    "frameWidthPx": 256,
+    "frameHeightPx": 512,
+    "worldWidth": 7.177,
+    "worldHeight": 14.353,
+    "pivotY": 0.0258,
+    "elevationDeg": 8
+   },
+   "source_url": "https://polyhaven.com/a/fir_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "searsia_lucida",
+   "kind": "shrub",
+   "files": {
+    "lod0": "searsia_lucida.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 2.32,
+   "crown_radius_m": 1.12,
+   "footprint_radius_m": 0.58,
+   "tris": {
+    "lod0": 3870,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/searsia_lucida",
+   "authors": [
+    "James Ray Cock",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "shrub_02",
+   "kind": "shrub",
+   "files": {
+    "lod0": "shrub_02.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 1.69,
+   "crown_radius_m": 0.83,
+   "footprint_radius_m": 0.32,
+   "tris": {
+    "lod0": 3919,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/shrub_02",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "shrub_03",
+   "kind": "shrub",
+   "files": {
+    "lod0": "shrub_03.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 0.4,
+   "crown_radius_m": 0.1,
+   "footprint_radius_m": 0.05,
+   "tris": {
+    "lod0": 2385,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/shrub_03",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "shrub_04",
+   "kind": "shrub",
+   "files": {
+    "lod0": "shrub_04.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 0.22,
+   "crown_radius_m": 0.15,
+   "footprint_radius_m": 0.1,
+   "tris": {
+    "lod0": 3839,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/shrub_04",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "fern_02",
+   "kind": "shrub",
+   "files": {
+    "lod0": "fern_02.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 0.4,
+   "crown_radius_m": 0.58,
+   "footprint_radius_m": 0.37,
+   "tris": {
+    "lod0": 2384,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/fern_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "grass_medium_01",
+   "kind": "grass",
+   "files": {
+    "lod0": "grass_medium_01.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 0.33,
+   "crown_radius_m": 0.15,
+   "footprint_radius_m": 0.09,
+   "tris": {
+    "lod0": 1469,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/grass_medium_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "boulder_01",
+   "kind": "rock",
+   "files": {
+    "lod0": "boulder_01.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 0.93,
+   "crown_radius_m": 0.97,
+   "footprint_radius_m": 0.97,
+   "tris": {
+    "lod0": 6000,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/boulder_01",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "namaqualand_boulder_02",
+   "kind": "rock",
+   "files": {
+    "lod0": "namaqualand_boulder_02.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 0.82,
+   "crown_radius_m": 1.38,
+   "footprint_radius_m": 1.38,
+   "tris": {
+    "lod0": 6000,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/namaqualand_boulder_02",
+   "authors": [
+    "Greg Zaal",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "namaqualand_boulder_04",
+   "kind": "rock",
+   "files": {
+    "lod0": "namaqualand_boulder_04.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 1.87,
+   "crown_radius_m": 1.47,
+   "footprint_radius_m": 1.46,
+   "tris": {
+    "lod0": 6000,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/namaqualand_boulder_04",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "rock_moss_set_01",
+   "kind": "rock",
+   "files": {
+    "lod0": "rock_moss_set_01.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 1.11,
+   "crown_radius_m": 4.96,
+   "footprint_radius_m": 4.96,
+   "tris": {
+    "lod0": 5993,
+    "lod1": null
+   },
+   "impostor": null,
+   "nodes": [
+    "rock01",
+    "rock02",
+    "rock03",
+    "rock04",
+    "rock05",
+    "rock06"
+   ],
+   "source_url": "https://polyhaven.com/a/rock_moss_set_01",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "id": "mountainside",
+   "kind": "rock",
+   "files": {
+    "lod0": "mountainside.glb",
+    "lod1": null,
+    "impostor_color": null,
+    "impostor_normal": null
+   },
+   "height_m": 10.32,
+   "crown_radius_m": 5.88,
+   "footprint_radius_m": 5.15,
+   "tris": {
+    "lod0": 15000,
+    "lod1": null
+   },
+   "impostor": null,
+   "source_url": "https://polyhaven.com/a/mountainside",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  }
+ ],
+ "conventions": {
+  "units": "metres; glTF +Y up; origin at trunk base / footprint centre at ground level",
+  "leaves": "alphaMode MASK (cutoff 0.5), doubleSided; render with alphaToCoverage if MSAA is on",
+  "wind_attribute": "_wind (vec4 per vertex; three.js geometry attribute '_wind'): x=height/treeHeight, y=horizontal distance from trunk axis/crown radius, z=per-card random phase (0 on wood), w=1 leaf card / 0 wood",
+  "card_normals": "leaf-card vertex normals are bent towards the crown-centre radial direction; the card normal map is tangent-space (OpenGL/glTF convention)",
+  "impostor": "8 frames left to right in one horizontal atlas; frame k looks at the tree from azimuth 45*k degrees: camera direction (sin a, 0, cos a) in three.js object space, i.e. frame 0 from +Z, frame 2 from +X; orthographic, 8 deg above the horizon; frame covers worldWidth x worldHeight metres (view-plane units), trunk axis at the horizontal centre, the origin (trunk base) projects pivotY*frameHeight above the frame bottom",
+  "impostor_color": "unlit albedo (sRGB), straight (unpremultiplied) alpha; RGB bled into transparent texels",
+  "impostor_normal": "object-space normals in three.js axes (+X right of frame 0, +Y up, +Z toward the frame-0 camera), encoded n*0.5+0.5; alpha = coverage. Rotate by the instance yaw before lighting"
+ }
+}

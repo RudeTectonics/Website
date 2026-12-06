@@ -1,5 +1,6 @@
 import { SITE } from '../config/experience';
-import { CHAPTERS, ROUTES, type ChapterId, type RouteId } from '../city/masterplan';
+import { CHAPTERS, type ChapterId } from '../city/masterplan';
+import { DISTRICT_NAV, destinationById } from '../content/destinations';
 import { portfolioById, VISIBLE_PROJECTS, type Project } from '../content/projects';
 import { NARRATION } from '../content/narration';
 import type { QualityTier } from '../config/quality';
@@ -29,9 +30,8 @@ export interface ShellHooks {
   approach: (id: string) => void;
   visit: (id: string, viewpoint: string) => void;
   travelToChapter: (id: ChapterId) => void;
-  travelToProgress: (p: number) => void;
-  takeLane: () => void;
-  returnToBoulevard: () => void;
+  /** go to a registered destination (content/destinations.ts) */
+  goTo: (id: string) => void;
   leaveFocus: () => void;
   toggleSound: () => void;
   setLevel: (bus: 'master' | 'ambience' | 'music' | 'narration', v: number) => void;
@@ -65,9 +65,8 @@ export class Shell {
   private hud!: HTMLElement;
   private chapterEl!: HTMLElement;
   private timeEl!: HTMLElement;
-  private journey!: HTMLElement;
-  private marker!: HTMLElement;
-  private trail!: HTMLElement;
+  private districts!: HTMLElement;
+  private lastDistrict: string | null | undefined = undefined;
   private actions!: HTMLElement;
   private hint!: HTMLElement;
   private soundBtn!: HTMLButtonElement;
@@ -173,18 +172,14 @@ export class Shell {
     settingsBtn.addEventListener('click', () => this.openSettings(this.hooks.getSettings()));
     this.chapterEl = el('span', { class: 'chapter caps' });
     this.timeEl = el('span', { class: 'time' });
-    this.marker = el('span', { class: 'marker', 'aria-hidden': 'true' });
-    this.trail = el('span', { class: 'trail', 'aria-hidden': 'true' });
-    this.journey = el('div', { class: 'journey', role: 'slider', tabindex: 0, 'aria-label': 'Position along the boulevard', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, this.trail, this.marker);
-    const L = ROUTES.boulevard;
-    void L;
-    const total = CHAPTERS.filter((c) => c.route === 'boulevard').at(-1)!.to;
-    for (const c of CHAPTERS.filter((c) => c.route === 'boulevard')) {
-      const t = el('span', { class: 'tick' }, el('span', { text: c.name }));
-      t.style.left = `${(c.from / total) * 100}%`;
-      this.journey.append(t);
-    }
-    this.bindJourney(total);
+    // the district bar: permanent, bottom centre, ghosted until hovered or current
+    this.districts = el('nav', { id: 'districts', class: 'fade is-hidden', 'aria-label': 'Districts' });
+    DISTRICT_NAV.forEach((id, k) => {
+      const d = destinationById(id)!;
+      const b = el('button', { type: 'button', class: 'district caps', 'data-id': id, 'aria-keyshortcuts': String(k + 1), title: d.description }, el('span', { text: d.label }));
+      b.addEventListener('click', () => this.hooks.goTo(id));
+      this.districts.append(b);
+    });
     this.actions = el('div', { class: 'actions' });
     this.hint = el('p', { id: 'hint', class: 'caps fade is-hidden', text: 'Scroll or swipe to walk · Drag to look · Signs open projects' });
     this.hud = el(
@@ -194,46 +189,14 @@ export class Shell {
       el('nav', { 'aria-label': 'Interface' }, indexBtn, this.soundBtn, settingsBtn),
       el('div', { class: 'place' }, this.chapterEl, this.timeEl),
       this.actions,
-      this.journey,
     );
     this.labelsLayer = el('div', { id: 'labels', class: 'fade is-hidden', role: 'group', 'aria-label': 'Places in view' });
-    this.root.append(this.labelsLayer, this.hud, this.hint);
-  }
-
-  private bindJourney(total: number): void {
-    const j = this.journey;
-    const at = (clientX: number) => {
-      const r = j.getBoundingClientRect();
-      return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    };
-    let dragging = false;
-    j.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      j.setPointerCapture(e.pointerId);
-    });
-    j.addEventListener('pointerup', (e) => {
-      if (!dragging) return;
-      dragging = false;
-      this.hooks.travelToProgress(at(e.clientX));
-    });
-    j.addEventListener('keydown', (e) => {
-      const cur = Number(j.getAttribute('aria-valuenow')) / 100;
-      const step = 22 / total;
-      let next: number | null = null;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = cur + step * 3;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = cur - step * 3;
-      if (e.key === 'Home') next = 0;
-      if (e.key === 'End') next = 1;
-      if (next !== null) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.hooks.travelToProgress(Math.min(1, Math.max(0, next)));
-      }
-    });
+    this.root.append(this.labelsLayer, this.hud, this.hint, this.districts);
   }
 
   showHud(): void {
     this.hud.classList.remove('is-hidden');
+    this.districts.classList.remove('is-hidden');
     this.labelsLayer.classList.remove('is-hidden');
     this.hint.classList.remove('is-hidden');
     this.hintTimer = window.setTimeout(() => this.hint.classList.add('is-hidden'), 9000);
@@ -241,6 +204,7 @@ export class Shell {
 
   hideHud(): void {
     this.hud.classList.add('is-hidden');
+    this.districts.classList.add('is-hidden');
     this.labelsLayer.classList.add('is-hidden');
     this.hint.classList.add('is-hidden');
   }
@@ -257,26 +221,32 @@ export class Shell {
     this.soundBtn.querySelector('span:last-child')!.textContent = on ? 'Sound on' : 'Sound off';
   }
 
-  updateHud(s: { chapter: string; time: string; progress: number; route: RouteId; mode: 'route' | 'focus' | 'other'; nearLane: boolean }): void {
+  updateHud(s: { chapter: string; time: string; district: string | null; mode: 'route' | 'focus' | 'other' }): void {
     if (this.chapterEl.textContent !== s.chapter) {
       this.chapterEl.textContent = s.chapter;
       this.announcer.textContent = s.chapter;
     }
     this.timeEl.textContent = `${s.time} · solar time`;
-    if (s.route === 'boulevard') {
-      const pct = `${(s.progress * 100).toFixed(2)}%`;
-      this.marker.style.left = pct;
-      this.trail.style.width = pct;
-      this.journey.setAttribute('aria-valuenow', String(Math.round(s.progress * 100)));
+    if (s.district !== this.lastDistrict) {
+      this.lastDistrict = s.district;
+      for (const b of this.districts.querySelectorAll<HTMLElement>('.district')) {
+        const on = b.dataset.id === s.district;
+        b.classList.toggle('is-current', on);
+        if (on) b.setAttribute('aria-current', 'location');
+        else b.removeAttribute('aria-current');
+      }
     }
-    const action = s.mode === 'focus' ? 'focus' : s.route === 'residential' ? 'lane' : s.nearLane ? 'junction' : '';
+    const action = s.mode === 'focus' ? 'focus' : '';
     if (action !== this.lastAction) {
       this.lastAction = action;
       this.actions.replaceChildren();
       if (action === 'focus') this.actions.append(this.act('Return to the walk', () => this.hooks.leaveFocus()));
-      if (action === 'lane') this.actions.append(this.act('Return to the Boulevard', () => this.hooks.returnToBoulevard()));
-      if (action === 'junction') this.actions.append(this.act('Residential Lane', () => this.hooks.takeLane()));
     }
+  }
+
+  /** a polite announcement for screen readers (arrivals) */
+  announce(text: string): void {
+    this.announcer.textContent = text;
   }
 
   private act(label: string, fn: () => void): HTMLElement {
@@ -309,7 +279,7 @@ export class Shell {
           el('span', { class: 'txt' }, el('span', { class: 'n', text: l.name }), el('span', { class: 't', text: l.type })),
         ) as HTMLButtonElement;
         const id = l.id;
-        b.addEventListener('click', () => (id === '__lane' ? this.hooks.takeLane() : this.hooks.openProject(id)));
+        b.addEventListener('click', () => this.hooks.openProject(id));
         this.labelsLayer.append(b);
         this.labels.set(l.id, b);
       }
@@ -512,7 +482,7 @@ export class Shell {
     const grid = el('div', { class: 'index-grid' });
     for (const c of CHAPTERS) {
       const ul = el('ul');
-      const chapterBtn = el('button', { type: 'button' }, el('span', { class: 'nm', text: `Walk to ${c.name}` }), el('span', { class: 'ty', text: '→' }));
+      const chapterBtn = el('button', { type: 'button' }, el('span', { class: 'nm', text: `Go to ${c.name}` }), el('span', { class: 'ty', text: '→' }));
       chapterBtn.addEventListener('click', () => {
         this.closeOverlay();
         this.hooks.travelToChapter(c.id);

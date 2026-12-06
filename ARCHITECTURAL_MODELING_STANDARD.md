@@ -41,17 +41,18 @@ Record in `portfolio.json` and in this document's project section:
 
 ## 4. Modelling
 
-### 4.1 Pipeline options (evaluated for the pilot)
+### 4.1 Pipeline (Phase 1.2)
 
 | Option | Use when | Notes |
 |---|---|---|
-| **Parametric generator** (`architecture/generators/*.ts`, the kit in `architecture/kit.ts`) | Massing, envelopes, repetitive structure, roofs | Used for Javits. Tiny download, editable in code, shares the city's materials and lighting. Precision limited to what the sources support |
-| Supplied glTF (`app/public/models/<id>.glb`) | The architect supplies a BIM/CAD-derived model | Set `model:` on the project; the city swaps the generator for the model within 650 m. Export from Revit/Rhino → glTF; Draco or Meshopt compression; textures ≤ 2K (KTX2/Basis when available); ≤ 15 MB |
-| Hybrid | A generator for the context, a supplied model for a signature element | Supported: the generator's groups are separate |
+| **Blender script** (`tools/blender/*.py`, see its README) | The default since Phase 1.2: buildings, the court, towers, houses | Geometry authored in code with `bpy`; real joints, reveals, tie holes and mullions as geometry; Cycles-baked AO in `COLOR_0`; `PX_<role>` materials; joined per material; meshopt-compressed GLB. Rebuildable and reviewable |
+| Supplied glTF (`app/public/models/<id>/<id>.glb`) | The architect supplies a BIM/CAD-derived model | Name materials `PX_<role>` or keep the model's own (set `keepUV`). Export from Revit/Rhino → glTF; meshopt compression; textures ≤ 2K; ≤ 15 MB |
+| Parametric generator (`architecture/generators/*.ts`) | Fallback only | The Phase 1–1.1 route. Kept for the museum shell; not used for new work |
 
-Compression formats: Draco and Meshopt geometry and KTX2/Basis textures are supported by three.js loaders already in
-the dependency tree (`DRACOLoader`, `KTX2Loader`, `MeshoptDecoder`). They need their decoder files served from the
-site; add them when the first supplied model arrives. Procedural textures (the current city) need no compression.
+Compression: geometry is meshopt-quantised (decoded by three.js's `MeshoptDecoder`, bundled). The loader dequantises
+positions and normals to metres at load (`world/assets.ts`), because the UV projection and the façade shaders work in
+object metres. KTX2/Basis texture compression is not used yet: the encoder (`toktx`) could not be installed in the
+build environment; textures are 1K JPEG.
 
 ### 4.2 Components
 
@@ -99,46 +100,74 @@ through walls); the exterior is reached by the usual eased flight.
 
 ### 6.1 Sources consulted
 
-- The architect's Project List (PDF) and Portfolio (PDF), pp. 4–5: project text, responsibilities, photographs from
-  11th Avenue, the ballroom and the atrium, exterior skin component axonometrics, roof and connectivity diagrams, and
-  a longitudinal section at the atrium lobby and prefunction.
+- The architect's Project List (PDF) and Portfolio (PDF), pp. 4–5: project text, responsibilities, the photograph
+  "View from 11th Ave", the ballroom and the atrium, exterior skin component axonometrics, roof and connectivity
+  diagrams, and a longitudinal section at the atrium lobby and prefunction. Private; not in the repository.
 - Public sources (URLs in `portfolio.json`): Building Design + Construction; New York State Governor's office press
   release on completion; TVS Design project page; Architectural Record on the rooftop farm; Moody Nolan project page;
   Engineering News-Record.
 
-### 6.2 What is modelled, and how faithfully
+### 6.2 Phase 1.2 correction: the entrance
 
-| Element | Basis | Fidelity |
-|---|---|---|
-| Footprint ≈ 156 × 240 m | Block between W 38th–40th St and 11th–12th Ave (public sources) | Approximate; the real building adjoins the 1986 hall |
-| Main block ≈ 40 m, metal-panel envelope, horizontal reveals | Portfolio photographs and section | Approximate heights; panel module simplified |
-| Glass corner volume ≈ 46 m on 11th Ave at W 40th St | Portfolio photograph "View from 11th Ave" | Close in character; dimensions estimated |
-| Exposed steel frame: corner columns, mid-height girder, ring beam | Same photograph | Close in character |
-| Louvred crown over the corner volume | Same photograph | Blade spacing estimated |
-| Silver metal-panel volume south of the atrium, glass slots | Same photograph | Approximate |
-| Cantilevered entrance canopy with soffit lights | Same photograph | Approximate |
-| Full-height atrium, prefunction terraces, escalators | Atrium photograph and section | **Simplified**: finishes, furniture and stairs are schematic |
-| Long-span roof trusses over the atrium | Atrium photograph | Warren trusses at 6 m; real member sizes unknown |
-| Exhibition hall interior, ballroom, meeting rooms | — | **Not modelled** (seen only as lit glazing) |
-| Truck marshalling at grade on W 40th St | Public sources (four-level truck building) | Represented by openings only |
-| Rooftop pavilion ≈ 1,500 m² (≈ 16,200 SF) glass room | Public sources (WXY) | Layout schematic |
-| One-acre farm, green roof, terrace | Public sources and the portfolio's green-roof diagram | Layout schematic |
-| Exterior and interior lighting | Inferred | Interpretive |
+**What was wrong.** Phase 1.1 put the glass entrance volume at the *north* corner of the 11th Avenue frontage and
+modelled it in code (`architecture/generators/javits.ts`). Public descriptions place the expansion's glass-enclosed
+public entrance and atrium on 11th Avenue at the *south* end (W 38th Street), where the expansion meets the 1986
+building; the portfolio photograph "View from 11th Ave" agrees in composition (glass cube, silver panel pier beside
+it, panel-clad block beyond).
 
-### 6.3 Limitations
+**What changed.** The building is now modelled in Blender (`tools/blender/javits.py` →
+`app/public/models/javits/javits.glb`, 1.4 MB) and the composition is rebuilt around the entrance:
 
-- No measured drawings were available; heights and spans are estimated from photographs and a small-scale section.
-- The 1986 Javits building, the surrounding streets and Hudson Yards are not represented; the expansion stands alone
-  on the Forum.
+1. Glass entrance cube at the south end of the 11th Avenue frontage, ≈ 42 × 40 m on plan, ≈ 46 m high:
+   exposed corner columns, a mid-height girder at 24 m, a ring beam, mullions at 1.5 m, a glazed roof with louvres,
+   and a serrated crown; prefunction terraces and escalators visible behind the glass.
+2. A cantilevered entrance canopy 12 m deep at 6 m with recessed downlights, over three glazed vestibules.
+3. The silver metal-panel pier on the north side of the cube, taller than it (≈ 50 m) and projecting beyond the glass.
+4. The panel-clad main block (≈ 42 m, pitched roof to a ridge at ≈ 47 m) running north, with horizontal reveals,
+   glazed slots and fins; the truck louvres on the 12th Avenue side.
+5. The rooftop terrace, a pavilion of ≈ 50 × 30 m, the farm beds, green roof and greenhouse.
+
+Cycles previews were compared with the portfolio photograph for composition (not published).
+
+**Assumptions** (no measured drawings were available):
+
+| Assumption | Basis |
+|---|---|
+| Footprint ≈ 156 × 240 m, the frontage on local +z | Block between W 38th–40th St and 11th–12th Ave (public) |
+| Cube width and height ≈ equal (≈ 42 m, 46 m) | Proportions in the 11th Ave photograph |
+| Girder at 24 m, mullion module 1.5 m | Read from the photograph; module also used for the curtain-wall map |
+| Pier 12 m wide, 50 m high | Proportions in the photograph |
+| Canopy depth 12 m, soffit at 6 m | Proportions in the photograph |
+| Main block 42 m, ridge 47 m | Section (small scale) and public overall height (≈ 55 m incl. rooftop) |
+| Rooftop pavilion 50 × 30 m | Public area figure (≈ 1,500 m²) |
+| Material roles: `glass_interior`, `metal_silver_panel`, `metal_alu`, `concrete_cast` | Photographs; colours are the city's materials, not measured |
+
+### 6.3 What is modelled, and how faithfully
+
+| Element | Fidelity |
+|---|---|
+| Massing and the 11th Avenue composition | Close in character; dimensions estimated |
+| Entrance cube, canopy, vestibules, pier | Close in character |
+| Atrium interior (terraces, escalators) | **Simplified**, seen through the glass |
+| Exhibition halls, ballroom, meeting rooms | **Not modelled** (lit glazing only) |
+| Truck marshalling | Louvres and openings only |
+| Rooftop pavilion, farm, green roof | Layout schematic |
+| Lighting | Interpretive |
+
+### 6.4 Limitations
+
+- No measured drawings; heights and spans are estimated from photographs and a small-scale section.
+- The 1986 Javits building, the surrounding streets and Hudson Yards are not represented. The expansion stands alone
+  on parcel PRJ-W1 of the Projects Boulevard, its 11th Avenue façade facing the boulevard.
 - Approved photographs were not supplied, so none is shown. The panel says so.
-- The Hall Study and the Drum Study placeholders, which stood on this site, were retired from the plan.
+- The label on the sign, the panel and the text edition reads "approximate reconstruction".
 
-### 6.4 Viewpoints
+### 6.5 Viewpoints
 
 | Viewpoint | Kind | Completeness |
 |---|---|---|
-| Exterior: the corner volume and canopy from the boulevard | exterior | complete |
-| Atrium: ground floor, looking along the terraces | interior | simplified |
+| Exterior: the entrance cube and canopy from the boulevard forecourt | exterior | complete |
+| Approach: under the canopy at the vestibules | exterior | complete |
 | Rooftop: terrace, pavilion, green roof and farm | rooftop | simplified |
 
 ## 7. Acceptance checklist (per project)
@@ -150,4 +179,4 @@ through walls); the exterior is reached by the usual eased flight.
 - [ ] Components separated; materials from the library; repeated elements instanced
 - [ ] Each viewpoint rendered and inspected at dusk; nothing visible through gaps; no camera clipping
 - [ ] Unfinished environments labelled "simplified" or withheld
-- [ ] Console free of errors; frame time measured (see `PHASE_1_1_TEST_REPORT.md`)
+- [ ] Console free of errors; frame time measured (see `PHASE_1_2_TEST_REPORT.md`)

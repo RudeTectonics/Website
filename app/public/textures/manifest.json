@@ -1,0 +1,329 @@
+{
+  "concrete_cast": {
+    "source": "ambientcg",
+    "id": "Concrete006",
+    "url": "https://ambientcg.com/view?id=Concrete006",
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.5,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Smooth fine-grained cast-in-place concrete with fine bug-holes, no panel grid or tie holes. Albedo re-balanced to a warm grey with a slight beige undertone (Salk Institute reference); joints and tie holes are modelled as geometry. Normal strength x0.45 (source normal is photo-derived and too bumpy for smooth formwork concrete); roughness remapped 0.70-0.90 (source 0.41-0.57). Tile size estimated from pore scale.",
+    "estimated": true,
+    "albedoGrade": "concrete_warm"
+  },
+  "concrete_paving": {
+    "source": "polyhaven",
+    "id": "gravel_embedded_concrete",
+    "url": "https://polyhaven.com/a/gravel_embedded_concrete",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 2.0,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Light exposed-aggregate concrete, jointless (slab joints come from geometry/shader)."
+  },
+  "travertine": {
+    "source": "ambientcg",
+    "id": "Travertine009",
+    "url": "https://ambientcg.com/view?id=Travertine009",
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.2,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Light cream vein-cut (honed) travertine, horizontal bedding. Source roughness is polished (~0.04); remapped to honed 0.35-0.55. Rotate UVs 90 degrees for vertical veining."
+  },
+  "granite_dark": {
+    "source": "ambientcg",
+    "id": "Granite005A",
+    "url": "https://ambientcg.com/view?id=Granite005A",
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.0,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Fine-grained granite darkened and desaturated into a honed dark granite / basalt (Nero Impala-like, mean albedo ~0.05 linear). Roughness remapped to a honed 0.38-0.62. No photographic honed dark granite exists on Poly Haven/ambientCG; derived from Granite005A.",
+    "estimated": true,
+    "albedoGrade": "granite_dark"
+  },
+  "stone_natural": {
+    "source": "polyhaven",
+    "id": "rustic_stone_wall_02",
+    "url": "https://polyhaven.com/a/rustic_stone_wall_02",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.5,
+    "maps": [
+      "color",
+      "normal",
+      "orm",
+      "height"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 1024,
+      "height": 1024
+    },
+    "notes": "Stacked split-face ledgestone (warm tan/grey quartzite-limestone) for hillside houses and retaining walls."
+  },
+  "timber": {
+    "source": "polyhaven",
+    "id": "japanese_cedar_planks",
+    "url": "https://polyhaven.com/a/japanese_cedar_planks",
+    "authors": [
+      "Charlotte Baglioni",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.13,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Vertical cedar boards. Saturation reduced ~45%, darkened ~8% and shifted slightly toward teak brown (source photo reads as orange varnish). Boards run along V.",
+    "albedoGrade": "timber_oiled"
+  },
+  "plaster_white": {
+    "source": "ambientcg",
+    "id": "Plaster002",
+    "url": "https://ambientcg.com/view?id=Plaster002",
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.5,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Fine white trowelled render/plaster. Roughness remapped to matte 0.75-0.95.",
+    "estimated": true
+  },
+  "metal_brushed": {
+    "source": "ambientcg",
+    "id": "Metal009",
+    "url": "https://ambientcg.com/view?id=Metal009",
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.0,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Brushed steel/aluminium, brushing along U. Albedo made neutral and lifted to metal F0 (mean ~sRGB 205, i.e. between stainless steel and aluminium); metalness 1; roughness remapped 0.26-0.42. Use anisotropy (MeshPhysicalMaterial) along U for best results.",
+    "estimated": true,
+    "albedoGrade": "metal_neutral"
+  },
+  "asphalt": {
+    "source": "polyhaven",
+    "id": "clean_asphalt",
+    "url": "https://polyhaven.com/a/clean_asphalt",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 2.1,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 1024
+    },
+    "notes": "Clean, even, dark road asphalt. Roughness remapped 0.78-0.94 (dry asphalt)."
+  },
+  "terrain_grass": {
+    "source": "polyhaven",
+    "id": "grass_ground",
+    "url": "https://polyhaven.com/a/grass_ground",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 2.51,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 512
+    },
+    "notes": "Dry golden-green grass over soil; reads as Southern-California hillside grassland at distance. Use with macro variation / large-scale noise to hide repetition."
+  },
+  "terrain_rock": {
+    "source": "polyhaven",
+    "id": "marble_cliff_02",
+    "url": "https://polyhaven.com/a/marble_cliff_02",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 6.801,
+    "maps": [
+      "color",
+      "normal",
+      "orm",
+      "height"
+    ],
+    "resolution": {
+      "color": 2048,
+      "normal": 1024,
+      "orm": 1024,
+      "height": 1024
+    },
+    "notes": "Fractured warm tan cliff face for steep terrain slopes. Saturation reduced ~15%. Best applied triplanar with macro tint variation (repeats are visible on 2x2 tiling).",
+    "albedoGrade": "rock_tone"
+  },
+  "terrain_forest": {
+    "source": "polyhaven",
+    "id": "forest_leaves_04",
+    "url": "https://polyhaven.com/a/forest_leaves_04",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.5,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 512
+    },
+    "notes": "Dry leaf litter, twigs and dirt: chaparral / oak-woodland floor."
+  },
+  "terrain_gravel": {
+    "source": "polyhaven",
+    "id": "gravel_floor",
+    "url": "https://polyhaven.com/a/gravel_floor",
+    "authors": [
+      "Jenelle van Heerden",
+      "Matterfield"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 2.25,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 512
+    },
+    "notes": "Fine tan gravel reading as decomposed-granite paths. Roughness remapped 0.78-0.96."
+  },
+  "lawn": {
+    "source": "ambientcg",
+    "id": "Grass004",
+    "url": "https://ambientcg.com/view?id=Grass004",
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 1.4,
+    "maps": [
+      "color",
+      "normal",
+      "orm"
+    ],
+    "resolution": {
+      "color": 1024,
+      "normal": 1024,
+      "orm": 512
+    },
+    "notes": "Maintained dense lawn (photoscanned). Roughness remapped 0.68-0.92 (source ~0.26 is too glossy)."
+  },
+  "water_normal": {
+    "source": "procedural",
+    "id": "fft_ripples_v1",
+    "url": null,
+    "authors": [
+      "PARALLAX (procedural)"
+    ],
+    "license": "CC0-1.0",
+    "tileSize_m": 2.0,
+    "maps": [
+      "normal"
+    ],
+    "resolution": {
+      "normal": 1024
+    },
+    "notes": "No suitable CC0 water normal on Poly Haven/ambientCG; generated here with an FFT ripple spectrum (periodic by construction, seed 7). Normal map only, OpenGL convention. Scroll two copies at different scales/directions for animated ripples. tileSize_m is the intended design scale, not a measured value.",
+    "generator": "tools/assets/fetch_textures.py:procedural_water"
+  }
+}

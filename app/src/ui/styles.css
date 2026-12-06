@@ -72,17 +72,18 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #hud .mark { position: absolute; top: calc(24px + var(--safe-t)); left: calc(28px + var(--safe-l)); font-size: 12px; color: var(--bone-2); pointer-events: none; }
 #hud nav { position: absolute; top: calc(12px + var(--safe-t)); right: calc(22px + var(--safe-r)); display: flex; gap: 22px; }
 #hud nav .btn { font-size: 11px; }
-#hud .place { position: absolute; left: calc(28px + var(--safe-l)); bottom: calc(46px + var(--safe-b)); display: grid; gap: 2px; pointer-events: none; }
+#hud .place { position: absolute; left: calc(28px + var(--safe-l)); bottom: calc(24px + var(--safe-b)); display: grid; gap: 2px; pointer-events: none; }
 #hud .place .chapter { font-size: 12px; color: var(--bone); }
 #hud .place .time { font-size: 11px; color: var(--bone-3); letter-spacing: 0.28em; }
 #hud .actions { position: absolute; right: calc(28px + var(--safe-r)); bottom: calc(36px + var(--safe-b)); display: flex; gap: 26px; }
-.journey { position: absolute; left: calc(28px + var(--safe-l)); right: calc(28px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); height: 22px; cursor: pointer; touch-action: none; }
-.journey::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--bone-4); }
-.journey .tick { position: absolute; top: 50%; width: 1px; height: 7px; transform: translate(-0.5px, -50%); background: var(--bone-3); }
-.journey .tick span { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--bone-3); white-space: nowrap; opacity: 0; transition: opacity 400ms var(--ease); pointer-events: none; }
-.journey:hover .tick span, .journey:focus-visible .tick span { opacity: 1; }
-.journey .marker { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border: 1px solid var(--bone); border-radius: 50%; background: #000; transition: left 120ms linear; }
-.journey .trail { position: absolute; left: 0; top: 50%; height: 1px; background: var(--bone-2); }
+/* the district bar: permanent, bottom centre, ghosted type, no button backgrounds */
+#districts { position: fixed; left: 50%; bottom: calc(20px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: clamp(18px, 3.4vw, 48px); z-index: 3; }
+#districts .district { appearance: none; background: none; border: 0; padding: 8px 2px; font: inherit; font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--bone-3); cursor: pointer; position: relative; transition: color 500ms var(--ease); text-shadow: 0 0 14px rgba(0, 0, 0, 0.55); }
+#districts .district::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 0; height: 1px; background: var(--bone-2); transform: translateX(-50%); transition: width 600ms var(--ease); }
+#districts .district:hover, #districts .district:focus-visible { color: var(--bone); }
+#districts .district.is-current { color: var(--bone); }
+#districts .district.is-current::after { width: 18px; }
+#districts .district:focus-visible { outline: 1px solid var(--bone-3); outline-offset: 4px; }
 #hint { position: fixed; left: 50%; bottom: calc(84px + var(--safe-b)); transform: translateX(-50%); color: var(--bone-2); text-align: center; pointer-events: none !important; font-size: 11px; white-space: nowrap; }
 
 /* in-world sign labels */
@@ -164,7 +165,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   #hud .mark { display: none; }
   #hud .place { left: calc(18px + var(--safe-l)); bottom: calc(44px + var(--safe-b)); }
   #hud .actions { right: calc(14px + var(--safe-r)); bottom: calc(44px + var(--safe-b)); gap: 14px; }
-  .journey { left: calc(18px + var(--safe-l)); right: calc(18px + var(--safe-r)); }
+  #districts { gap: 14px; bottom: calc(10px + var(--safe-b)); }
+  #districts .district { font-size: 10px; letter-spacing: 0.2em; padding: 10px 0; }
   #panel { top: auto; height: min(74vh, 640px); width: 100vw; border-left: 0; border-top: var(--line); padding: 22px 22px calc(28px + var(--safe-b)); }
   #panel.is-hidden { transform: translateY(32px); }
   #panel .eyebrow { margin-top: 12px; }
