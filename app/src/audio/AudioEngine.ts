@@ -88,6 +88,7 @@ export class AudioEngine {
     this.reverb.connect(wet).connect(this.buses.music);
 
     const white = noiseBuffer(ctx, 6, 'white');
+    this.whiteBuf = white;
     const pink = noiseBuffer(ctx, 8, 'pink');
     const brown = noiseBuffer(ctx, 8, 'brown');
 
@@ -192,6 +193,38 @@ export class AudioEngine {
     this.city.gain.setTargetAtTime(z.city * 0.5, t, 3);
     this.water.gain.setTargetAtTime(z.water * 0.09, t, 2);
     this.pad.gain.setTargetAtTime(0.32 + z.culmination * 0.3, t, 4);
+  }
+
+  private whiteBuf: AudioBuffer | null = null;
+  private dustGain: GainNode | null = null;
+
+  /**
+   * (Phase 1.3) The graphite dust of the opening: a fine, airy hiss in the reverb that follows the particles
+   * (0..1). No whoosh, no impact.
+   */
+  dust(level: number): void {
+    if (!this.ctx || !this.whiteBuf) return;
+    const ctx = this.ctx;
+    if (!this.dustGain) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.whiteBuf;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 3200;
+      const shelf = ctx.createBiquadFilter();
+      shelf.type = 'highshelf';
+      shelf.frequency.value = 9000;
+      shelf.gain.value = -9;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(hp).connect(shelf).connect(g);
+      g.connect(this.reverb);
+      g.connect(this.buses.ambience);
+      src.start();
+      this.dustGain = g;
+    }
+    this.dustGain.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.03, ctx.currentTime, 0.35);
   }
 
   /** The tone of the first light through the slit. */

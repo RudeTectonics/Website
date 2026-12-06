@@ -7,6 +7,13 @@ import {
   DirectionalLight,
   FogExp2,
   HemisphereLight,
+  LinearFilter,
+  NoColorSpace,
+  ClampToEdgeWrapping,
+  RepeatWrapping,
+  ShaderChunk,
+  TextureLoader,
+  type Texture,
   Mesh,
   PMREMGenerator,
   Points,
@@ -22,7 +29,8 @@ import {
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { SolarModel } from './solar';
 import { clamp, DEG, lerp, mulberry32, smoothstep } from '../core/math';
-import { ATMOSPHERE, GRADES, HDRI, MIN_ELEVATION, type Grade } from '../config/environment';
+import { ATMOSPHERE, GRADES, HDRI, MIN_ELEVATION, SKY, type Grade } from '../config/environment';
+import type { QualityTier } from '../config/quality';
 
 /**
  * Light as architecture (DESIGN_BIBLE §8). Phase 1.1: one continuous dusk.
@@ -85,6 +93,65 @@ vec3 duskSky(vec3 d){
 }
 `;
 
+/**
+ * Directional aerial perspective (Phase 1.3). three.js fog is one colour in every direction; at sunset the haze
+ * toward the sun is warm and bright and the haze away from it cool. The sun is permanent (one azimuth), so its
+ * horizontal direction is baked into the fog chunks once, before any material compiles; the fog colour itself
+ * stays the graded uniform. Every material with fog (standard, custom vegetation, water) picks this up.
+ */
+let fogInstalled = false;
+function installDirectionalFog(sunH: Vector3): void {
+  if (fogInstalled) return;
+  fogInstalled = true;
+  const v = (x: number) => x.toFixed(4);
+  ShaderChunk.fog_pars_vertex = ShaderChunk.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vFogDir;');
+  ShaderChunk.fog_vertex = ShaderChunk.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvFogDir = transpose( mat3( viewMatrix ) ) * mvPosition.xyz;');
+  ShaderChunk.fog_pars_fragment = ShaderChunk.fog_pars_fragment.replace(
+    'varying float vFogDepth;',
+    `varying float vFogDepth;
+	varying vec3 vFogDir;
+	vec3 pxFogColor() {
+		vec3 d = normalize( vec3( vFogDir.x, 0.0, vFogDir.z ) + 1e-5 );
+		float t = max( dot( d, vec3( ${v(sunH.x)}, 0.0, ${v(sunH.z)} ) ), 0.0 );
+		vec3 warm = fogColor * vec3( ${SKY.warm.map((x) => v(x * 1.08)).join(', ')} );
+		vec3 cool = fogColor * vec3( 0.86, 0.92, 1.06 );
+		return mix( cool, warm, pow( t, 2.2 ) );
+	}`,
+  );
+  ShaderChunk.fog_fragment = ShaderChunk.fog_fragment.replace('mix( gl_FragColor.rgb, fogColor, fogFactor )', 'mix( gl_FragColor.rgb, pxFogColor(), fogFactor )');
+}
+
+/** GLSL: the photographed sky, decoded and graded (config/environment.ts SKY). */
+const PHOTO_SKY = /* glsl */ `
+uniform sampler2D skyTex;
+uniform float hasSky, skyRot, skyExposure;
+uniform vec3 skyFog;
+vec3 photoSky(vec3 d, vec3 sunH){
+  float el = asin(clamp(d.y, -1.0, 1.0)) * 57.29578;
+  float phi = atan(d.z, d.x) + skyRot;
+  vec2 uv = vec2(fract(phi / 6.28318530718 + 0.5), clamp((el - (${SKY.elevMin.toFixed(1)})) / ${(SKY.elevMax - SKY.elevMin).toFixed(1)}, 0.001, 0.999));
+  vec3 e = pow(texture2D(skyTex, uv).rgb, vec3(2.2));
+  vec3 c = e / max(vec3(1.0) - e, vec3(0.004)) * skyExposure;
+  float up = max(d.y, 0.0);
+  vec3 hd = normalize(vec3(d.x, 0.0, d.z) + 1e-5);
+  float toward = max(dot(hd, sunH), 0.0);
+  // the grade (prototyped offline on the HDR, tools/assets/encode_sky.py): more colour, a luminance-keyed split
+  // tone (cloud bellies violet-blue, lit cloud edges gold toward the sun), warmth low around the sun, a deep
+  // luminous zenith, and a little contrast so the cloud masses carry weight
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = max(vec3(lum) + (c - vec3(lum)) * ${SKY.saturation.toFixed(3)}, vec3(0.0));
+  float key = lum / (lum + ${SKY.mid.toFixed(3)});
+  c *= mix(vec3(${SKY.shadow.map((x) => x.toFixed(3)).join(', ')}), vec3(1.0), key);
+  c *= 1.0 + (vec3(${SKY.highlight.map((x) => x.toFixed(3)).join(', ')}) - 1.0) * key * key * pow(toward, 1.5) * pow(1.0 - up, 2.0);
+  c *= mix(vec3(1.0), vec3(${SKY.warm.map((x) => x.toFixed(3)).join(', ')}), pow(toward, 2.0) * pow(1.0 - up, 3.0));
+  c *= mix(vec3(1.0), vec3(${SKY.zenith.map((x) => x.toFixed(3)).join(', ')}), smoothstep(0.3, 0.95, up));
+  c = ${SKY.mid.toFixed(3)} * pow(c / ${SKY.mid.toFixed(3)}, vec3(${SKY.contrast.toFixed(3)}));
+  // the horizon dissolves into the haze over the plain, and below it the haze is all there is
+  c = mix(c, skyFog * mix(vec3(0.86, 0.92, 1.06), vec3(${SKY.warm.map((x) => (x * 1.08).toFixed(3)).join(', ')}), pow(toward, 2.2)), (1.0 - smoothstep(-0.01, 0.07, d.y)) * 0.55 + smoothstep(0.0, -0.04, d.y) * 0.45);
+  return c;
+}
+`;
+
 export class TimeOfDay {
   readonly solar = new SolarModel();
   readonly sun = new DirectionalLight(0xffffff, 3);
@@ -118,8 +185,10 @@ export class TimeOfDay {
   } as GradeState;
   private afterglowDir = new Vector3();
   private hdri: DataTexture | null = null;
+  private skyTex: Texture | null = null;
 
   constructor(private scene: Scene, private renderer: WebGLRenderer, shadowSize: number) {
+    installDirectionalFog(this.solarHorizontal());
     this.sky.scale.setScalar(20000);
     const u = this.sky.material.uniforms;
     u.turbidity.value = 3.2;
@@ -128,11 +197,13 @@ export class TimeOfDay {
     u.mieDirectionalG.value = 0.84;
     u.cloudCoverage.value = 0.0;
     scene.add(this.sky);
+    this.sky.material.userData.noReveal = true;
 
     this.dome = this.makeDome();
     scene.add(this.dome);
     this.stars = this.makeStars();
     scene.add(this.stars);
+    for (const o of [this.dome, this.stars]) (o.material as ShaderMaterial).userData.noReveal = true;
 
     this.envSphere = this.makeEnvSphere();
     this.envScene.add(this.envSphere);
@@ -162,6 +233,33 @@ export class TimeOfDay {
     } catch (e) {
       console.warn('PARALLAX: environment map unavailable, using the authored sky only', e);
     }
+  }
+
+  /** The visible sky photograph. The authored sky shows until it arrives, and stays the fallback. */
+  async loadSky(tier: QualityTier): Promise<void> {
+    const big = tier !== 'low' && this.renderer.capabilities.maxTextureSize >= 8192;
+    try {
+      const tex = await new TextureLoader().loadAsync(big ? SKY.url.high : SKY.url.low);
+      tex.colorSpace = NoColorSpace; // decoded in the shader
+      tex.generateMipmaps = false; // no mip seam at the wrap of the panorama; never minified much at 8k
+      tex.minFilter = LinearFilter;
+      tex.magFilter = LinearFilter;
+      tex.wrapS = RepeatWrapping;
+      tex.wrapT = ClampToEdgeWrapping;
+      this.skyTex = tex;
+      const u = (this.dome.material as ShaderMaterial).uniforms;
+      u.skyTex.value = tex;
+      u.hasSky.value = 1;
+    } catch (e) {
+      console.warn('PARALLAX: sky photograph unavailable, using the authored sky', e);
+    }
+  }
+
+  /** horizontal direction of the sun at the permanent dusk elevation */
+  private solarHorizontal(): Vector3 {
+    const d = new Vector3();
+    this.solar.sunAt(this.solar.hourForElevation(4), d);
+    return d.setY(0).normalize();
   }
 
   private makeStars(): Points {
@@ -212,10 +310,19 @@ export class TimeOfDay {
 
   private makeDome(): Mesh {
     const m = new ShaderMaterial({
-      uniforms: { opacity: { value: 0 }, ...this.duskUniforms() },
+      uniforms: { opacity: { value: 0 }, dark: { value: 0 }, darkC: { value: new Color(0.0105, 0.0094, 0.0086) }, skyTex: { value: null }, hasSky: { value: 0 }, skyRot: { value: 0 }, skyExposure: { value: SKY.exposure }, skyFog: { value: new Color() }, ...this.duskUniforms() },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform float opacity; varying vec3 vDir; ${DUSK_SKY}
-        void main(){ gl_FragColor = vec4(duskSky(normalize(vDir)), opacity); }`,
+      fragmentShader: `uniform float opacity, dark; uniform vec3 darkC; varying vec3 vDir; ${DUSK_SKY} ${PHOTO_SKY}
+        float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+        void main(){
+          vec3 d = normalize(vDir);
+          vec3 c = hasSky > 0.5 ? photoSky(d, sunH) : duskSky(d);
+          // dither below one 8-bit step: the photograph's smooth gradients must not band after the grade
+          c += (ign(gl_FragCoord.xy) - 0.5) * 0.004 * (c + 0.05);
+          // the opening: the sky rises out of the film's dark, brightest toward the sun first
+          c = mix(c, darkC, clamp(dark * 1.25 - 0.25 * max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), sunH), 0.0), 0.0, 1.0));
+          gl_FragColor = vec4(c, dark > 0.0 ? 1.0 : opacity);
+        }`,
       side: BackSide,
       transparent: true,
       depthWrite: false,
@@ -286,7 +393,10 @@ export class TimeOfDay {
       du.sunH.value.copy(hz);
       du.skyGain.value = g.skyGain;
     }
-    (this.dome.material as ShaderMaterial).uniforms.opacity.value = g.dome;
+    const dm = (this.dome.material as ShaderMaterial).uniforms;
+    dm.opacity.value = g.dome;
+    dm.skyRot.value = Math.PI * 2 * (SKY.sunU - 0.5) - Math.atan2(hz.z, hz.x);
+    dm.skyFog.value.copy(g.fogC);
     (this.stars.material as ShaderMaterial).uniforms.opacity.value = smoothstep(-3.5, -9, e) * ATMOSPHERE.stars * 2;
     const eu = (this.envSphere.material as ShaderMaterial).uniforms;
     // rotate the HDRI so its sun sits at the city's solar azimuth
@@ -316,6 +426,13 @@ export class TimeOfDay {
     this.exposure = g.exposure;
     this.bloomStrength = g.bloomStrength;
     this.bloomThreshold = g.bloomThreshold;
+  }
+
+  /** The opening's darkness (1 = the film's handoff colour). The sun's shadows wait for the surfaces. */
+  setDark(x: number): void {
+    (this.dome.material as ShaderMaterial).uniforms.dark.value = x;
+    this.sun.shadow.intensity = 1 - x;
+    this.dome.visible = true;
   }
 
   /** Keep the shadow frustum centred where the eye is looking, snapped to texels. */
@@ -368,6 +485,7 @@ export class TimeOfDay {
   dispose(): void {
     this.envRT?.dispose();
     this.hdri?.dispose();
+    this.skyTex?.dispose();
     this.pmrem.dispose();
   }
 }

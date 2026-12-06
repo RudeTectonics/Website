@@ -68,6 +68,10 @@ export interface MacroOptions {
   streaks?: number;
   /** darken the foot of walls (splash zone / contact) */
   foot?: number;
+  /** (Phase 1.3) open joints between the panels, in metres; anti-aliased, fading out where they would alias */
+  joint?: number;
+  /** (Phase 1.3) panels laid in running bond (each row offset by half a panel) */
+  running?: boolean;
 }
 
 export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}): void {
@@ -77,6 +81,8 @@ export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}):
   const panel = o.panel ? `vec2(${o.panel[0].toFixed(3)}, ${o.panel[1].toFixed(3)})` : '';
   const streaks = (o.streaks ?? 0).toFixed(3);
   const foot = (o.foot ?? 0).toFixed(3);
+  const joint = (o.joint ?? 0).toFixed(4);
+  const running = o.running ? 1 : 0;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
@@ -89,7 +95,13 @@ export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}):
         float pxM = pxfbm(vPxWorld.xz * 0.035 + vPxWorld.y * 0.021) - 0.5;
         float pxM2 = pxn(pxUV * 0.45 + 17.0) - 0.5;
         diffuseColor.rgb *= 1.0 + pxM * 2.0 * ${tone} + pxM2 * ${tone};
-        ${panel ? `vec2 pxCell = floor(pxUV / ${panel}); diffuseColor.rgb *= 1.0 + (pxh(pxCell + 3.7) - 0.5) * 2.0 * ${pt};` : ''}
+        ${panel ? `vec2 pxPU = pxUV; ${running ? `pxPU.x += floor(pxPU.y / ${panel}.y) * 0.5 * ${panel}.x;` : ''}
+        vec2 pxCell = floor(pxPU / ${panel}); diffuseColor.rgb *= 1.0 + (pxh(pxCell + 3.7) - 0.5) * 2.0 * ${pt};
+        ${o.joint ? `vec2 pxF = abs(fract(pxPU / ${panel} + 0.5) - 0.5) * ${panel};
+        vec2 pxFw = max(fwidth(pxPU), vec2(1e-4));
+        vec2 pxJ = (1.0 - smoothstep(vec2(${joint} * 0.5), vec2(${joint} * 0.5) + pxFw, pxF)) * clamp(${joint} * 2.5 / pxFw, 0.0, 1.0);
+        float pxJoint = max(pxJ.x, pxJ.y);
+        diffuseColor.rgb *= 1.0 - 0.42 * pxJoint;` : 'float pxJoint = 0.0;'}` : 'float pxJoint = 0.0;'}
         float pxWall = 1.0 - pxAn.y;
         diffuseColor.rgb *= 1.0 - pxWall * ${streaks} * smoothstep(0.55, 0.95, pxn(vec2(pxUV.x * 1.7, pxUV.y * 0.06))) * (0.4 + 0.6 * pxn(pxUV * vec2(0.3, 0.9)));
         diffuseColor.rgb *= 1.0 - pxWall * ${foot} * (1.0 - smoothstep(0.0, 0.9, vPxWorld.y));`,
@@ -97,10 +109,11 @@ export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}):
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor * (1.0 + pxM * 2.0 * ${rough}), 0.04, 1.0);`,
+        roughnessFactor = clamp(roughnessFactor * (1.0 + pxM * 2.0 * ${rough}), 0.04, 1.0);
+        roughnessFactor = mix(roughnessFactor, 1.0, pxJoint);`,
       );
   };
-  mat.customProgramCacheKey = () => `macro-${tone}-${rough}-${panel}-${pt}-${streaks}-${foot}`;
+  mat.customProgramCacheKey = () => `macro-${tone}-${rough}-${panel}-${pt}-${streaks}-${foot}-${joint}-${running}`;
   mat.needsUpdate = true;
 }
 

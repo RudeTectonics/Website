@@ -72,7 +72,7 @@ export class City {
   private boulevard!: Boulevard;
   private downtown!: Downtown;
   private hillside!: Hillside;
-  private water: Mesh[] = [];
+  readonly water: Mesh[] = [];
   private lights!: StreetLights;
   private signage!: Signage;
   private spots: SpotLight[] = [];

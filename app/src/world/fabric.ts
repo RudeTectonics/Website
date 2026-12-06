@@ -1,4 +1,4 @@
-import type { Group } from 'three';
+import { type Group, type Material, type Mesh, type MeshStandardMaterial } from 'three';
 import { Builder } from '../architecture/kit';
 import type { MaterialKey, MaterialLibrary } from '../materials/library';
 import { hash2 } from '../materials/textures';
@@ -74,15 +74,17 @@ export function buildFabric(lib: MaterialLibrary): Group {
         // a dark grain of roofs and lit windows, not a field of white slabs), with rooftop plant
         const roof: MaterialKey = hash2(ix + k, iz, 29) < 0.3 ? 'gravel' : 'basalt';
         b.box(roof, w - 0.6, 0.6, d - 0.6, { x, y: h, z });
-        b.box('concreteSmooth', w + 0.3, 1.0, 0.5, { x, y: h, z: z - d / 2 });
-        b.box('concreteSmooth', w + 0.3, 1.0, 0.5, { x, y: h, z: z + d / 2 });
-        b.box('concreteSmooth', 0.5, 1.0, d + 0.3, { x: x - w / 2, y: h, z });
-        b.box('concreteSmooth', 0.5, 1.0, d + 0.3, { x: x + w / 2, y: h, z });
+        // (Phase 1.3) dark parapets and plant: from the hills and the opening's wide view the white copings
+        // drew every block as a bright outline
+        b.box('basalt', w + 0.3, 1.0, 0.5, { x, y: h, z: z - d / 2 });
+        b.box('basalt', w + 0.3, 1.0, 0.5, { x, y: h, z: z + d / 2 });
+        b.box('basalt', 0.5, 1.0, d + 0.3, { x: x - w / 2, y: h, z });
+        b.box('basalt', 0.5, 1.0, d + 0.3, { x: x + w / 2, y: h, z });
         const plant = 1 + Math.floor(hash2(ix, iz - k, 31) * 3);
         for (let u = 0; u < plant; u++) {
           const px = x + (hash2(ix + u, iz + k, 37) - 0.5) * (w - 12);
           const pz = z + (hash2(ix - u, iz + k, 41) - 0.5) * (d - 12);
-          b.box('concreteSmooth', 3 + hash2(u, ix, 43) * 5, 2 + hash2(u, iz, 47) * 2.2, 3 + hash2(iz, u, 53) * 4, { x: px, y: h + 0.6, z: pz });
+          b.box('steelDark', 3 + hash2(u, ix, 43) * 5, 2 + hash2(u, iz, 47) * 2.2, 3 + hash2(iz, u, 53) * 4, { x: px, y: h + 0.6, z: pz });
         }
         if (tall && r > 0.5) {
           b.box(fac, w - 10, 7, d - 10, { x, y: h + 0.6, z });
@@ -92,5 +94,28 @@ export function buildFabric(lib: MaterialLibrary): Group {
     }
   const g = b.build('fabric', { cast: false, receive: true });
   for (const m of g.children) m.frustumCulled = false;
+  // (Phase 1.3) the ordinary city is quieter than the architecture: the same materials, a third darker and a
+  // little warmer, so the middle ground reads as a grain of buildings and lit rooms rather than pale boxes
+  const quiet = new Map<Material, Material>();
+  for (const o of g.children) {
+    const mesh = o as Mesh;
+    const src = mesh.material as MeshStandardMaterial;
+    if (!src?.isMeshStandardMaterial || src.transparent) continue;
+    let m = quiet.get(src);
+    if (!m) {
+      const c = src.clone();
+      c.onBeforeCompile = src.onBeforeCompile;
+      const key = src.customProgramCacheKey();
+      c.customProgramCacheKey = () => key;
+      c.color.multiplyScalar(0.62);
+      c.color.r *= 1.04;
+      c.color.b *= 0.94;
+      lib.bindLike(c, src);
+      c.name = `${src.name}+quiet`;
+      quiet.set(src, c);
+      m = c;
+    }
+    mesh.material = m;
+  }
   return g;
 }

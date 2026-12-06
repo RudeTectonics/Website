@@ -131,7 +131,8 @@ export class MaterialLibrary {
     macroVariation(this.std('concreteSmooth', 'concreteSmooth'), { tone: 0.05, rough: 0.08, streaks: 0.04, foot: 0.06 });
     macroVariation(this.std('travertine', 'travertine'), { tone: 0.05, rough: 0.06, panel: [1.2, 0.6], panelTone: 0.04 });
     macroVariation(this.std('basalt', 'basalt', { envMapIntensity: 1.1 }), { tone: 0.06, rough: 0.1 });
-    macroVariation(this.std('paving', 'paving'), { tone: 0.07, rough: 0.1, panel: [1.2, 0.6], panelTone: 0.05 });
+    // (Phase 1.3) the boulevard: large-format travertine in running bond with open joints, as in the Salk court
+    macroVariation(this.std('paving', 'paving'), { tone: 0.06, rough: 0.1, panel: [1.5, 0.75], panelTone: 0.06, joint: 0.008, running: true });
     this.std('wood', 'wood');
     this.std('bronze', 'bronze', { envMapIntensity: 1.2 });
     macroVariation(this.std('whitePanel', 'whitePanel'), { tone: 0.03, rough: 0.05, streaks: 0.03 });
@@ -139,7 +140,7 @@ export class MaterialLibrary {
     macroVariation(this.std('gravel', 'gravel'), { tone: 0.08, rough: 0.05 });
     // a few public spaces read as freshly rinsed stone: darker, with soft reflections in the low spots
     const wet = this.std('pavingWet', 'paving', { envMapIntensity: 1.3 });
-    macroVariation(wet, { tone: 0.07, rough: 0.1, panel: [1.2, 0.6], panelTone: 0.05 });
+    macroVariation(wet, { tone: 0.07, rough: 0.1, panel: [1.5, 0.75], panelTone: 0.06, joint: 0.008, running: true });
     const wetPrev = wet.onBeforeCompile;
     wet.onBeforeCompile = (sh, r) => {
       wetPrev.call(wet, sh, r);
@@ -235,6 +236,11 @@ export class MaterialLibrary {
   }
 
   /** night ∈ [0,1] — interiors, fixtures and lanterns come alive */
+  /** a variant of a library material that follows the same night binding (Phase 1.3: the quiet city fabric) */
+  bindLike(variant: Material, source: Material): void {
+    for (const b of [...this.night]) if (b.mat === source) this.night.push({ ...b, mat: variant as MeshStandardMaterial });
+  }
+
   setNight(n: number): void {
     for (const b of this.night) {
       const v = b.day + (b.night - b.day) * n;

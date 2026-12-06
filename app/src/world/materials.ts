@@ -59,8 +59,8 @@ export class RoleMaterials {
     const R = this.roles;
     // Salk-like cast concrete: warm grey, calm; formwork joints and tie holes are geometry
     R.set('concrete_cast', photo('concrete_cast', 'concrete_cast', {}, { tone: 0.045, rough: 0.07, panel: [2.44, 1.22], panelTone: 0.022, streaks: 0.035, foot: 0.06 }, 'concreteSmooth'));
-    R.set('concrete_paving', photo('concrete_paving', 'concrete_paving', {}, { tone: 0.06, rough: 0.08, panel: [1.5, 1.5], panelTone: 0.04 }, 'paving'));
-    R.set('travertine', photo('travertine', 'travertine', {}, { tone: 0.05, rough: 0.05, panel: [1.2, 0.6], panelTone: 0.04 }, 'travertine'));
+    R.set('concrete_paving', photo('concrete_paving', 'concrete_paving', {}, { tone: 0.06, rough: 0.08, panel: [1.5, 1.5], panelTone: 0.04, joint: 0.01 }, 'paving'));
+    R.set('travertine', photo('travertine', 'travertine', {}, { tone: 0.05, rough: 0.05, panel: [1.2, 0.6], panelTone: 0.04, joint: 0.006, running: true }, 'travertine'));
     R.set('granite_dark', photo('granite_dark', 'granite_dark', { envMapIntensity: 1.1 }, { tone: 0.05, rough: 0.08 }, 'basalt'));
     R.set('stone_natural', photo('stone_natural', 'stone_natural', {}, { tone: 0.08, rough: 0.05 }, 'basalt'));
     R.set('plaster_white', photo('plaster_white', 'plaster_white', {}, { tone: 0.03, rough: 0.05, streaks: 0.025 }, 'whitePanel'));
@@ -130,8 +130,9 @@ export class RoleMaterials {
     swap('concreteSmooth', 'concrete_cast');
     swap('travertine', 'travertine');
     swap('basalt', 'granite_dark');
-    swap('paving', 'concrete_paving');
-    swap('pavingWet', 'concrete_paving');
+    // (Phase 1.3) the boulevard's paving is travertine (the asphalt-like exposed aggregate read as a road)
+    swap('paving', 'travertine');
+    swap('pavingWet', 'travertine');
     swap('wood', 'timber');
     swap('grass', 'lawn');
     swap('gravel', 'terrain_gravel');

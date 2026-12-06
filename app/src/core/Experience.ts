@@ -11,7 +11,11 @@ import { City, type Landmark } from '../city/City';
 import { CHAPTERS, chapterAt, sAtZ, type ChapterId, type RouteId } from '../city/masterplan';
 import { CameraRig } from '../camera/CameraRig';
 import { Input } from '../camera/Input';
-import { OpeningSequence } from '../camera/OpeningSequence';
+import { Intro, GRAND_VIEW } from '../camera/Intro';
+import { Film } from '../ui/Film';
+import { ParticleField } from '../fx/ParticleField';
+import { captureEdges } from '../fx/EdgeCapture';
+import { installReveal, MaterializeController, REVEAL, updateRevealCamera } from '../fx/Materialize';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Shell, type LabelView } from '../ui/Shell';
 import { projectById } from '../content/projects';
@@ -23,8 +27,8 @@ const SETTINGS_KEY = 'parallax.settings';
 /** the walk begins at the head of the boulevard, at the foot of the Meridian stair */
 const HANDOFF_Z = -62;
 /** permanent dusk by district (solar elevation, degrees); the boulevard follows DUSK_JOURNEY */
-const DUSK_DOWNTOWN = -2.6;
-const DUSK_HILLS = -1.6;
+const DUSK_DOWNTOWN = 3.4;
+const DUSK_HILLS = 3.8;
 
 /** The orchestrator: state machine, frame loop, and the wiring between city, camera, light, sound and interface. */
 export class Experience {
@@ -37,7 +41,11 @@ export class Experience {
   readonly audio = new AudioEngine();
   readonly shell: Shell;
   private input: Input;
-  private opening = new OpeningSequence();
+  private opening!: Intro;
+  private film: Film;
+  private filmDuration = 0;
+  readonly particles: ParticleField;
+  readonly materialize = new MaterializeController();
   private adaptive: AdaptiveResolution;
   private state: State = 'loading';
   private last = performance.now();
@@ -67,6 +75,10 @@ export class Experience {
     this.tod = new TimeOfDay(this.scene, this.pipeline.renderer, q.shadowMap);
     this.city = new City(this.scene, this.lib, q);
     this.adaptive = new AdaptiveResolution((s) => this.pipeline.setResolutionScale(s));
+    const lowFilm = q.tier === 'low' || Math.min(screen.width, screen.height) < 800;
+    this.film = new Film(lowFilm ? ['media/intro/intro_720.mp4'] : ['media/intro/intro_1080.webm', 'media/intro/intro_1080.mp4']);
+    this.particles = new ParticleField(q.tier === 'high' ? 140000 : q.tier === 'medium' ? 90000 : 42000);
+    this.scene.add(this.particles.points, this.particles.type);
     this.loadSettings();
     this.rig.reducedMotion = this.reduced;
     this.pipeline.setGrain(!this.reduced);
@@ -137,11 +149,17 @@ export class Experience {
     await this.lib.build(this.pipeline.quality, P(0, 0.3));
     await this.city.build(P(0.3, 0.86));
     this.rig.clearance = this.city.clearance;
+    // Phase 1.3: the sketch-to-reality layer goes into every material before anything compiles
+    installReveal(this.city.group);
+    installReveal(this.scene);
+    const jav = this.city.landmarks.get('javits')?.frame;
+    if (jav) this.materialize.register('javits', jav, this.scene, { far: 185, near: 38, latch: true, rate: 0.28 });
     this.resize();
-    await this.tod.loadHdri();
+    await Promise.all([this.tod.loadHdri(), this.tod.loadSky(this.pipeline.quality.tier)]);
     // terrain detail where the visitor starts
     this.city.prepare(new Vector3(0, 0, 0));
     this.city.prepare(new Vector3(0, 0, -300));
+    this.filmDuration = await this.film.ready(DEBUG.skip || DEBUG.at !== null ? 1 : 9000);
     this.opening = this.newOpening();
     this.tod.setElevation(DUSK_JOURNEY[0][1]);
     this.tod.followShadow(new Vector3(0, 8, 40), 60);
@@ -167,7 +185,19 @@ export class Experience {
       this.shell.setLoading(0.86 + 0.13 * ((warm.indexOf([x, y, z, tx, ty, tz]) + 1) / warm.length));
       await new Promise((r) => setTimeout(r, 0));
     }
-    this.opening.update(0, cam, this.baseFov());
+    // the particles' two homes: the letters, and the city's lines as seen from the wide view
+    cam.position.copy(GRAND_VIEW.pos);
+    cam.lookAt(GRAND_VIEW.target);
+    cam.fov = GRAND_VIEW.fov;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    this.city.update(0.016, 0, this.cityEnv(cam.position));
+    const edges = captureEdges(this.pipeline.renderer, this.city.group, cam, this.particles.count, { hide: [...this.city.water, this.particles.points, this.particles.type] });
+    this.particles.setTargets(edges, cam.position);
+    const tp = this.opening.typePlacement(cam);
+    await this.particles.setType({ title: 'PARALLAX', line: 'Architecture is not meant to grab our attention but to seduce our emotions.' }, tp.place, tp.width);
+    this.particles.setPixelRatio(this.pipeline.renderer.getPixelRatio(), cam);
+    this.applyOpening(this.opening.update(0, cam, this.rig.fovFor(cam.aspect)));
     this.tod.update(0, cam);
     this.shell.setLoading(1);
     this.state = 'entry';
@@ -192,8 +222,35 @@ export class Experience {
     return { pos: r.pointAt(s), quat };
   }
 
-  private newOpening(): OpeningSequence {
-    return new OpeningSequence(this.rig.reducedMotion, this.handoffPose());
+  private newOpening(): Intro {
+    return new Intro(this.filmDuration, this.handoffPose(), this.rig.reducedMotion);
+  }
+
+  /** the opening's state onto the scene: sky darkness, the reveal wavefront, the dust and the type */
+  private applyOpening(st: ReturnType<Intro['update']>): void {
+    this.tod.setDark(st.dark);
+    REVEAL.pxRevP.value.y = 1;
+    REVEAL.pxRevP.value.x = st.revealW;
+    REVEAL.pxRev.value.set(GRAND_VIEW.revealFrom.x, GRAND_VIEW.revealFrom.y, GRAND_VIEW.revealFrom.z, st.revealR);
+    this.particles.set({ ...st.particles, time: this.opening.time, revR: st.revealR, revW: st.revealW, revC: GRAND_VIEW.revealFrom, fwd: this.v.copy(GRAND_VIEW.target).sub(GRAND_VIEW.pos) });
+    this.particles.points.visible = st.particles.opacity > 0.001;
+    this.particles.type.visible = st.particles.title + st.particles.line > 0.001;
+    this.materialize.paused = true;
+    this.materialize.gateByWavefront(GRAND_VIEW.revealFrom, st.revealR, st.revealW);
+    const p = st.particles;
+    this.audio.dust(p.opacity * (p.dis > 0 ? 1 - p.form * 0.6 : 0.15));
+  }
+
+  /** the city fully real, the opening's layers gone */
+  private clearOpening(): void {
+    this.tod.setDark(0);
+    REVEAL.pxRevP.value.y = 0;
+    this.particles.points.visible = false;
+    this.particles.type.visible = false;
+    this.materialize.paused = false;
+    this.materialize.gateByWavefront(null);
+    this.audio.dust(0);
+    this.film.hide();
   }
 
   private cityEnv(camera: Vector3) {
@@ -221,6 +278,8 @@ export class Experience {
     this.shell.setSound(sound);
     this.shell.hideEntry();
     this.state = 'opening';
+    this.opening = this.newOpening();
+    if (this.opening.film > 0) void this.film.play(sound);
     if (DEBUG.skip || DEBUG.at !== null) this.skipOpening();
   }
 
@@ -229,6 +288,7 @@ export class Experience {
     if (this.state !== 'opening') return;
     this.audio.stopNarration();
     this.opening.skipToEnd();
+    this.clearOpening();
     this.fadeTo(0, 0.01);
     this.endOpening();
     this.fadeTo(1, 1.4);
@@ -236,6 +296,7 @@ export class Experience {
 
   private endOpening(): void {
     this.state = 'explore';
+    this.clearOpening();
     try {
       sessionStorage.setItem('parallax.seen', '1');
     } catch {
@@ -258,11 +319,10 @@ export class Experience {
     this.rig.mode = 'scripted';
     this.revealed = false;
     this.state = 'opening';
+    // replay: the transformable buildings return to their drawings
+    this.materialize.reset();
+    if (this.opening.film > 0) void this.film.play(this.soundOn);
     if (this.soundOn) this.audio.playNarration('opening');
-  }
-
-  private baseFov(): number {
-    return this.rig.fovFor(this.rig.camera.aspect);
   }
 
   // ------------------------------------------------------------------ navigation
@@ -389,12 +449,14 @@ export class Experience {
       this.audio.start().then(() => {
         this.soundOn = this.audio.running;
         this.audio.setMuted(false);
+        this.film.setMuted(!this.soundOn);
         this.shell.setSound(this.soundOn);
       });
       return;
     }
     this.soundOn = !this.soundOn;
     this.audio.setMuted(!this.soundOn);
+    this.film.setMuted(!this.soundOn);
     if (this.soundOn) this.audio.ctx.resume();
     this.shell.setSound(this.soundOn);
     this.saveSettings();
@@ -517,25 +579,32 @@ export class Experience {
   private frame(dt: number): void {
     const cam = this.rig.camera;
     let fade = 1;
+    let skipRender = false;
 
     if (this.state === 'opening') {
-      const st = this.opening.update(dt, cam, this.baseFov());
+      // the film's own clock leads while it plays, so a slow decode never desynchronises the handoff
+      if (this.opening.inFilm && this.film.playing) this.opening.time = Math.max(this.opening.time, this.film.time) - dt;
+      const st = this.opening.update(dt, cam, this.rig.fovFor(cam.aspect));
       fade = st.fade;
       this.elevation = DUSK_JOURNEY[0][1];
-      this.tod.ambientScale = st.ambient;
-      this.tod.exposureScale = st.exposure;
-      this.pipeline.grade.uniforms.letterbox.value = st.letterbox;
-      this.shell.opening(st.title, this.opening.time > 1.5 && !st.done);
-      if (!this.revealed && this.opening.time > 29) {
+      this.tod.ambientScale = 1;
+      this.tod.exposureScale = 1;
+      this.pipeline.grade.uniforms.letterbox.value = 0;
+      this.applyOpening(st);
+      if (!st.film) this.film.hide();
+      this.shell.opening(0, this.opening.time > 1.0 && !st.done);
+      if (!this.revealed && this.opening.time > this.opening.film + 10) {
         this.revealed = true;
         this.audio.revealTone();
       }
       if (st.done) this.endOpening();
+      else if (st.film) skipRender = true;
     } else {
       this.input.update(dt);
       this.rig.update(dt);
       // dusk eases between districts over a few seconds, never jumps
       this.elevation = damp(this.elevation, this.duskFor(this.rig.routeId, cam.position), 0.8, dt);
+      this.materialize.update(dt, cam.position);
     }
 
     if (this.fadeOverride) {
@@ -577,6 +646,10 @@ export class Experience {
       });
       this.updateLabels();
     }
+    // while the film is on screen the city is not drawn: the decoder has the machine to itself
+    if (skipRender) return;
+    const pr = this.pipeline.renderer.getPixelRatio();
+    updateRevealCamera(cam, Math.floor(innerWidth * pr), Math.floor(innerHeight * pr));
     this.pipeline.render(dt);
   }
 
