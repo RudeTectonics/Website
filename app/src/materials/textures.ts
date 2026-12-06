@@ -247,52 +247,49 @@ const joint = (d: number, w: number, aa: number) => 1 - smoothstep(w * 0.5 - aa,
 
 // ---------------------------------------------------------------- specs
 export function concreteBoardSpec(): SynthSpec {
+  // Architectural cast-in-place concrete after the Salk Institute: smooth, warm grey with a beige
+  // undertone, crisp V-joints between formwork panels, lead-plugged tie holes, restrained variation.
+  // Panel-to-panel and building-scale variation is added in the shader (surface.ts → macroVariation),
+  // so the texture itself stays calm and does not read as a repeating stamp.
   const { A, B } = fields();
   const PW = 1.8;
   const PH = 0.9;
   return {
     tile: [3.6, 2.7],
-    normalStrength: 1.0,
+    normalStrength: 0.85,
     shade(s, t, x, y, o) {
       const col = Math.floor(x / PW);
       const row = Math.floor(y / PH);
-      const pv = hash2(col, row, 11) - 0.5; // per-panel tone
       const lx = x - col * PW;
       const ly = y - row * PH;
-      const cloud = A.at(s, t, 2) * 0.55 + A.at(s, t, 7, 0.3, 0.7) * 0.3 + B.at(s, t, 23) * 0.15;
-      const fine = B.at(s, t, 61, 0.1, 0.4) * 0.5 + grain(s * 4096, t * 4096, 3) * 0.6;
-      // joints between panels
+      // very soft cloudiness: the "skin" of a well-vibrated pour
+      const cloud = A.at(s, t, 3) * 0.5 + A.at(s, t, 9, 0.3, 0.7) * 0.3 + B.at(s, t, 27) * 0.2;
+      const fine = B.at(s, t, 83, 0.1, 0.4) * 0.5 + grain(s * 4096, t * 4096, 3) * 0.5;
+      // a faint horizontal pour line inside some panels
+      const pour = (1 - smoothstep(0.0, 0.012, Math.abs(ly - PH * (0.35 + hash2(col, row, 5) * 0.3)))) * (hash2(col, row, 6) > 0.6 ? 1 : 0);
+      // V-groove joints between panels (chamfered: a narrow dark line with a soft shoulder)
       const jd = Math.min(lineDist(lx, PW), lineDist(ly, PH));
-      const j = joint(jd, 0.006, 0.003);
-      // six tie holes per panel: 3 columns × 2 rows
-      let hole = 0;
-      let ring = 0;
+      const j = joint(jd, 0.004, 0.004);
+      const shoulder = 1 - smoothstep(0.004, 0.014, jd);
+      // tie holes: 3 × 2 per panel, filled with lead plugs set slightly back
+      let plug = 0;
+      let lip = 0;
       for (let ix = 0; ix < 3; ix++)
         for (let iy = 0; iy < 2; iy++) {
-          const hx = 0.3 + ix * 0.6;
-          const hy = 0.225 + iy * 0.45;
-          const d = Math.hypot(lx - hx, ly - hy);
-          hole = Math.max(hole, 1 - smoothstep(0.011, 0.016, d));
-          ring = Math.max(ring, smoothstep(0.014, 0.02, d) * (1 - smoothstep(0.02, 0.05, d)));
+          const d = Math.hypot(lx - (0.3 + ix * 0.6), ly - (0.225 + iy * 0.45));
+          plug = Math.max(plug, 1 - smoothstep(0.012, 0.0145, d));
+          lip = Math.max(lip, smoothstep(0.013, 0.016, d) * (1 - smoothstep(0.016, 0.024, d)));
         }
-      // bug holes (pores)
-      const pore = smoothstep(0.82, 0.92, B.at(s, t, 53, 0.5, 0.5) * 0.5 + 0.5 + grain(s * 900, t * 900, 9) * 0.35);
-      // faint vertical bleed below tie holes
-      let bleed = 0;
-      for (let ix = 0; ix < 3; ix++) {
-        const hx = 0.3 + ix * 0.6;
-        const dxh = Math.abs(lx - hx);
-        bleed += (1 - smoothstep(0.0, 0.05, dxh)) * smoothstep(0.24, 0.9, ly) * (A.at(s, t, 9, 0.2) * 0.5 + 0.5) * 0.5;
-      }
-      let base = 0.36 + cloud * 0.045 + pv * 0.035 + fine * 0.018 - bleed * 0.03;
-      base *= 1 - j * 0.35 - hole * 0.55 - pore * 0.25;
-      base += ring * 0.015;
-      o.r = base * 1.02;
-      o.g = base * 0.995;
-      o.b = base * 0.955;
-      o.rough = 0.78 + cloud * 0.06 - ring * 0.1 + pore * 0.1;
-      o.metal = 0;
-      o.h = -j * 0.004 - hole * 0.02 - pore * 0.0015 + fine * 0.00035 + cloud * 0.0006;
+      const pore = smoothstep(0.9, 0.97, B.at(s, t, 61, 0.5, 0.5) * 0.5 + 0.5 + grain(s * 1100, t * 1100, 9) * 0.3);
+      let base = 0.34 + cloud * 0.022 + fine * 0.008 - pour * 0.012;
+      base *= 1 - j * 0.3 - shoulder * 0.04 - pore * 0.12;
+      // lead plug: dull grey-blue, slightly metallic
+      o.r = base * 1.035 * (1 - plug) + 0.16 * plug;
+      o.g = base * 1.0 * (1 - plug) + 0.165 * plug;
+      o.b = base * 0.94 * (1 - plug) + 0.175 * plug;
+      o.rough = 0.62 + cloud * 0.05 + pore * 0.12 + j * 0.2 - lip * 0.08 + plug * -0.2;
+      o.metal = plug * 0.55;
+      o.h = -j * 0.004 - shoulder * 0.0012 - plug * 0.003 + lip * 0.0004 - pore * 0.0006 + fine * 0.00008;
     },
   };
 }
@@ -508,7 +505,7 @@ export function gravelSpec(): SynthSpec {
 }
 
 // ---------------------------------------------------------------- facades
-export type FacadeKind = 'curtain' | 'bronze' | 'grid' | 'punched' | 'residential';
+export type FacadeKind = 'curtain' | 'bronze' | 'grid' | 'punched' | 'residential' | 'javits';
 
 interface WindowLight {
   lit: number;
@@ -522,13 +519,14 @@ interface WindowLight {
 function windowLight(bay: number, floor: number, seed: number): WindowLight {
   const h = hash2(bay, floor, seed);
   const zone = hash2(Math.floor(bay / 3), floor, seed + 1); // neighbouring bays share tenancy
-  const lit = zone < 0.62 ? 0.55 + h * 0.6 : h < 0.12 ? 0.35 : 0;
-  const warm = hash2(bay, floor, seed + 2);
+  // every pane carries an interior layer; level and colour temperature are assigned per room in the
+  // shader (materials/surface.ts → interiorDepth), so the pattern never repeats with the texture tile
+  const lit = 0.75 + h * 0.15 + zone * 0.1;
   return {
     lit,
     r: 1.0,
-    g: 0.72 + warm * 0.12,
-    b: 0.44 + warm * 0.18,
+    g: 0.93,
+    b: 0.86,
     person: hash2(bay, floor, seed + 3) < 0.16 ? hash2(bay, floor, seed + 4) : -1,
     blind: hash2(bay, floor, seed + 5),
   };
@@ -551,6 +549,8 @@ export function facadeSpec(kind: FacadeKind, seed = 1): SynthSpec {
     grid: { bay: 3, floor: 3.6, bays: 4, floors: 4, sill: 0.75, frame: 0.42, mull: [0.8, 0.8, 0.79], glass: [0.03, 0.036, 0.04] },
     punched: { bay: 3, floor: 3.6, bays: 4, floors: 4, sill: 1.0, frame: 0.9, mull: [0.5, 0.49, 0.47], glass: [0.03, 0.033, 0.036] },
     residential: { bay: 3, floor: 3.6, bays: 4, floors: 4, sill: 0.35, frame: 0.12, mull: [0.82, 0.82, 0.8], glass: [0.04, 0.045, 0.05] },
+    // unitized curtain wall after the Javits expansion: 1.5 m units, three lites per 4.5 m storey, teal-grey glass
+    javits: { bay: 1.5, floor: 4.5, bays: 8, floors: 4, sill: 0.0, frame: 0.035, mull: [0.56, 0.58, 0.59], glass: [0.028, 0.05, 0.055] },
   }[kind];
   const tile: [number, number] = [cfg.bay * cfg.bays, cfg.floor * cfg.floors];
   return {
@@ -569,11 +569,14 @@ export function facadeSpec(kind: FacadeKind, seed = 1): SynthSpec {
       let isGlass = 0;
       let frameOut = 0;
       let wx = 0;
-      if (kind === 'curtain' || kind === 'bronze') {
+      if (kind === 'curtain' || kind === 'bronze' || kind === 'javits') {
         const mullD = Math.min(lx, cfg.bay - lx);
         const mull = joint(mullD, cfg.frame, 0.008);
         const spandrel = fy < cfg.sill ? 1 : 0;
-        const transom = joint(Math.abs(fy - cfg.sill), 0.05, 0.006);
+        const transom =
+          kind === 'javits'
+            ? Math.max(joint(Math.min(fy, cfg.floor - fy), 0.06, 0.006), joint(Math.abs(fy - 1.5), 0.03, 0.005), joint(Math.abs(fy - 3.0), 0.03, 0.005))
+            : joint(Math.abs(fy - cfg.sill), 0.05, 0.006);
         isGlass = (1 - mull) * (1 - transom);
         frameOut = Math.max(mull, transom);
         wx = lx - cfg.bay / 2;

@@ -37,8 +37,8 @@ export interface OpeningState {
   exposure: number;
   /** multiplies ambient sky light — the west face begins in near darkness */
   ambient: number;
-  /** solar phase (0 = sunrise) */
-  phase: number;
+  /** solar elevation (degrees) */
+  elevation: number;
   letterbox: number;
   /** 0..1 title visibility */
   title: number;
@@ -91,7 +91,7 @@ export class OpeningSequence {
       fade: smoothstep(2.5, 9, t),
       exposure: 0.22 + 0.78 * smoothstep(9, 30, t),
       ambient: 0.06 + 0.94 * smoothstep(10, 30, t),
-      phase: 0.012 + 0.058 * smoothstep(0, this.duration, t),
+      elevation: 6.5 - 1.0 * smoothstep(0, this.duration, t),
       letterbox: 1 - smoothstep(36, 44, t),
       title: smoothstep(36, 39, t) * (1 - smoothstep(45.5, 48.5, t)),
       done: t >= this.duration + 4.6,

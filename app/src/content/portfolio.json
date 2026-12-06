@@ -1,0 +1,574 @@
+[
+ {
+  "id": "javits",
+  "name": "Jacob K. Javits Convention Center Expansion",
+  "location": "New York, NY (Hudson Yards, Manhattan)",
+  "typology": "Convention and exhibition center",
+  "status": "completed",
+  "area": "1,200,000 SF",
+  "value": "$1.5 billion (public sources); $1.4 billion in Project List",
+  "completion": "2021 (construction completion announced May 2021; rooftop farm and pavilion opened September 2021)",
+  "certifications": [
+   "LEED Gold (Project List; not independently verified)"
+  ],
+  "description": "Northward expansion of the Javits Center between West 38th and West 40th Streets, 11th to 12th Avenues: about 90,000 SF of new exhibition space creating a roughly 500,000 SF contiguous exhibition hall, 45,000 SF of meeting rooms, a 55,000 SF ballroom (portfolio), a green roof terrace and pavilion for 1,500 people, a one-acre rooftop farm and a four-level truck marshalling building.",
+  "responsibilities": [
+   "Involved in all phases of design from Schematic Design to Construction Administration",
+   "Created and updated permit sets",
+   "Team lead for design strategies, consultant management and structural coordination",
+   "Managed RFIs, submittals and shop drawings",
+   "Coordinated with contractors and respective trades"
+  ],
+  "teamCredits": [
+   "TVS Design (architect)",
+   "Moody Nolan (architect)",
+   "WXY (rooftop pavilion and landscape design)",
+   "Stantec (landscape architect of record)",
+   "Brooklyn Grange (farm consultant)",
+   "Lendlease / Turner JV (design-builder)"
+  ],
+  "sources": [
+   "Project List (PDF)",
+   "Portfolio (PDF) pp. 4-5",
+   "https://www.bdcnetwork.com/home/news/55164542/one-acre-rooftop-farm-and-additional-event-space-completes-as-part-of-15-billion-javits-center-expansion",
+   "https://www.governor.ny.gov/news/governor-cuomo-announces-completed-construction-javits-center-expansion",
+   "https://www.tvsdesign.com/projects/javits-center",
+   "https://www.architecturalrecord.com/articles/15429-rooftop-farm-soars-above-the-city",
+   "https://moodynolan.com/projects/jacob-k-javits-convention-center/",
+   "https://www.enr.com/articles/44171-javits-center-expansion-aims-to-defy-conventions"
+  ],
+  "facts": [
+   "Design-build: Lendlease / Turner joint venture (public sources)",
+   "Architects: TVS Design with Moody Nolan; rooftop pavilion and landscape: WXY; landscape architect of record: Stantec; farm consultant: Brooklyn Grange (public sources)",
+   "Rooftop pavilion: about 16,200 SF glass pavilion; farm: about one acre (public sources)"
+  ],
+  "assets": [],
+  "modelingStatus": "reconstruction-pilot",
+  "publication": "not-approved",
+  "verification": "partially-verified-public-sources",
+  "discrepancies": [
+   "Value: $1.4 billion (Project List) vs $1.5 billion (Portfolio). Public sources (BDC, NY Governor's office) state $1.5 billion; displayed as $1.5 billion.",
+   "Ballroom / special event space: 55,000 SF (Portfolio) vs 54,000 SF (BDC).",
+   "LEED Gold appears only in the Project List; not confirmed in the sources consulted."
+  ]
+ },
+ {
+  "id": "lvcc-west-hall",
+  "name": "Las Vegas Convention Center – West Hall Expansion",
+  "location": "Las Vegas, NV",
+  "typology": "Convention center",
+  "status": "not-stated",
+  "area": "1,400,000 SF",
+  "value": "$600 million",
+  "completion": null,
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "mercedes-benz-stadium",
+  "name": "Mercedes-Benz Stadium – Premium Spaces",
+  "location": "Atlanta, GA",
+  "typology": "Stadium",
+  "status": "not-stated",
+  "area": "1,800,000 SF",
+  "value": "$1.6 billion",
+  "completion": null,
+  "certifications": [
+   "LEED Platinum"
+  ],
+  "description": "Roof inspired by a falcon's wing: eight triangular panels on individual tracks open like a camera aperture; eight 220-foot petals; angular façade of alternating insulated metal and ETFE panels.",
+  "responsibilities": [
+   "Involved in Construction Administration",
+   "Reviewed shop drawings and managed Tekla models",
+   "Managed RFIs and submittals",
+   "Coordinated with MEP, structural and lighting engineers",
+   "Coordinated with contractors and trades for interior design"
+  ],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)",
+   "Portfolio (PDF) pp. 6-7"
+  ],
+  "facts": [
+   "71,000 seats, 152 luxury suites"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "beverly-hills-high-school",
+  "name": "Beverly Hills High School",
+  "location": "Beverly Hills, CA",
+  "typology": "Education (portfolio: Higher Education)",
+  "status": "not-stated",
+  "area": "510,000 SF",
+  "value": "$250 million",
+  "completion": null,
+  "certifications": [],
+  "description": "Respects the original 1928 historic building and lawn while adding next-generation academic and athletic facilities, phased so the school stays operational.",
+  "responsibilities": [
+   "Managed construction administration for contractor and construction schedule",
+   "Managed structural and concrete coordination",
+   "Supervised and oversaw 80+ contractors",
+   "Oversaw steel and concrete elements for fabrication",
+   "Managed RFIs, submittals and shop-drawing review",
+   "Managed architects and engineers for design conditions",
+   "Reviewed all DSA drawings for construction"
+  ],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)",
+   "Portfolio (PDF) pp. 2-3"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": [
+   "Program: \"Higher Education\" (Portfolio) for a high school; typology needs confirmation."
+  ]
+ },
+ {
+  "id": "amador",
+  "name": "Amador Convention Center (Panama Convention Center)",
+  "location": "Panama City, Panama",
+  "typology": "Convention center",
+  "status": "not-stated",
+  "area": "58,000 m² (Project List); 625,000 SF (Portfolio)",
+  "value": "$193 million",
+  "completion": null,
+  "certifications": [],
+  "description": "Beside the Panama Canal and the old city; simple curves connect the program; an undulating glass façade and roof tie the exhibit hall and ballroom together around a daylit grand lobby.",
+  "responsibilities": [
+   "Led communication with clients and stakeholders",
+   "Designer for Panama Convention Center",
+   "Collaborated on conceptual modelling in Grasshopper, Rhino and Revit",
+   "Created Schematic Design and Design Development packages with a local Panama firm",
+   "Led coordination of structure, MEP and interiors"
+  ],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)",
+   "Portfolio (PDF) pp. 10-11"
+  ],
+  "facts": [
+   "Ballroom 4,100 m²; meeting rooms 2,300 m²; exhibit space 15,600 m²"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": [
+   "Area units differ (58,000 m² ≈ 624,000 SF); consistent within rounding."
+  ]
+ },
+ {
+  "id": "zhumadian",
+  "name": "Zhumadian International Convention and Exhibition Center",
+  "location": "Zhumadian, China",
+  "typology": "Exhibition center",
+  "status": "not-stated",
+  "area": "120,000 m² total space; 23.3 ha site (Project List); 1,200,000 SF (Portfolio)",
+  "value": "$2 billion",
+  "completion": null,
+  "certifications": [],
+  "description": "First of three cultural buildings in an agricultural park; the rounded triangular seed form expresses growth; earth, heaven and people.",
+  "responsibilities": [
+   "Collaborated with design team on concepts",
+   "Led coordination with structural and MEP teams",
+   "Created Schematic Design and Design Development packages",
+   "Led coordination with consultants on the construction of the skin"
+  ],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)",
+   "Portfolio (PDF) pp. 8-9"
+  ],
+  "facts": [
+   "Exhibition halls 53,200 m²; outdoor exhibition 38,500 m²"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": [
+   "Size: 120,000 m² (≈1,290,000 SF) in Project List vs 1,200,000 SF in Portfolio."
+  ]
+ },
+ {
+  "id": "charlotte-cc",
+  "name": "Charlotte Convention Center Expansion",
+  "location": "Charlotte, NC",
+  "typology": "Convention center",
+  "status": "not-stated",
+  "area": "860,000 SF",
+  "value": "$110 million",
+  "completion": null,
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "charleston-coliseum",
+  "name": "Charleston Coliseum & Convention Center",
+  "location": "Charleston, WV",
+  "typology": "Coliseum and convention center",
+  "status": "not-stated",
+  "area": "284,000 SF",
+  "value": "$100 million",
+  "completion": null,
+  "certifications": [
+   "LEED (level not stated)"
+  ],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "governors-lake",
+  "name": "Governors Lake Arena, Practice Facility and Mixed-Use District",
+  "location": "Peachtree Corners, GA",
+  "typology": "Arena and mixed-use district",
+  "status": "completed",
+  "area": null,
+  "value": null,
+  "completion": "2020",
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [
+   "90-acre mixed-use development",
+   "8,000-seat arena with 18 suites",
+   "140,000 SF indoor arena",
+   "Two-sheet ice practice facility",
+   "Retail, dining and residential components"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "st-anthony",
+  "name": "St. Anthony Athletic Complex",
+  "location": "Long Beach, CA",
+  "typology": "Athletic facilities (renovation)",
+  "status": "not-stated",
+  "area": null,
+  "value": "$13.5 million (phased program)",
+  "completion": null,
+  "certifications": [],
+  "description": "Renovation and modernisation of a historic 100-year-old campus athletic complex.",
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "atlanta-united-training",
+  "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
+  "location": "Marietta, GA",
+  "typology": "Sports training facility",
+  "status": "completed",
+  "area": "30,000 SF facility; 33-acre campus",
+  "value": null,
+  "completion": "2017",
+  "certifications": [
+   "LEED Silver"
+  ],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [
+   "Administration offices and training gym",
+   "Six playing fields and 2,500-seat show pitch"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "tysons-galleria",
+  "name": "Tysons Galleria – Anchor Store Redevelopment",
+  "location": "McLean, VA",
+  "typology": "Retail redevelopment",
+  "status": "completed",
+  "area": "250,000 SF",
+  "value": null,
+  "completion": "2023",
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "marriott-marquis-dc",
+  "name": "Marriott Marquis Washington, DC",
+  "location": "Washington, DC",
+  "typology": "Hotel",
+  "status": "completed",
+  "area": null,
+  "value": null,
+  "completion": "2014",
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [
+   "1,175 keys",
+   "Grand lobby",
+   "105,000 SF of meeting space"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "courtyard-residence-inn-dc",
+  "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
+  "location": "Washington, DC",
+  "typology": "Hotel and residential",
+  "status": "completed",
+  "area": "360,500 SF hotel; 222,500 SF residential",
+  "value": null,
+  "completion": "2019",
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [
+   "144 keys (Residence Inn), 360 keys (Courtyard)",
+   "214 residential units"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "benton-cc",
+  "name": "Benton Convention Center – Renovation and Expansion",
+  "location": "Winston-Salem, NC",
+  "typology": "Convention center (renovation and expansion)",
+  "status": "completed",
+  "area": "165,000 SF renovation; 13,000 SF addition",
+  "value": null,
+  "completion": "2017",
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [
+   "5,000 SF prefunction space",
+   "Two exhibit halls, three ballrooms, one boardroom"
+  ],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "1200-peachtree",
+  "name": "1200 Peachtree Street – Promenade Central",
+  "location": "Atlanta, GA",
+  "typology": "Commercial (renovation)",
+  "status": "completed",
+  "area": "32,000 SF",
+  "value": null,
+  "completion": "2023",
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "foothill-recovery",
+  "name": "Foothill Recovery Outpatient Center",
+  "location": "Location not stated (site at Foothill Blvd. and Vinedo Ave.)",
+  "typology": "Healthcare – outpatient recovery",
+  "status": "not-stated",
+  "area": "5,800 SF on an 11,260 SF site",
+  "value": "$9,185,000",
+  "completion": null,
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "penn-street-recovery",
+  "name": "Penn Street Withdrawal and Recovery Center",
+  "location": "Location not stated (site at Penn St. and Fair Oaks Ave.)",
+  "typology": "Healthcare – residential withdrawal",
+  "status": "not-stated",
+  "area": "5,100 SF on a 7,400 SF site",
+  "value": "$5,115,000",
+  "completion": null,
+  "certifications": [],
+  "description": null,
+  "responsibilities": [],
+  "teamCredits": [],
+  "sources": [
+   "Project List (PDF)"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": []
+ },
+ {
+  "id": "longgang",
+  "name": "Longgang International Arts Center",
+  "location": "Shenzhen, China",
+  "typology": "Arts center",
+  "status": "competition",
+  "area": "3,000,000 SF",
+  "value": null,
+  "completion": null,
+  "certifications": [],
+  "description": "Expresses the lyrical beauty of traditional instruments such as the pipa and violin; visitors imaginatively enter the instruments through hidden interiors and light entering through diverse sound holes.",
+  "responsibilities": [
+   "Communicated with clients, local firms and stakeholders",
+   "Created Schematic Design and Design Development package",
+   "Managed a design team of 6",
+   "Designed concepts for competition",
+   "Collaborated on conceptual modelling in Grasshopper, Rhino and Adobe",
+   "Created presentation for client and competition entry"
+  ],
+  "teamCredits": [],
+  "sources": [
+   "Portfolio (PDF) pp. 12-13"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": [
+   "Appears only in the Portfolio. Status inferred as competition from \"competition entry\"; confirm."
+  ]
+ },
+ {
+  "id": "guangzhou",
+  "name": "Guangzhou Convention Center",
+  "location": "Guangzhou, China",
+  "typology": "Convention center",
+  "status": "competition",
+  "area": "15,000,000 SF",
+  "value": null,
+  "completion": null,
+  "certifications": [],
+  "description": "Central hub of a master plan beside the airport, with 100,000 SF of exhibit halls for aircraft exhibitions; hosts conferences, concerts and sporting events.",
+  "responsibilities": [
+   "Coordinated with design team for competition entry",
+   "Created Schematic Design and Design Development package with local Chinese firm",
+   "Managed design team and provided conceptual sketches",
+   "Managed presentations and deliverables"
+  ],
+  "teamCredits": [],
+  "sources": [
+   "Portfolio (PDF) pp. 14-15"
+  ],
+  "facts": [],
+  "assets": [],
+  "modelingStatus": "not-started",
+  "publication": "not-approved",
+  "verification": "source-documents-only",
+  "discrepancies": [
+   "Appears only in the Portfolio. Status inferred as competition; confirm."
+  ]
+ }
+]

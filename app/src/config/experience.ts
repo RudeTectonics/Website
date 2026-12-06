@@ -63,6 +63,7 @@ export const DEBUG = (() => {
     skip: q.has('skip'),
     at: num('at'),
     hour: num('hour'),
+    elev: num('elev'),
     quality: q.get('quality') as 'low' | 'medium' | 'high' | null,
     noHud: q.has('nohud'),
     stats: q.has('stats'),

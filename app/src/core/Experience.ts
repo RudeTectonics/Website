@@ -1,7 +1,8 @@
 import { Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { Pipeline } from './Pipeline';
 import { clamp, piecewise, smoothstep } from './math';
-import { DEBUG, SOLAR_JOURNEY } from '../config/experience';
+import { DEBUG } from '../config/experience';
+import { DUSK_JOURNEY } from '../config/environment';
 import { AdaptiveResolution, profileFor, type QualityProfile, type QualityTier } from '../config/quality';
 import { MaterialLibrary } from '../materials/library';
 import { TimeOfDay } from '../lighting/TimeOfDay';
@@ -133,7 +134,8 @@ export class Experience {
     this.resize();
     // place the camera at the first frame of the opening and compile every shader now
     this.opening.update(0, this.rig.camera);
-    this.tod.setPhase(0.012);
+    this.tod.setElevation(DUSK_JOURNEY[0][1]);
+    await this.tod.loadHdri();
     this.tod.followShadow(new Vector3(-16, 0, -10), 40);
     this.tod.update(0, this.rig.camera);
     this.pipeline.grade.uniforms.fade.value = 0;
@@ -387,12 +389,12 @@ export class Experience {
     const cam = this.rig.camera;
     let fade = 1;
     let bladeStrength = 0;
-    let phase: number;
+    let elevation: number;
 
     if (this.state === 'opening') {
       const st = this.opening.update(dt, cam);
       fade = st.fade;
-      phase = st.phase;
+      elevation = st.elevation;
       this.tod.ambientScale = st.ambient;
       this.tod.exposureScale = st.exposure;
       this.pipeline.grade.uniforms.letterbox.value = st.letterbox;
@@ -409,7 +411,7 @@ export class Experience {
       // the passage of time follows the walk: a position on the boulevard is an hour of the day
       const onLane = cam.position.x > 24 && cam.position.z < -380 && cam.position.z > -480;
       const s = onLane ? LANE_JUNCTION_S : clamp(sAtZ(cam.position.z), 0, this.rig.routes.boulevard.length);
-      phase = piecewise(SOLAR_JOURNEY, s / this.rig.routes.boulevard.length);
+      elevation = piecewise(DUSK_JOURNEY, s / this.rig.routes.boulevard.length);
     }
 
     if (this.fadeOverride) {
@@ -425,16 +427,17 @@ export class Experience {
 
     // light and time
     if (DEBUG.hour !== null && this.state === 'explore') this.tod.setHour(DEBUG.hour);
-    else this.tod.setPhase(phase);
+    else if (DEBUG.elev !== null && this.state === 'explore') this.tod.setElevation(DEBUG.elev);
+    else this.tod.setElevation(elevation);
     if (this.state === 'opening') this.tod.followShadow(this.v.set(-18, 0, -14), 42);
     else this.tod.followShadow(this.rig.focusPoint(this.focusV), 95);
     this.tod.update(dt, cam);
-    this.lib.setNight(this.tod.night);
+    this.lib.setNight(this.tod.interiors);
     this.pipeline.renderer.toneMappingExposure = this.tod.exposure * this.tod.exposureScale;
-    this.pipeline.bloom.strength = 0.16 + this.tod.night * 0.5 + bladeStrength * 0.25;
-    this.pipeline.bloom.threshold = 5 - this.tod.night * 3.9;
+    this.pipeline.bloom.strength = this.tod.bloomStrength + bladeStrength * 0.25;
+    this.pipeline.bloom.threshold = this.tod.bloomThreshold;
     this.city.blade.update(this.tod.sunDir, bladeStrength);
-    this.city.update(dt, this.time, { night: this.tod.night, sunDir: this.tod.sunDir, sunColor: this.tod.sun.color, sunIntensity: this.tod.sun.intensity, camera: cam.position });
+    this.city.update(dt, this.time, { night: this.tod.night, interiors: this.tod.interiors, sunDir: this.tod.sunDir, sunColor: this.tod.sun.color, sunIntensity: this.tod.sun.intensity, camera: cam.position });
 
     // sound follows the chapters
     const route = this.rig.routeId;

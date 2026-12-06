@@ -18,7 +18,7 @@ export interface GenContext {
   params: Record<string, number | string>;
 }
 
-export type TreeKind = 'canopy' | 'cypress';
+export type TreeKind = 'canopy' | 'cypress' | 'pine' | 'olive' | 'maple';
 
 export interface GenResult {
   group: Group;

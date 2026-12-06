@@ -1,0 +1,165 @@
+import type { MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
+
+/**
+ * Shader-level refinements layered onto the procedural PBR textures (Phase 1.1, DESIGN_BIBLE III.3).
+ *
+ * - macroVariation: breaks texture repetition on large surfaces with world-space, low-frequency tone and
+ *   roughness variation, per-formwork-panel tone shifts and faint vertical weathering — all in metres, so a
+ *   54 m wall and a 2 m bench read as the same material at different scales.
+ * - interiorDepth: glazing with depth. The lit interior layer is sampled with a parallax offset behind the
+ *   glass plane (rooms read as volumes, not stickers), and every window cell gets its own lighting level and
+ *   colour temperature (2700–3500 K), so no two façades share a lighting pattern.
+ *
+ * Both work in the object space the world-UV projection uses (materials/uv.ts), so they follow buildings
+ * that are rotated into place.
+ */
+
+const NOISE = /* glsl */ `
+float pxh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float pxn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(pxh(i), pxh(i+vec2(1,0)), f.x), mix(pxh(i+vec2(0,1)), pxh(i+vec2(1,1)), f.x), f.y); }
+float pxfbm(vec2 p){ return pxn(p)*0.55 + pxn(p*2.13+7.1)*0.28 + pxn(p*4.37+3.3)*0.17; }
+`;
+
+const VERT_DECL = /* glsl */ `
+varying vec3 vPxObj;
+varying vec3 vPxN;
+varying vec3 vPxView;
+varying vec3 vPxWorld;
+`;
+
+const VERT_BODY = /* glsl */ `
+  vec4 pxW = modelMatrix * vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    pxW = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+  #endif
+  vPxWorld = pxW.xyz;
+  vPxObj = transformed;
+  vPxN = objectNormal;
+  vPxView = transpose(mat3(modelMatrix)) * (cameraPosition - pxW.xyz);
+`;
+
+function inject(sh: WebGLProgramParametersWithUniforms) {
+  if (sh.vertexShader.includes('vPxObj')) return;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
+    .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_BODY}`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${VERT_DECL}\n${NOISE}`);
+}
+
+/** the planar coordinates (metres) the world-UV projection assigns to this fragment's face */
+const FACE_UV = /* glsl */ `
+  vec3 pxAn = abs(vPxN);
+  vec2 pxUV; vec3 pxT; vec3 pxB;
+  if (pxAn.y >= pxAn.x && pxAn.y >= pxAn.z) { pxUV = vec2(vPxObj.x, -vPxObj.z); pxT = vec3(1,0,0); pxB = vec3(0,0,-1); }
+  else if (pxAn.x >= pxAn.z) { float sx = vPxN.x > 0.0 ? -1.0 : 1.0; pxUV = vec2(sx * vPxObj.z, vPxObj.y); pxT = vec3(0,0,sx); pxB = vec3(0,1,0); }
+  else { float sz = vPxN.z > 0.0 ? 1.0 : -1.0; pxUV = vec2(sz * vPxObj.x, vPxObj.y); pxT = vec3(sz,0,0); pxB = vec3(0,1,0); }
+`;
+
+export interface MacroOptions {
+  /** ± fraction of albedo varied at the building scale */
+  tone?: number;
+  /** ± fraction of roughness varied */
+  rough?: number;
+  /** formwork / slab module (m) for per-panel tone; omit for none */
+  panel?: [number, number];
+  panelTone?: number;
+  /** faint vertical weathering streaks on walls */
+  streaks?: number;
+  /** darken the foot of walls (splash zone / contact) */
+  foot?: number;
+}
+
+export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}): void {
+  const tone = (o.tone ?? 0.06).toFixed(3);
+  const rough = (o.rough ?? 0.08).toFixed(3);
+  const pt = (o.panelTone ?? 0.035).toFixed(3);
+  const panel = o.panel ? `vec2(${o.panel[0].toFixed(3)}, ${o.panel[1].toFixed(3)})` : '';
+  const streaks = (o.streaks ?? 0).toFixed(3);
+  const foot = (o.foot ?? 0).toFixed(3);
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    inject(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        ${FACE_UV}
+        float pxM = pxfbm(vPxWorld.xz * 0.035 + vPxWorld.y * 0.021) - 0.5;
+        float pxM2 = pxn(pxUV * 0.45 + 17.0) - 0.5;
+        diffuseColor.rgb *= 1.0 + pxM * 2.0 * ${tone} + pxM2 * ${tone};
+        ${panel ? `vec2 pxCell = floor(pxUV / ${panel}); diffuseColor.rgb *= 1.0 + (pxh(pxCell + 3.7) - 0.5) * 2.0 * ${pt};` : ''}
+        float pxWall = 1.0 - pxAn.y;
+        diffuseColor.rgb *= 1.0 - pxWall * ${streaks} * smoothstep(0.55, 0.95, pxn(vec2(pxUV.x * 1.7, pxUV.y * 0.06))) * (0.4 + 0.6 * pxn(pxUV * vec2(0.3, 0.9)));
+        diffuseColor.rgb *= 1.0 - pxWall * ${foot} * (1.0 - smoothstep(0.0, 0.9, vPxWorld.y));`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * (1.0 + pxM * 2.0 * ${rough}), 0.04, 1.0);`,
+      );
+  };
+  mat.customProgramCacheKey = () => `macro-${tone}-${rough}-${panel}-${pt}-${streaks}-${foot}`;
+  mat.needsUpdate = true;
+}
+
+export interface InteriorOptions {
+  /** façade module (m): window bay width and floor height */
+  bay: number;
+  floor: number;
+  /** apparent room depth behind the glass (m) */
+  depth?: number;
+  /** façade texture tile (m) — converts metres to UV */
+  tile: [number, number];
+  seed?: number;
+}
+
+/**
+ * Lit interiors seen through glazing. Uses the emissive map as the interior layer; requires
+ * `emissiveMap` on the material.
+ */
+export function interiorDepth(mat: MeshStandardMaterial, o: InteriorOptions): void {
+  const bay = o.bay.toFixed(3);
+  const floor = o.floor.toFixed(3);
+  const depth = (o.depth ?? 4.5).toFixed(3);
+  const tile = `vec2(${o.tile[0].toFixed(3)}, ${o.tile[1].toFixed(3)})`;
+  const seed = (o.seed ?? 1).toFixed(1);
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    inject(sh);
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#ifdef USE_EMISSIVEMAP
+      {
+        ${FACE_UV}
+        vec3 pxV = normalize(vPxView);
+        vec3 pxNn = normalize(vPxN);
+        float pxVN = max(dot(pxV, pxNn), 0.18);
+        vec2 pxPar = vec2(dot(pxV, pxT), dot(pxV, pxB)) / pxVN;
+        vec2 pxCell = floor(pxUV / vec2(${bay}, ${floor}));
+        // tenancy zones: lights are switched by floor plate and by groups of bays, not window by window
+        vec2 pxZone = vec2(floor(pxCell.x / 5.0), pxCell.y);
+        float pxH = pxh(pxZone + ${seed}) * 0.8 + pxh(pxCell + ${seed}) * 0.2;
+        float pxH2 = pxh(pxZone * 1.37 + ${seed} + 11.0) * 0.75 + pxh(pxCell * 1.91 + ${seed}) * 0.25;
+        // interior layer pushed back into the room
+        vec2 pxUvBack = vEmissiveMapUv - pxPar * ${depth} / ${tile};
+        vec3 pxRoom = texture2D(emissiveMap, pxUvBack).rgb;
+        vec3 pxNear = texture2D(emissiveMap, vEmissiveMapUv).rgb;
+        // the glass frame stays where it is: only light where the pane itself is open
+        float pxPane = smoothstep(0.0, 0.03, max(pxNear.r, max(pxNear.g, pxNear.b)));
+        vec3 pxLit = max(pxRoom, pxNear * 0.3) * pxPane;
+        // per-room level and colour temperature (≈2700–3500 K)
+        float pxLevel = pxH < 0.22 ? 0.03 : mix(0.4, 1.3, pxH2);
+        vec3 pxTint = mix(vec3(1.0, 0.70, 0.44), vec3(1.0, 0.86, 0.68), pxh(pxZone + ${seed} + 5.0));
+        // falloff toward the grazing angle: rooms darken as they recede
+        float pxFall = mix(0.55, 1.0, smoothstep(0.18, 0.7, pxVN));
+        totalEmissiveRadiance *= pxLit * pxTint * pxLevel * pxFall * 1.25;
+      }
+      #endif`,
+    );
+  };
+  mat.customProgramCacheKey = () => `interior-${bay}-${floor}-${depth}-${seed}`;
+  mat.needsUpdate = true;
+}

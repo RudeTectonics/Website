@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { DEG } from '../core/math';
+
 import { SITE } from '../config/experience';
 
 /**
@@ -40,6 +41,19 @@ export class SolarModel {
   /** solar phase (0 = sunrise, 1 = sunset) → solar hour */
   hourForPhase(phase: number): number {
     return this.sunrise + phase * (this.sunset - this.sunrise);
+  }
+
+  /** the afternoon hour at which the sun stands at this elevation (degrees); below the horizon it continues past sunset */
+  hourForElevation(deg: number): number {
+    let lo = 12;
+    let hi = this.sunset + 3;
+    const v = new Vector3();
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (this.sunAt(mid, v).altitude / DEG > deg) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
   }
 
   sunAt(hour: number, out = new Vector3()): SunState {

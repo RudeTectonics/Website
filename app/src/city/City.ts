@@ -21,8 +21,9 @@ import type { QualityProfile } from '../config/quality';
 import type { MaterialLibrary } from '../materials/library';
 import { VISIBLE_PROJECTS, type Project } from '../content/projects';
 import { parcel as parcelById, routeDistance, ROUTES, type RouteId } from './masterplan';
-import { Landscape, type TreeSpot } from './landscape';
-import { People, type Walk } from './people';
+import { mulberry32 } from '../core/math';
+import { Landscape, type PlantSpot, type TreeSpot } from './landscape';
+import { People, type Station, type Walk } from './people';
 import { StreetLights } from './streetlights';
 import { Signage } from './signage';
 import { buildFabric, buildMetropolis, buildMountains } from './context';
@@ -334,19 +335,51 @@ export class City {
 
   private buildLandscape(): void {
     const T = this.trees;
+    const P: PlantSpot[] = [];
     const add = (x: number, z: number, s: number, kind: TreeSpot['kind'], y = 0) => T.push({ x, y, z, s, kind });
+    const plant = (x: number, z: number, s: number, kind: PlantSpot['kind'], y = 0) => P.push({ x, y, z, s, kind });
+    const rnd = mulberry32(404);
+    /** a designed drift: plants laid on a jittered grid inside a bed, thinning toward its edges */
+    const bed = (x0: number, z0: number, x1: number, z1: number, step: number, kind: PlantSpot['kind'], s = 1, y = 0) => {
+      for (let x = x0; x <= x1; x += step)
+        for (let z = z0; z >= z1; z -= step) {
+          const edge = Math.min(x - x0, x1 - x, z0 - z, z - z1) / step;
+          if (edge < 1 && rnd() < 0.4) continue;
+          plant(x + (rnd() - 0.5) * step * 0.7, z + (rnd() - 0.5) * step * 0.7, s * (0.8 + rnd() * 0.4), kind, y);
+        }
+    };
+    // Meridian: an olive grove east of the plaza, grasses at its feet; the western field stays open to the sun
+    for (let z = 14; z >= -40; z -= 9) for (const x of [32, 40]) add(x + (rnd() - 0.5) * 2, z + (rnd() - 0.5) * 3, 1.0, 'olive');
+    bed(29, 16, 43, -42, 1.1, 'grass', 0.9);
+    // Skyline: plane trees in the promenade, low shrub hedgerows at their feet
     for (let z = -104; z >= -326; z -= 12) for (const sx of [-1, 1]) add(sx * 13.5, z, 1, 'canopy');
+    for (let z = -106; z >= -324; z -= 1.6) for (const sx of [-1, 1]) plant(sx * (12.2 + rnd() * 0.3), z, 0.9, 'shrub');
+    // Arcade: plane trees, every fourth bay a grass bed
     for (let z = -348; z >= -516; z -= 12) for (const sx of [-1, 1]) if (!(sx > 0 && z < -414 && z > -446)) add(sx * 16, z, 0.95, 'canopy');
-    for (let z = -604; z >= -716; z -= 16) for (const sx of [-1, 1]) add(sx * 24, z, 1.05, 'canopy');
-    for (let z = -728; z >= -886; z -= 6) for (const x of [7.5, 13.5, 19.5]) for (const sx of [-1, 1]) add(sx * x, z, 1.05 + (x === 7.5 ? 0.15 : 0), 'cypress');
-    for (let z = -734; z >= -880; z -= 18) for (const sx of [-1, 1]) add(sx * 27, z, 1.1, 'canopy');
-    for (let z = -912; z >= -1080; z -= 9) for (const sx of [-1, 1]) add(sx * 104, z, 1.2, 'cypress');
-    for (let z = 14; z >= -40; z -= 13.5) add(32, z, 1.1, 'canopy');
-    for (let x = 34; x <= 282; x += 16) {
-      add(x, -421.5, 0.85, 'canopy');
-      add(x + 8, -438.5, 0.85, 'canopy');
+    for (let z = -352; z >= -512; z -= 48) for (const sx of [-1, 1]) if (!(sx > 0 && z < -404 && z > -456)) bed(sx * 16 - 2.4, z, sx * 16 + 2.4, z - 9, 0.9, 'grass', 0.85);
+    // Forum: umbrella pines frame the plaza
+    for (let z = -604; z >= -716; z -= 16) for (const sx of [-1, 1]) add(sx * 24, z, 1.0, 'pine');
+    // Garden: a cypress allée along the path, maples and grasses in layered beds, pines beyond
+    for (let z = -730; z >= -886; z -= 8) for (const sx of [-1, 1]) add(sx * 7.5, z, 1.12, 'cypress');
+    for (let z = -738; z >= -880; z -= 22) for (const sx of [-1, 1]) {
+      const zz = z - (sx > 0 ? 11 : 0);
+      add(sx * 14 + (rnd() - 0.5) * 2, zz, 1.0, 'maple');
+      add(sx * 18.5 + (rnd() - 0.5) * 2, zz - 5, 0.85, 'maple');
     }
-    this.landscape = new Landscape(this.scene, T, this.q.treeDensity);
+    for (const sx of [-1, 1]) {
+      bed(sx > 0 ? 9.5 : -22, -732, sx > 0 ? 22 : -9.5, -884, 1.25, 'grass', 1.0);
+      for (let z = -734; z >= -882; z -= 1.4) plant(sx * 9.2, z, 0.8, 'shrub');
+    }
+    for (let z = -734; z >= -880; z -= 20) for (const sx of [-1, 1]) add(sx * 28, z, 1.05, 'pine');
+    // Museum: cypress sentinels along the water's edge
+    for (let z = -912; z >= -1080; z -= 12) for (const sx of [-1, 1]) add(sx * 104, z, 1.2, 'cypress');
+    // Residential Lane: maples and olives, grasses in front gardens
+    for (let x = 34; x <= 282; x += 16) {
+      add(x, -421.5, 0.95, (x / 16) % 2 < 1 ? 'maple' : 'olive');
+      add(x + 8, -438.5, 0.95, (x / 16) % 2 < 1 ? 'olive' : 'maple');
+    }
+    for (let x = 36; x <= 280; x += 2.2) for (const z of [-418.6, -441.4]) if (rnd() < 0.75) plant(x, z, 0.75, rnd() < 0.5 ? 'grass' : 'shrub');
+    this.landscape = new Landscape(this.scene, T, P, this.q.treeDensity);
   }
 
   private buildLights(): void {
@@ -389,16 +422,57 @@ export class City {
       { a: [40, -428], b: [280, -428] },
       { a: [-90, -902], b: [-90, -1080] },
     ];
-    this.people = new People(this.scene, walks, this.q.figures);
+    // places to pause: benches, conversations, a lone figure at the water's edge
+    const st: Station[] = [];
+    const b = new Builder(this.lib);
+    const rnd = mulberry32(909);
+    const bench = (x: number, z: number, heading: number, len = 2.4, sitters = 1) => {
+      const alongX = Math.abs(Math.sin(heading)) < 0.5; // bench runs across the facing direction
+      const hx = alongX ? len / 2 : 0.3;
+      const hz = alongX ? 0.3 : len / 2;
+      b.span('travertine', x - hx, 0, z + hz, x + hx, 0.45, z - hz);
+      for (let k = 0; k < sitters; k++) {
+        const o = (k - (sitters - 1) / 2) * 0.9 + (rnd() - 0.5) * 0.3;
+        st.push({ x: x + (alongX ? o : 0) - Math.sin(heading) * 0.12, z: z + (alongX ? 0 : o) - Math.cos(heading) * 0.12, heading, pose: 'sit' });
+      }
+    };
+    const group = (x: number, z: number, n: number, r = 0.62) => {
+      const a0 = rnd() * Math.PI * 2;
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
+        const px = x + Math.sin(a) * r;
+        const pz = z + Math.cos(a) * r;
+        st.push({ x: px, z: pz, heading: Math.atan2(x - px, z - pz) + (rnd() - 0.5) * 0.3, pose: 'stand' });
+      }
+    };
+    // the Meridian benches face the wall
+    st.push({ x: -5.9, z: 1.5, heading: -Math.PI / 2, pose: 'sit' }, { x: -5.9, z: -24, heading: -Math.PI / 2, pose: 'sit' });
+    group(10, -22, 3);
+    group(18, 6, 2, 0.5);
+    for (let z = -130; z >= -320; z -= 60) for (const sx of [-1, 1]) bench(sx * 20, z + (sx > 0 ? 24 : 0), sx > 0 ? -Math.PI / 2 : Math.PI / 2, 2.4, rnd() < 0.7 ? 1 : 2);
+    group(0.8, -170, 2, 0.5);
+    group(-24, -228, 3);
+    group(9, -396, 2, 0.5);
+    group(-27, -470, 2, 0.5);
+    group(-6, -640, 3);
+    group(11, -684, 2, 0.5);
+    group(2, -560, 3);
+    for (let z = -620; z >= -700; z -= 40) for (const sx of [-1, 1]) bench(sx * 17, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 3, rnd() < 0.5 ? 1 : 2);
+    for (let z = -760; z >= -870; z -= 44) for (const sx of [-1, 1]) bench(sx * 5.2, z + (sx > 0 ? 22 : 0), sx > 0 ? -Math.PI / 2 : Math.PI / 2, 2.2, 1);
+    group(3.2, -812, 2, 0.5);
+    group(1.6, -906, 2, 0.5);
+    st.push({ x: 2.6, z: -1006, heading: Math.PI, pose: 'stand' }); // alone, facing the museum
+    this.group.add(b.build('benches', { cast: true, receive: true }));
+    this.people = new People(this.scene, walks, st, this.q.figures);
   }
 
   // ---------------------------------------------------------------- frame update
-  update(dt: number, time: number, env: { night: number; sunDir: Vector3; sunColor: Color; sunIntensity: number; camera: Vector3 }): void {
+  update(dt: number, time: number, env: { night: number; interiors: number; sunDir: Vector3; sunColor: Color; sunIntensity: number; camera: Vector3 }): void {
     this.landscape.update(time);
     this.people.update(dt, time);
     this.lights.setNight(env.night);
     this.signage.setNight(env.night);
-    this.metropolis.emissiveIntensity = 0.02 + env.night * 2.2;
+    this.metropolis.emissiveIntensity = 0.02 + env.interiors * 2.2;
     for (const s of this.spots) s.intensity = env.night * 520;
     // without planar reflections, a faint warm sheen stands in for the lit city mirrored at night
     if (!this.q.waterReflections) (this.water.material as MeshStandardMaterial).emissiveIntensity = env.night * 0.035;
