@@ -100,7 +100,7 @@ ui/                     Shell.ts and components · styles.css
 
 | Phase | Scope | State |
 |---|---|---|
-| **1. Foundation and cinematic prototype** | Architecture, opening sequence, Meridian Wall, True North and sundial, camera, boulevard, representative buildings, controls, the morning-to-night light, museum exterior, identity and UI | **In progress, see `PROJECT_STATUS.md`** |
+| **1. Foundation and cinematic prototype** | Architecture, opening sequence, Meridian Wall, True North and sundial, camera, boulevard, representative buildings, controls, the morning-to-night light, museum exterior, identity and UI | **Prototype complete, awaiting review (see `PROJECT_STATUS.md`)** |
 | 2. Project integration | Real projects replace placeholders, project experiences, richer signage, expand neighbourhoods, material realism (scanned textures) | Planned |
 | 3. Museum and art | Museum interiors (code-split scene), gallery navigation, artwork integration, experimental installations | Planned |
 | 4. Advanced immersion | Owner narration, sound design with recorded stems, interactive interiors, more transitions | Planned |

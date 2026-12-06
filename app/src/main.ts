@@ -54,8 +54,7 @@ function fallback(message: string): void {
     getSettings: () => ({ levels: {}, captions: true, reduced: false, quality: 'auto' }),
   });
   shell.removeEntry();
-  shell.openText(true);
-  shell.notice(message, 0);
+  shell.openText(true, message);
 }
 
 boot();

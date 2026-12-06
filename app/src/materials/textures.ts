@@ -487,20 +487,22 @@ export function gravelSpec(): SynthSpec {
   const { A, B } = fields();
   return {
     tile: [3, 3],
-    normalStrength: 1.1,
+    normalStrength: 0.55,
     shade(s, t, _x, _y, o) {
-      const c1 = B.at(s, t, 37) * 0.5 + 0.5;
-      const c2 = B.at(s, t, 61, 0.33) * 0.5 + 0.5;
-      const stone = Math.pow(Math.max(c1, c2), 2);
-      const tone = A.at(s, t, 23, 0.71) * 0.6 + B.at(s, t, 47, 0.19) * 0.4;
+      // decomposed granite: low-contrast fines with a few larger stones; kept soft so it
+      // reads as one surface at a distance rather than shimmering at grazing angles
+      const c1 = B.at(s, t, 19) * 0.5 + 0.5;
+      const c2 = B.at(s, t, 31, 0.33) * 0.5 + 0.5;
+      const stone = smoothstep(0.62, 0.9, Math.max(c1, c2));
+      const tone = A.at(s, t, 13, 0.71) * 0.6 + B.at(s, t, 7, 0.19) * 0.4;
       const cloud = A.at(s, t, 3);
-      const base = 0.36 + tone * 0.06 + stone * 0.07 + cloud * 0.025;
-      o.r = base * 1.03;
+      const base = 0.37 + tone * 0.035 + stone * 0.035 + cloud * 0.03;
+      o.r = base * 1.04;
       o.g = base;
-      o.b = base * 0.94;
-      o.rough = 0.88;
+      o.b = base * 0.92;
+      o.rough = 0.9;
       o.metal = 0;
-      o.h = stone * 0.012;
+      o.h = stone * 0.006;
     },
   };
 }

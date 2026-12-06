@@ -122,6 +122,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .index-grid section p { margin: 0 0 14px; color: var(--bone-3); font-size: 13px; font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 1.4; }
 .index-grid ul { list-style: none; margin: 0; padding: 0; border-top: var(--line); }
 .index-grid li button, .index-grid li a { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 44px; padding: 10px 0; border-bottom: 1px solid rgba(236, 233, 226, 0.08); text-align: left; color: var(--bone); text-decoration: none; }
+.index-grid li .nm { flex: 1 0 auto; max-width: 58%; }
 .index-grid li .ty { color: var(--bone-3); font-size: 11px; letter-spacing: 0.08em; text-align: right; }
 .index-grid li button:hover .nm { letter-spacing: 0.04em; }
 .index-grid .nm { transition: letter-spacing 500ms var(--ease); }

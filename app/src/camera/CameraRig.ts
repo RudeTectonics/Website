@@ -93,8 +93,9 @@ export class CameraRig {
 
   look(dx: number, dy: number): void {
     const k = MOVEMENT.lookSensitivity;
-    this.yawVel = -dx * k * 60;
-    this.pitchVel = -dy * k * 60;
+    // release inertia, capped so coarse pointer events on slow devices cannot fling the view
+    this.yawVel = clamp(-dx * k * 60, -2.2, 2.2);
+    this.pitchVel = clamp(-dy * k * 60, -1.4, 1.4);
     this.yaw -= dx * k;
     this.pitch = clamp(this.pitch - dy * k, -MOVEMENT.maxPitch, MOVEMENT.maxPitch);
   }

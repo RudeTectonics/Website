@@ -218,7 +218,7 @@ export class TimeOfDay {
       this.sun.intensity = this.g.sunI * smoothstep(-1.2, 3, e);
     } else {
       this.sun.color.set(0x9fb4dd);
-      this.sun.intensity = 2.6 * smoothstep(-2, -9, e);
+      this.sun.intensity = 2.1 * smoothstep(-2, -9, e);
     }
     this.hemi.color.copy(this.g.sky);
     this.hemi.groundColor.copy(this.g.ground);

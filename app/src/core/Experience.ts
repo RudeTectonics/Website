@@ -468,7 +468,7 @@ export class Experience {
       const x = (this.v.x * 0.5 + 0.5) * innerWidth;
       const y = (-this.v.y * 0.5 + 0.5) * innerHeight;
       const onScreen = inFront && x > 20 && x < innerWidth - 140 && y > 60 && y < innerHeight - 90;
-      list.push({ id, name, type, x, y, on: !moving && onScreen && d < maxD && d > 3, route });
+      list.push({ id, name, type, x, y, d, on: !moving && onScreen && d < maxD && d > 3, route });
     };
     for (const lm of this.city.landmarks.values()) {
       const pl = lm.project;

@@ -1,0 +1,55 @@
+# PARALLAX: GitHub Pages deployment workflow (TEMPLATE, INACTIVE)
+#
+# This file is deliberately NOT in .github/workflows/, so it never runs.
+# Activating it is a production decision that needs the owner's explicit approval:
+#
+#   1. Owner approves publishing the build to parallaxla.com.
+#   2. Owner switches Settings → Pages → Build and deployment → Source from
+#      "Deploy from a branch" to "GitHub Actions" (a Pages settings change).
+#   3. Copy this file to .github/workflows/pages.yml on main (through a reviewed pull request).
+#
+# DNS is not touched. The custom domain comes from the CNAME file, which the build copies
+# into dist/ (see vite.config.ts → preserveCname, which fails the build if CNAME is missing).
+
+name: Deploy PARALLAX to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify the custom domain is preserved
+        run: test "$(cat dist/CNAME)" = "$(cat CNAME)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

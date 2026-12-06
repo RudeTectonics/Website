@@ -40,7 +40,7 @@ export class Input {
     const dy = e.deltaY * unit;
     const dx = e.deltaX * unit;
     if (Math.abs(dx) > Math.abs(dy) * 1.5) this.rig.look(dx * 0.6, 0);
-    else this.rig.nudge((-dy / 100) * MOVEMENT.wheelMetres);
+    else this.rig.nudge((dy / 100) * MOVEMENT.wheelMetres); // scroll down walks on, as a page reads on
     this.hooks.onActivity();
   };
 
@@ -77,7 +77,7 @@ export class Input {
     d.moved += Math.abs(dx) + Math.abs(dy);
     if (d.type === 'touch') {
       if (d.axis === 'none' && d.moved > 10) d.axis = Math.abs(e.clientY - d.sy) > Math.abs(e.clientX - d.sx) ? 'walk' : 'look';
-      if (d.axis === 'walk') this.rig.nudge(dy * 0.14);
+      if (d.axis === 'walk') this.rig.nudge(-dy * 0.14); // swipe up walks on, as a page scrolls
       else if (d.axis === 'look') this.rig.look(-dx * 1.1, 0);
     } else {
       this.rig.look(-dx, -dy);

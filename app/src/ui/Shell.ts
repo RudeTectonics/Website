@@ -50,6 +50,8 @@ export interface LabelView {
   y: number;
   on: boolean;
   route?: boolean;
+  /** distance from the eye, metres — nearer labels win when two would overlap */
+  d?: number;
 }
 
 export class Shell {
@@ -285,6 +287,16 @@ export class Shell {
   // ------------------------------------------------------------------ labels
   updateLabels(list: LabelView[]): void {
     const seen = new Set<string>();
+    // declutter: nearest first; a label that would overlap one already shown waits its turn
+    const compact = innerWidth < 720;
+    const placed: [number, number, number, number][] = [];
+    for (const l of [...list].sort((a, b) => (a.d ?? 0) - (b.d ?? 0))) {
+      if (!l.on) continue;
+      const chars = compact ? l.name.length : Math.max(l.name.length, l.type.length * 0.85);
+      const r: [number, number, number, number] = [l.x - 12, l.y - 22, l.x + 24 + chars * 10.5, l.y + 22];
+      if (placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1])) l.on = false;
+      else placed.push(r);
+    }
     for (const l of list) {
       seen.add(l.id);
       let b = this.labels.get(l.id);
@@ -508,9 +520,10 @@ export class Shell {
   private settingsState?: { levels: Record<string, number>; captions: boolean; reduced: boolean; quality: string };
 
   /** The accessible text edition — also the fallback when 3D is unavailable. */
-  openText(standalone = false): void {
+  openText(standalone = false, note?: string): void {
     const wrap = el('div', { class: 'text-edition', id: 'text-edition' });
     wrap.append(el('h1', { class: 'wordmark', text: SITE.name }), el('p', { class: 'quote', text: `“${SITE.philosophy}”` }));
+    if (note) wrap.append(el('p', { class: 'ph', role: 'status', text: note }));
     wrap.append(
       el('p', {
         text: 'PARALLAX is an architectural city to be walked: a boulevard aligned with True North, from a concrete wall that measures the day to a museum reached at night across still water. This text edition lists every place in the city.',

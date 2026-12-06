@@ -3,12 +3,15 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  Color,
   CircleGeometry,
   DoubleSide,
   ExtrudeGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   ShaderMaterial,
   Shape,
   SRGBColorSpace,
@@ -165,6 +168,10 @@ export class LightBlade {
   private geo = new BufferGeometry();
   private mat: ShaderMaterial;
   private pos = new Float32Array(8 * 3);
+  private stripeGeo = new BufferGeometry();
+  private stripePos = new Float32Array(4 * 3);
+  private stripeMat: ShaderMaterial;
+  private glowMat: MeshBasicMaterial;
 
   constructor() {
     const idx = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7];
@@ -172,23 +179,50 @@ export class LightBlade {
     this.geo.setAttribute('position', new BufferAttribute(this.pos, 3));
     const along = new Float32Array([0, 0, 0, 0, 1, 1, 1, 1]);
     this.geo.setAttribute('along', new BufferAttribute(along, 1));
+    const additive = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide } as const;
+    // the shaft: sunlit dust in the air beyond the slit
     this.mat = new ShaderMaterial({
       uniforms: { strength: { value: 0 } },
       vertexShader: `attribute float along; varying float vA; varying vec3 vW;
         void main(){ vA = along; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform float strength; varying float vA; varying vec3 vW;
-        void main(){ float fade = pow(1.0 - vA, 2.2) * smoothstep(0.0, 0.04, vA + 0.02);
-          float h = smoothstep(14.0, 9.0, vW.y);
-          gl_FragColor = vec4(vec3(1.0, 0.78, 0.55) * fade * h * strength, 1.0); }`,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      side: DoubleSide,
+        void main(){ float fade = pow(1.0 - vA, 1.6) * smoothstep(0.0, 0.03, vA + 0.01);
+          float h = smoothstep(14.0, 6.0, vW.y) * (0.55 + 0.45 * smoothstep(4.0, 0.0, vW.y));
+          gl_FragColor = vec4(vec3(1.0, 0.74, 0.48) * fade * h * strength, 1.0); }`,
+      ...additive,
     });
     this.mesh = new Mesh(this.geo, this.mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
     this.mesh.name = 'light-blade';
+
+    // the stripe of sun the slit lays on the ground — narrower than a shadow-map texel, so drawn explicitly
+    this.stripeGeo.setIndex([0, 1, 2, 0, 2, 3]);
+    this.stripeGeo.setAttribute('position', new BufferAttribute(this.stripePos, 3));
+    this.stripeGeo.setAttribute('along', new BufferAttribute(new Float32Array([0, 0, 1, 1]), 1));
+    this.stripeGeo.setAttribute('side', new BufferAttribute(new Float32Array([0, 1, 1, 0]), 1));
+    this.stripeMat = new ShaderMaterial({
+      uniforms: { strength: { value: 0 } },
+      vertexShader: `attribute float along; attribute float side; varying float vA; varying float vS;
+        void main(){ vA = along; vS = side; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }`,
+      fragmentShader: `uniform float strength; varying float vA; varying float vS;
+        void main(){ float edge = smoothstep(0.0, 0.35, vS) * smoothstep(1.0, 0.65, vS);
+          float fade = pow(1.0 - vA, 0.8) * smoothstep(0.0, 0.01, vA);
+          gl_FragColor = vec4(vec3(1.0, 0.7, 0.42) * edge * fade * strength, 1.0); }`,
+      ...additive,
+    });
+    const stripe = new Mesh(this.stripeGeo, this.stripeMat);
+    stripe.frustumCulled = false;
+    stripe.renderOrder = 4;
+    this.mesh.add(stripe);
+
+    // the slit itself, burning with the sun seen through it
+    const { x, thickness, height, slitZ, slitWidth } = WALL;
+    this.glowMat = new MeshBasicMaterial({ color: new Color(1.0, 0.72, 0.45), ...additive });
+    const glow = new Mesh(new PlaneGeometry(slitWidth * 0.9, height - 0.1), this.glowMat);
+    glow.rotation.y = Math.PI / 2;
+    glow.position.set(x - thickness / 2 + 0.02, 0.06 + (height - 0.1) / 2, slitZ);
+    this.mesh.add(glow);
   }
 
   /** sunDir points toward the sun; strength 0..1 */
@@ -196,12 +230,16 @@ export class LightBlade {
     const { x, thickness, height, slitZ, slitWidth } = WALL;
     const align = Math.max(0, 1 - Math.abs(Math.atan2(sunDir.z, sunDir.x)) / (7 * DEG)); // sun due east → atan2 ≈ 0
     const s = strength * align * (sunDir.y > -0.01 ? 1 : 0);
-    this.mat.uniforms.strength.value = s * 0.16;
+    this.mat.uniforms.strength.value = s * 0.42;
+    this.stripeMat.uniforms.strength.value = s * 5.5;
+    this.glowMat.color.setRGB(1.0, 0.72, 0.45).multiplyScalar(s * 6);
     this.mesh.visible = s > 0.002;
     if (!this.mesh.visible) return;
     const xw = x - thickness / 2;
     const L = 70;
     const d = new Vector3(-sunDir.x, -sunDir.y, -sunDir.z).multiplyScalar(L);
+    // the sun is half a degree wide: the beam opens by ~9 mm per metre
+    const spread = slitWidth / 2 + L * 0.0045;
     const z0 = slitZ + slitWidth / 2;
     const z1 = slitZ - slitWidth / 2;
     const v = [
@@ -211,10 +249,18 @@ export class LightBlade {
       [xw, 0.06, z1],
     ];
     for (let i = 0; i < 4; i++) {
+      const zf = slitZ + (i === 0 || i === 1 ? spread : -spread);
       this.pos.set(v[i], i * 3);
-      this.pos.set([v[i][0] + d.x, Math.max(0, v[i][1] + d.y), v[i][2] + d.z], (i + 4) * 3);
+      this.pos.set([v[i][0] + d.x, Math.max(0, v[i][1] + d.y), zf + d.z], (i + 4) * 3);
     }
     this.geo.attributes.position.needsUpdate = true;
+    // ground stripe: where the beam's floor meets the paving, out to the length of the shaft
+    const gy = 0.075;
+    const run = Math.min(L, sunDir.y > 0.002 ? 1.68 / Math.tan(Math.asin(Math.min(1, sunDir.y))) + 40 : L);
+    const g = new Vector3(-sunDir.x, 0, -sunDir.z).normalize().multiplyScalar(run);
+    const sp = slitWidth / 2 + run * 0.0045;
+    this.stripePos.set([xw, gy, z0, xw, gy, z1, xw + g.x, gy, slitZ - sp + g.z, xw + g.x, gy, slitZ + sp + g.z]);
+    this.stripeGeo.attributes.position.needsUpdate = true;
   }
 }
 
