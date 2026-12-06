@@ -1,6 +1,6 @@
 import { SITE } from '../config/experience';
 import { CHAPTERS, ROUTES, type ChapterId, type RouteId } from '../city/masterplan';
-import { VISIBLE_PROJECTS, type Project } from '../content/projects';
+import { portfolioById, VISIBLE_PROJECTS, type Project } from '../content/projects';
 import { NARRATION } from '../content/narration';
 import type { QualityTier } from '../config/quality';
 
@@ -27,6 +27,7 @@ export interface ShellHooks {
   skip: () => void;
   openProject: (id: string) => void;
   approach: (id: string) => void;
+  visit: (id: string, viewpoint: string) => void;
   travelToChapter: (id: ChapterId) => void;
   travelToProgress: (p: number) => void;
   takeLane: () => void;
@@ -335,6 +336,10 @@ export class Shell {
   }
 
   openProject(p: Project, canApproach: boolean): void {
+    if (p.status === 'professional' && p.portfolioId) {
+      this.openProfessional(p, canApproach);
+      return;
+    }
     this.panelProject = p.id;
     const i = p.info;
     const placeholder = p.status === 'placeholder';
@@ -379,6 +384,83 @@ export class Shell {
     this.panel.classList.remove('is-hidden');
     this.panel.scrollTop = 0;
     close.focus({ preventScroll: true });
+  }
+
+  /** A real project from the portfolio: verified facts, the architect's contributions, credits, sources. */
+  private openProfessional(p: Project, canApproach: boolean): void {
+    const r = portfolioById(p.portfolioId!);
+    if (!r) return;
+    this.panelProject = p.id;
+    const close = btn('Close', { class: 'btn caps close', 'aria-label': 'Close project' });
+    close.addEventListener('click', () => this.closeProject());
+    const dl = el('dl');
+    const row = (label: string, value?: string) => (value ? [el('dt', { text: label }), el('dd', { text: value })] : []);
+    const value = r.value?.replace(/\s*\(public sources\);.*$/, '');
+    dl.append(
+      ...row('Location', r.location),
+      ...row('Typology', r.typology),
+      ...row('Status', r.completion ? `Completed · ${r.completion.split(' (')[0]}` : r.status),
+      ...row('Area', r.area),
+      ...row('Construction value', value),
+      ...row('Certification', r.certifications?.join('; ')),
+      ...row('Description', r.description),
+    );
+    const list = (title: string, items?: string[]) =>
+      items?.length ? [el('h3', { class: 'caps sub', text: title }), el('ul', { class: 'plain' }, ...items.map((t) => el('li', { text: t })))] : [];
+    const visits = el('div', { class: 'acts visits', role: 'group', 'aria-label': 'Visit the reconstruction' });
+    for (const v of p.viewpoints ?? []) {
+      const b = btn(v.completeness === 'partial' ? `${v.name} · simplified` : v.name, {}, true);
+      b.addEventListener('click', () => this.hooks.visit(p.id, v.id));
+      visits.append(b);
+    }
+    if (!p.viewpoints?.length && canApproach) {
+      const a = btn('Approach', {}, true);
+      a.addEventListener('click', () => this.hooks.approach(p.id));
+      visits.append(a);
+    }
+    const sources = (r.sources ?? []).map((src) =>
+      /^https?:/.test(src) ? el('li', {}, el('a', { href: src, target: '_blank', rel: 'noopener noreferrer', text: src.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] })) : el('li', { text: src }),
+    );
+    const media = el('div', { class: 'media', role: 'list', 'aria-label': 'Project media' });
+    for (const m of p.info.media) media.append(el('div', { class: 'slot', role: 'listitem' }, el('span', { text: m.caption ?? 'To be supplied' })));
+    const parts: Array<Node | null> = [
+      close,
+      el('p', { class: 'eyebrow caps', text: `${CHAPTERS.find((c) => c.id === p.chapter)?.name ?? ''} · Professional project` }),
+      el('h2', { id: 'panel-title', text: r.name }),
+      el('span', { class: 'tag', text: 'Approximate reconstruction' }),
+      p.disclosure ? el('p', { class: 'note', text: p.disclosure }) : null,
+      visits,
+      dl,
+      ...list('Contributions, as a member of the project team', r.responsibilities),
+      ...list('Project team', r.teamCredits),
+      media,
+      el('p', { class: 'note', text: 'The views in the city are reconstructions. Photographs of the built project will appear here once approved; none is shown yet.' }),
+      ...(sources.length ? [el('h3', { class: 'caps sub', text: 'Sources' }), el('ul', { class: 'plain sources' }, ...sources)] : []),
+      r.verification ? el('p', { class: 'note', text: `Verification: ${r.verification.replace(/-/g, ' ')}. Discrepancies between documents are recorded in the project inventory.` }) : null,
+    ];
+    this.panel.replaceChildren(...(parts.filter(Boolean) as Node[]));
+    this.panel.classList.remove('is-hidden');
+    this.panel.scrollTop = 0;
+    close.focus({ preventScroll: true });
+  }
+
+  /** text-edition equivalent of the professional project panel */
+  private professionalText(p: Project): Node[] {
+    const r = p.portfolioId ? portfolioById(p.portfolioId) : undefined;
+    if (!r) return [];
+    const out: Node[] = [el('p', { class: 'ph', text: 'Professional project · approximate reconstruction in the fictional city' })];
+    for (const [k, v] of [
+      ['Location', r.location],
+      ['Area', r.area],
+      ['Completed', r.completion?.split(' (')[0]],
+      ['Construction value', r.value?.replace(/\s*\(public sources\);.*$/, '')],
+    ] as const)
+      if (v) out.push(el('p', { text: `${k}: ${v}` }));
+    if (r.description) out.push(el('p', { text: r.description }));
+    if (r.responsibilities?.length) out.push(el('p', { text: `Contributions, as a member of the project team: ${r.responsibilities.join('; ')}.` }));
+    if (r.teamCredits?.length) out.push(el('p', { text: `Project team: ${r.teamCredits.join('; ')}.` }));
+    if (p.disclosure) out.push(el('p', { class: 'ph', text: p.disclosure }));
+    return out;
   }
 
   closeProject(): void {
@@ -526,7 +608,7 @@ export class Shell {
     if (note) wrap.append(el('p', { class: 'ph', role: 'status', text: note }));
     wrap.append(
       el('p', {
-        text: 'PARALLAX is an architectural city to be walked: a boulevard aligned with True North, from a concrete wall that measures the day to a museum reached at night across still water. This text edition lists every place in the city.',
+        text: 'PARALLAX is an architectural city to be walked at dusk: a boulevard aligned with True North, from a concrete wall that catches the last sun to a museum reached at blue hour across still water. This text edition lists every place in the city.',
       }),
     );
     for (const c of CHAPTERS) {
@@ -540,6 +622,7 @@ export class Shell {
             p.status === 'placeholder' ? el('p', { class: 'ph', text: 'Placeholder study — to be replaced by an actual project' }) : null,
             el('p', { text: p.info.typology }),
             p.info.concept ? el('p', { text: p.info.concept }) : null,
+            ...this.professionalText(p),
           ),
         );
       }

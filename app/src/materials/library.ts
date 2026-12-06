@@ -186,19 +186,19 @@ export class MaterialLibrary {
       interiorDepth(m, { bay, floor, tile: this.sets.get(set)!.tile, seed, depth });
       return m;
     };
-    nightFacade(room(this.glass('glassCurtain', 'facadeCurtain'), 'facadeCurtain', 1.5, 4.2, 3), 0.08, 2.4);
-    nightFacade(room(this.glass('glassBronze', 'facadeBronze', { envMapIntensity: 1.0 }), 'facadeBronze', 1.2, 4.2, 5), 0.06, 2.2);
-    nightFacade(room(this.glass('facadeJavits', 'facadeJavits', { envMapIntensity: 1.15 }), 'facadeJavits', 1.5, 4.5, 13, 9), 0.1, 2.6);
+    nightFacade(room(this.glass('glassCurtain', 'facadeCurtain'), 'facadeCurtain', 1.5, 4.2, 3), 0.06, 1.25);
+    nightFacade(room(this.glass('glassBronze', 'facadeBronze', { envMapIntensity: 1.0 }), 'facadeBronze', 1.2, 4.2, 5), 0.05, 1.15);
+    nightFacade(room(this.glass('facadeJavits', 'facadeJavits', { envMapIntensity: 1.15 }), 'facadeJavits', 1.5, 4.5, 13, 9), 0.06, 1.1);
     const withEm = (key: MaterialKey, set: string) => this.std(key, set, { emissiveMap: this.sets.get(set)!.emissiveMap!, emissive: new Color(1, 1, 1) });
     const grid = room(withEm('facadeGrid', 'facadeGrid'), 'facadeGrid', 3, 3.6, 7);
     macroVariation(grid, { tone: 0.03, rough: 0.05, streaks: 0.03 });
-    nightFacade(grid, 0.05, 2.0);
+    nightFacade(grid, 0.04, 1.0);
     const punched = room(withEm('facadePunched', 'facadePunched'), 'facadePunched', 3, 3.6, 9);
     macroVariation(punched, { tone: 0.05, rough: 0.06, streaks: 0.05 });
-    nightFacade(punched, 0.05, 2.1);
+    nightFacade(punched, 0.04, 1.05);
     const res = room(withEm('facadeResidential', 'facadeResidential'), 'facadeResidential', 3, 3.6, 11, 5);
     macroVariation(res, { tone: 0.03, rough: 0.05 });
-    nightFacade(res, 0.05, 2.2);
+    nightFacade(res, 0.04, 1.15);
 
     const clear = new MeshPhysicalMaterial({
       color: new Color(0.025, 0.03, 0.033),

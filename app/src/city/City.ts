@@ -35,6 +35,10 @@ export interface Landmark {
   s: number;
   anchor: Vector3;
   focus: Vector3;
+  /** named viewpoints in world space (from the project's data) */
+  viewpoints?: Array<{ id: string; name: string; kind: string; pos: Vector3; target: Vector3; completeness: string; note?: string }>;
+  /** local → world transform of the building, for placing people and lights */
+  frame?: Object3D;
   view: { pos: Vector3; target: Vector3 };
   height: number;
 }
@@ -176,10 +180,10 @@ export class City {
         sunDirection: new Vector3(0, 1, 0),
         sunColor: 0xffffff,
         waterColor: 0x06090b,
-        distortionScale: 0.55,
+        distortionScale: 0.16,
         fog: true,
       });
-      (w.material as ShaderMaterial).uniforms.size.value = 3.2;
+      (w.material as ShaderMaterial).uniforms.size.value = 0.9;
       this.water = w;
     } else {
       this.water = new Mesh(geo, new MeshStandardMaterial({ color: new Color(0.02, 0.026, 0.03), roughness: 0.08, metalness: 0.1, envMapIntensity: 1.4, emissive: new Color(1.0, 0.72, 0.46), emissiveIntensity: 0 }));
@@ -293,6 +297,18 @@ export class City {
       focus.set(0, 9, -556);
     }
     this.addLandmark(p.id, route, focus, { pos, target: focus.clone() }, res.height);
+    // data-driven viewpoints: transform from the building frame; the exterior one becomes the approach view
+    if (p.viewpoints?.length) {
+      const lm = this.landmarks.get(p.id)!;
+      lm.frame = g;
+      lm.viewpoints = p.viewpoints.map((v) => ({
+        ...v,
+        pos: new Vector3(...v.pos).applyMatrix4(g.matrixWorld),
+        target: new Vector3(...v.target).applyMatrix4(g.matrixWorld),
+      }));
+      const ext = lm.viewpoints.find((v) => v.kind === 'exterior');
+      if (ext) lm.view = { pos: ext.pos.clone(), target: ext.target.clone() };
+    }
   }
 
   private placeSign(p: Project): void {
@@ -328,6 +344,7 @@ export class City {
       if (hit(20, -500, 320, -360)) return false; // the Residential Lane
       if (z1 > -40 && x0 < -30 && x1 > -200) return false; // the open field west of the wall
       if (z < -700) return false; // garden & museum stay open to the sky
+      for (const p of VISIBLE_PROJECTS) if (p.reserve && hit(...p.reserve)) return false; // reserved project sites
       return true;
     };
     this.group.add(buildFabric(this.lib, isFree));
@@ -358,7 +375,7 @@ export class City {
     for (let z = -348; z >= -516; z -= 12) for (const sx of [-1, 1]) if (!(sx > 0 && z < -414 && z > -446)) add(sx * 16, z, 0.95, 'canopy');
     for (let z = -352; z >= -512; z -= 48) for (const sx of [-1, 1]) if (!(sx > 0 && z < -404 && z > -456)) bed(sx * 16 - 2.4, z, sx * 16 + 2.4, z - 9, 0.9, 'grass', 0.85);
     // Forum: umbrella pines frame the plaza
-    for (let z = -604; z >= -716; z -= 16) for (const sx of [-1, 1]) add(sx * 24, z, 1.0, 'pine');
+    for (let z = -604; z >= -716; z -= 16) for (const sx of [-1, 1]) if (sx > 0 || z > -654) add(sx * 24, z, 1.0, 'pine');
     // Garden: a cypress allée along the path, maples and grasses in layered beds, pines beyond
     for (let z = -730; z >= -886; z -= 8) for (const sx of [-1, 1]) add(sx * 7.5, z, 1.12, 'cypress');
     for (let z = -738; z >= -880; z -= 22) for (const sx of [-1, 1]) {
@@ -436,13 +453,13 @@ export class City {
         st.push({ x: x + (alongX ? o : 0) - Math.sin(heading) * 0.12, z: z + (alongX ? 0 : o) - Math.cos(heading) * 0.12, heading, pose: 'sit' });
       }
     };
-    const group = (x: number, z: number, n: number, r = 0.62) => {
+    const group = (x: number, z: number, n: number, r = 0.62, y = 0) => {
       const a0 = rnd() * Math.PI * 2;
       for (let k = 0; k < n; k++) {
         const a = a0 + (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
         const px = x + Math.sin(a) * r;
         const pz = z + Math.cos(a) * r;
-        st.push({ x: px, z: pz, heading: Math.atan2(x - px, z - pz) + (rnd() - 0.5) * 0.3, pose: 'stand' });
+        st.push({ x: px, z: pz, y, heading: Math.atan2(x - px, z - pz) + (rnd() - 0.5) * 0.3, pose: 'stand' });
       }
     };
     // the Meridian benches face the wall
@@ -462,8 +479,38 @@ export class City {
     group(3.2, -812, 2, 0.5);
     group(1.6, -906, 2, 0.5);
     st.push({ x: 2.6, z: -1006, heading: Math.PI, pose: 'stand' }); // alone, facing the museum
+    // inside the Javits atrium and on its roof: people placed in the building's own frame
+    let extra = 0;
+    const jav = this.landmarks.get('javits')?.frame;
+    if (jav) {
+      const W = (x: number, z: number) => new Vector3(x, 0, z).applyMatrix4(jav.matrixWorld);
+      const walk = (ax: number, az: number, bx: number, bz: number, y: number) => {
+        const a = W(ax, az);
+        const c = W(bx, bz);
+        walks.push({ a: [a.x, a.z], b: [c.x, c.z], y });
+        extra += 2;
+      };
+      walk(66, 117, -8, 104, 0.08);
+      walk(74, 92, 10, 110, 0.08);
+      walk(-12, 90, 58, 90, 9);
+      walk(-12, 89, 50, 89, 18.5);
+      walk(-60, 62, 60, 62, 40.12);
+      walk(-30, 12, 40, 12, 40.12);
+      const at = (x: number, z: number, n: number, y: number) => {
+        const v = W(x, z);
+        group(v.x, v.z, n, 0.6, y);
+      };
+      at(50, 108, 3, 0.08);
+      at(20, 100, 2, 0.08);
+      at(30, 92, 2, 9);
+      at(10, 90, 3, 18.5);
+      at(-20, 30, 4, 40.2);
+      at(0, 28, 2, 40.2);
+      at(14, 34, 3, 40.2);
+      at(-48, 52, 2, 40.12);
+    }
     this.group.add(b.build('benches', { cast: true, receive: true }));
-    this.people = new People(this.scene, walks, st, this.q.figures);
+    this.people = new People(this.scene, walks, st, this.q.figures + extra);
   }
 
   // ---------------------------------------------------------------- frame update

@@ -149,10 +149,14 @@ export class CameraRig {
   }
 
   /** Approach a project: an eased flight to a viewpoint, then free looking around it. */
-  focus(pos: Vector3, target: Vector3, done?: () => void): void {
+  focus(pos: Vector3, target: Vector3, done?: () => void, instant = false): void {
     const dir = this.tmp.copy(target).sub(pos);
     const baseYaw = Math.atan2(-dir.x, -dir.z);
     const basePitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+    if (instant) {
+      this.camera.position.copy(pos);
+      this.camera.quaternion.copy(this.quatFor(baseYaw, basePitch));
+    }
     this.flyTo({ pos: pos.clone(), quat: this.quatFor(baseYaw, basePitch) }, () => {
       this.mode = 'focus';
       this.focusPose = { pos: pos.clone(), baseYaw, basePitch };

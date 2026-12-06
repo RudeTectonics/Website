@@ -48,7 +48,7 @@ function fallback(message: string): void {
   ui.replaceChildren();
   const noop = () => {};
   const shell = new Shell({
-    enter: noop, skip: noop, openProject: noop, approach: noop, travelToChapter: noop, travelToProgress: noop,
+    enter: noop, skip: noop, openProject: noop, approach: noop, visit: noop, travelToChapter: noop, travelToProgress: noop,
     takeLane: noop, returnToBoulevard: noop, leaveFocus: noop, toggleSound: noop, setLevel: noop, setCaptions: noop,
     setReducedMotion: noop, setQuality: noop, replayIntro: noop, overlayChanged: noop,
     getSettings: () => ({ levels: {}, captions: true, reduced: false, quality: 'auto' }),

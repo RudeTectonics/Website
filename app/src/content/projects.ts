@@ -1,5 +1,6 @@
 import type { GeneratorName } from '../architecture/registry';
 import type { ChapterId, RouteId } from '../city/masterplan';
+import PORTFOLIO from './portfolio.json';
 
 /**
  * PROJECT DATA — the content of the city.
@@ -12,9 +13,49 @@ import type { ChapterId, RouteId } from '../city/masterplan';
  *   'site'        — PARALLAX's own architecture of the digital city (wall, threshold, museum)
  *   'placeholder' — stand-in study; the interface labels it as such
  *   'approved'    — owner-approved real project content
+ *   'professional'— a real project from the architect's portfolio, shown as an approximate reconstruction;
+ *                   its facts come from content/portfolio.json and await the architect's approval
+ *   'approved'    — owner-approved real project content
  *   'draft'       — AI- or work-in-progress content; excluded from production builds
  */
-export type ProjectStatus = 'site' | 'placeholder' | 'approved' | 'draft';
+export type ProjectStatus = 'site' | 'placeholder' | 'professional' | 'approved' | 'draft';
+
+/** One record of the normalised portfolio registry (content/portfolio.json). */
+export interface PortfolioRecord {
+  id: string;
+  name: string;
+  location: string;
+  typology: string;
+  status: string;
+  area?: string;
+  value?: string;
+  completion?: string;
+  certifications?: string[];
+  description?: string;
+  responsibilities?: string[];
+  teamCredits?: string[];
+  sources?: string[];
+  facts?: string[];
+  modelingStatus?: string;
+  publication?: string;
+  verification?: string;
+  discrepancies?: string[];
+}
+
+export const PORTFOLIO_RECORDS = PORTFOLIO as PortfolioRecord[];
+export const portfolioById = (id: string) => PORTFOLIO_RECORDS.find((r) => r.id === id);
+
+/** A named place to stand: in the building's local frame (metres, +Z = principal façade). */
+export interface Viewpoint {
+  id: string;
+  name: string;
+  kind: 'exterior' | 'interior' | 'rooftop';
+  pos: readonly [number, number, number];
+  target: readonly [number, number, number];
+  /** honest state of the environment at this viewpoint */
+  completeness: 'complete' | 'partial';
+  note?: string;
+}
 
 export type MediaKind = 'rendering' | 'drawing' | 'diagram' | 'material' | 'photograph' | 'interior';
 
@@ -53,6 +94,16 @@ export interface Project {
   model?: string;
   /** interior experience available? (Phase 3+) */
   interior?: boolean;
+  /** professional projects: the portfolio record that supplies the facts shown */
+  portfolioId?: string;
+  /** world-space rectangle [x0, z0, x1, z1] kept clear of the generic city fabric */
+  reserve?: [number, number, number, number];
+  /** named viewpoints (exterior approach, interiors, roof) */
+  viewpoints?: Viewpoint[];
+  /** shown with the project: how the representation relates to the real building */
+  disclosure?: string;
+  /** loading priority: 'eager' builds with the city; 'near' only when the visitor approaches (GLB) */
+  loading?: 'eager' | 'near';
   info: ProjectInfo;
 }
 
@@ -117,10 +168,39 @@ export const PROJECTS: Project[] = [
   { id: 'arcade-east-2', status: 'placeholder', source: 'prototype', chapter: 'arcade', route: 'boulevard', parcel: 'ARC-E2', generator: 'arcadeBlock', params: { height: 46 }, info: ph('Arcade Study III', 'Mixed-use · retail and residential', 'The colonnade turns the corner into the Residential Lane.') },
   // ------------------------------------------------------------ forum
   { id: 'canopy', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', generator: 'canopy', params: { span: 44, ribs: 13 }, place: { x: 0, z: -556 }, sign: [-16, -514], info: ph('Canopy Study', 'Public plaza · structure', 'Thirteen white ribs span the boulevard, leaning in turn like vertebrae. The canopy marks the entrance to the civic forum.') },
-  { id: 'hall', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', parcel: 'FOR-W1', generator: 'culturalHall', interior: true, info: ph('Hall Study', 'Cultural institution', 'A monumental concrete room on a travertine plinth. A long eye-level window runs around its base, and north light falls from monitors on the roof.') },
+  // Phase 1.1 pilot: the first professional project. It takes the Forum's west side, where the Hall
+  // and Drum studies stood (both retired from the plan; see PROJECT_STATUS.md).
+  {
+    id: 'javits',
+    status: 'professional',
+    source: 'owner',
+    chapter: 'forum',
+    route: 'boulevard',
+    parcel: 'FOR-JAV',
+    generator: 'javitsExpansion',
+    portfolioId: 'javits',
+    reserve: [-280, -735, -32, -565],
+    loading: 'eager',
+    interior: true,
+    disclosure:
+      'Approximate reconstruction for visualisation, placed in the fictional city of PARALLAX. It is not an as-built model: massing, structure and façades were estimated from the architect’s portfolio photographs and section and from public descriptions. Interiors are simplified.',
+    viewpoints: [
+      { id: 'exterior', name: 'Exterior', kind: 'exterior', pos: [18, 1.68, 166], target: [62, 21, 120], completeness: 'complete', note: 'The glass corner volume and the entrance canopy, seen from the boulevard.' },
+      { id: 'atrium', name: 'Atrium', kind: 'interior', pos: [70, 1.68, 114], target: [0, 17, 92], completeness: 'partial', note: 'Simplified interior: terraces, escalators and roof trusses; finishes and furniture are schematic.' },
+      { id: 'rooftop', name: 'Rooftop', kind: 'rooftop', pos: [56, 41.68, 76], target: [-4, 43, 30], completeness: 'partial', note: 'Schematic layout of the pavilion, terrace, green roof and farm.' },
+    ],
+    info: {
+      name: 'Jacob K. Javits Convention Center Expansion',
+      typology: 'Convention and exhibition center',
+      location: 'New York, NY (Hudson Yards, Manhattan)',
+      media: [
+        { kind: 'photograph', caption: 'Approved project photographs to be supplied' },
+        { kind: 'drawing', caption: 'Approved drawings to be supplied' },
+      ],
+    },
+  },
   { id: 'sculpture-field', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', parcel: 'FOR-E1', generator: 'sculptureField', info: ph('Sculpture Field', 'Sculptural installation', 'Fifteen identical concrete boxes, each divided differently: repetition, variation and the space between.') },
   { id: 'perspective', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', parcel: 'FOR-E2', generator: 'perspectivePavilion', info: ph('Perspective Pavilion', 'Experimental architecture', 'Stairs on three planes of gravity inside an open white frame, where the viewer’s perspective becomes the material.') },
-  { id: 'drum', status: 'placeholder', source: 'prototype', chapter: 'forum', route: 'boulevard', parcel: 'FOR-W2', generator: 'drumPavilion', params: { radius: 17 }, info: ph('Drum Study', 'Cultural pavilion', 'A concrete drum carved by tall openings, with an oculus at its centre: a room for gathering beneath the turning light.') },
   // ------------------------------------------------------------ residential lane
   { id: 'house-horizontal', status: 'placeholder', source: 'prototype', chapter: 'residential', route: 'residential', parcel: 'RES-N1', generator: 'houseCantilever', info: ph('House Study I', 'Single-family house', 'A stone hearth anchors long horizontal planes that cantilever toward the garden.') },
   { id: 'house-courtyard', status: 'placeholder', source: 'prototype', chapter: 'residential', route: 'residential', parcel: 'RES-S1', generator: 'houseCourtyard', info: ph('House Study II', 'Courtyard house', 'A blank concrete wall faces the lane, and light is gathered into a court within.') },

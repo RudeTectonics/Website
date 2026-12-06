@@ -11,7 +11,8 @@ import { City, type Landmark } from '../city/City';
 import { CHAPTERS, chapterAt, ROUTES, sAtZ, type ChapterId, type RouteId } from '../city/masterplan';
 import { CameraRig } from '../camera/CameraRig';
 import { Input } from '../camera/Input';
-import { OpeningSequence } from '../camera/OpeningSequence';
+import { DRAW_ORIGIN, OpeningSequence } from '../camera/OpeningSequence';
+import { Wireframe } from '../city/wireframe';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Shell, type LabelView } from '../ui/Shell';
 import { projectById } from '../content/projects';
@@ -44,6 +45,8 @@ export class Experience {
   private fadeOverride: { from: number; to: number; t: number; dur: number; then?: () => void } | null = null;
   private fade = 0;
   private revealed = false;
+  private wire: Wireframe | null = null;
+  private currentViewpoint: { kind: string } | null = null;
   private raycaster = new Raycaster();
   private ndc = new Vector2();
   private v = new Vector3();
@@ -70,6 +73,7 @@ export class Experience {
       skip: () => this.skipOpening(),
       openProject: (id) => this.openProject(id),
       approach: (id) => this.approach(id),
+      visit: (id, vp) => this.visit(id, vp),
       travelToChapter: (id) => this.travelToChapter(id),
       travelToProgress: (p) => this.travel('boulevard', p * this.rig.routes.boulevard.length),
       takeLane: () => this.takeLane(),
@@ -132,8 +136,12 @@ export class Experience {
     await this.lib.build(this.pipeline.quality, P(0, 0.55));
     await this.city.build(P(0.55, 0.92));
     this.resize();
+    // the drawn city of the opening: edges of the architecture around the wall and the threshold
+    this.wire = new Wireframe(this.city.group, new Vector3(0, 0, -45), 140);
+    this.scene.add(this.wire.lines);
     // place the camera at the first frame of the opening and compile every shader now
-    this.opening.update(0, this.rig.camera);
+    this.opening = new OpeningSequence(this.rig.reducedMotion);
+    this.opening.update(0, this.rig.camera, this.baseFov());
     this.tod.setElevation(DUSK_JOURNEY[0][1]);
     await this.tod.loadHdri();
     this.tod.followShadow(new Vector3(-16, 0, -10), 40);
@@ -186,7 +194,9 @@ export class Experience {
     } catch {
       /* storage unavailable */
     }
-    const startS = DEBUG.at !== null ? clamp(DEBUG.at, 0, 1) * this.rig.routes.boulevard.length : sAtZ(-40);
+    this.wire?.set(DRAW_ORIGIN, 0, 0, 0);
+    this.rig.resize(this.rig.camera.aspect);
+    const startS = DEBUG.at !== null ? clamp(DEBUG.at, 0, 1) * this.rig.routes.boulevard.length : sAtZ(this.opening.handoff.z);
     this.rig.placeOnRoute('boulevard', startS);
     if (DEBUG.at === null) this.rig.adoptCurrentView();
     this.tod.ambientScale = 1;
@@ -199,11 +209,15 @@ export class Experience {
   private replayIntro(): void {
     this.shell.closeProject();
     this.shell.hideHud();
-    this.opening = new OpeningSequence();
+    this.opening = new OpeningSequence(this.rig.reducedMotion);
     this.rig.mode = 'scripted';
     this.revealed = false;
     this.state = 'opening';
     if (this.soundOn) this.audio.playNarration('opening');
+  }
+
+  private baseFov(): number {
+    return this.rig.fovFor(this.rig.camera.aspect);
   }
 
   // ------------------------------------------------------------------ navigation
@@ -268,7 +282,24 @@ export class Experience {
     else go();
   }
 
+  /** Go to one of a project's named viewpoints. Interiors and roofs are reached by a cut through
+   * darkness (a flight would pass through walls); exterior views by the usual eased flight. */
+  private visit(id: string, viewpoint: string): void {
+    const lm = this.city.landmarks.get(id);
+    const vp = lm?.viewpoints?.find((v) => v.id === viewpoint);
+    if (!lm || !vp) return;
+    if (this.rig.mode !== 'focus') this.stash = { route: this.rig.routeId, s: this.rig.s.value };
+    const inside = vp.kind !== 'exterior' || this.currentViewpoint?.kind === 'interior' || this.currentViewpoint?.kind === 'rooftop';
+    this.currentViewpoint = vp;
+    const arrive = () => {
+      if (vp.completeness === 'partial' && vp.note) this.shell.notice(vp.note, 7000);
+    };
+    if (inside || this.reduced) this.cut(() => this.rig.focus(vp.pos, vp.target, arrive, true));
+    else this.rig.focus(vp.pos, vp.target, arrive);
+  }
+
   private leaveFocus(): void {
+    this.currentViewpoint = null;
     const st = this.stash ?? { route: this.rig.routeId, s: this.rig.s.value };
     this.stash = null;
     this.shell.closeProject();
@@ -392,15 +423,20 @@ export class Experience {
     let elevation: number;
 
     if (this.state === 'opening') {
-      const st = this.opening.update(dt, cam);
+      const st = this.opening.update(dt, cam, this.baseFov());
       fade = st.fade;
       elevation = st.elevation;
       this.tod.ambientScale = st.ambient;
       this.tod.exposureScale = st.exposure;
       this.pipeline.grade.uniforms.letterbox.value = st.letterbox;
-      bladeStrength = (1 - smoothstep(16, 30, this.opening.time)) * smoothstep(3, 8, this.opening.time);
+      bladeStrength = st.blade;
+      if (this.wire) {
+        // lines of light: constant on screen while the eye adapts, so compensate the exposure
+        const exp = Math.max(0.02, this.tod.exposure * st.exposure);
+        this.wire.set(DRAW_ORIGIN, st.drawFront, (st.draw * 0.9) / exp, 1);
+      }
       this.shell.opening(st.title, this.opening.time > 1.5 && !st.done);
-      if (!this.revealed && this.opening.time > 4.2) {
+      if (!this.revealed && this.opening.time > 6.5) {
         this.revealed = true;
         this.audio.revealTone();
       }
@@ -412,6 +448,8 @@ export class Experience {
       const onLane = cam.position.x > 24 && cam.position.z < -380 && cam.position.z > -480;
       const s = onLane ? LANE_JUNCTION_S : clamp(sAtZ(cam.position.z), 0, this.rig.routes.boulevard.length);
       elevation = piecewise(DUSK_JOURNEY, s / this.rig.routes.boulevard.length);
+      // at the wall, the low sun still threads the slit
+      bladeStrength = 0.7 * smoothstep(3.5, 5, elevation) * (1 - smoothstep(60, 110, Math.abs(cam.position.z + 8)));
     }
 
     if (this.fadeOverride) {

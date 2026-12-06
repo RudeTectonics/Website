@@ -110,7 +110,7 @@ export interface InteriorOptions {
   floor: number;
   /** apparent room depth behind the glass (m) */
   depth?: number;
-  /** façade texture tile (m) — converts metres to UV */
+  /** façade texture tile (m); kept for callers, the room is traced in metres */
   tile: [number, number];
   seed?: number;
 }
@@ -123,7 +123,6 @@ export function interiorDepth(mat: MeshStandardMaterial, o: InteriorOptions): vo
   const bay = o.bay.toFixed(3);
   const floor = o.floor.toFixed(3);
   const depth = (o.depth ?? 4.5).toFixed(3);
-  const tile = `vec2(${o.tile[0].toFixed(3)}, ${o.tile[1].toFixed(3)})`;
   const seed = (o.seed ?? 1).toFixed(1);
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
@@ -134,28 +133,46 @@ export function interiorDepth(mat: MeshStandardMaterial, o: InteriorOptions): vo
       `#ifdef USE_EMISSIVEMAP
       {
         ${FACE_UV}
+        // interior mapping: trace the view ray into a box room behind each window
         vec3 pxV = normalize(vPxView);
         vec3 pxNn = normalize(vPxN);
-        float pxVN = max(dot(pxV, pxNn), 0.18);
-        vec2 pxPar = vec2(dot(pxV, pxT), dot(pxV, pxB)) / pxVN;
-        vec2 pxCell = floor(pxUV / vec2(${bay}, ${floor}));
-        // tenancy zones: lights are switched by floor plate and by groups of bays, not window by window
-        vec2 pxZone = vec2(floor(pxCell.x / 5.0), pxCell.y);
-        float pxH = pxh(pxZone + ${seed}) * 0.8 + pxh(pxCell + ${seed}) * 0.2;
-        float pxH2 = pxh(pxZone * 1.37 + ${seed} + 11.0) * 0.75 + pxh(pxCell * 1.91 + ${seed}) * 0.25;
-        // interior layer pushed back into the room
-        vec2 pxUvBack = vEmissiveMapUv - pxPar * ${depth} / ${tile};
-        vec3 pxRoom = texture2D(emissiveMap, pxUvBack).rgb;
+        vec3 pxRd = -pxV;
+        float rdT = dot(pxRd, pxT);
+        float rdB = dot(pxRd, pxB);
+        float rdN = min(dot(pxRd, pxNn), -0.04);
+        vec2 pxRoom = vec2(${bay} * 3.0, ${floor});
+        vec2 pxCell = floor(pxUV / pxRoom);
+        vec2 pxLoc = pxUV - pxCell * pxRoom; // position within the room's window wall (m)
+        float tBack = ${depth} / -rdN;
+        float tSide = rdT > 0.0 ? (pxRoom.x - pxLoc.x) / rdT : -pxLoc.x / min(rdT, -1e-4);
+        float tVert = rdB > 0.0 ? (pxRoom.y - 0.35 - pxLoc.y) / rdB : (0.05 - pxLoc.y) / min(rdB, -1e-4);
+        float pxT0 = min(tBack, min(tSide, tVert));
+        vec3 pxHit = vec3(pxLoc + vec2(rdT, rdB) * pxT0, -rdN * pxT0); // x along façade, y up, z depth
+        float pxShade;
+        if (pxT0 == tVert && rdB > 0.0) {
+          // ceiling: linear fittings every 2.4 m of depth
+          pxShade = 0.55 + 1.6 * smoothstep(0.82, 0.97, 1.0 - abs(fract(pxHit.z / 2.4) - 0.5) * 2.0);
+        } else if (pxT0 == tVert) {
+          // floor: pools of light under the fittings, darker toward the window
+          pxShade = 0.22 + 0.25 * smoothstep(0.0, ${depth}, pxHit.z);
+        } else if (pxT0 == tBack) {
+          // back wall: lit from above, furniture line below
+          pxShade = mix(0.3, 0.62, smoothstep(0.6, 2.2, pxHit.y));
+        } else {
+          pxShade = 0.32 + 0.1 * smoothstep(0.0, ${depth}, pxHit.z);
+        }
+        pxShade *= exp(-pxHit.z * 0.05);
+        // tenancy zones: lights are switched by floor plate and groups of rooms, not room by room
+        vec2 pxZone = vec2(floor(pxCell.x / 4.0), pxCell.y);
+        float pxH = pxh(pxZone + ${seed}) * 0.85 + pxh(pxCell + ${seed}) * 0.15;
+        float pxH2 = pxh(pxZone * 1.37 + ${seed} + 11.0) * 0.7 + pxh(pxCell * 1.91 + ${seed}) * 0.3;
+        // the glass frame stays where it is: light only where the pane itself is open
         vec3 pxNear = texture2D(emissiveMap, vEmissiveMapUv).rgb;
-        // the glass frame stays where it is: only light where the pane itself is open
         float pxPane = smoothstep(0.0, 0.03, max(pxNear.r, max(pxNear.g, pxNear.b)));
-        vec3 pxLit = max(pxRoom, pxNear * 0.3) * pxPane;
-        // per-room level and colour temperature (≈2700–3500 K)
-        float pxLevel = pxH < 0.22 ? 0.03 : mix(0.4, 1.3, pxH2);
+        // occupancy: about 60 % of rooms lit at dusk, each with its own level and colour temperature (≈2700–3500 K)
+        float pxLevel = pxH < 0.38 ? 0.05 : mix(0.4, 1.1, pxH2);
         vec3 pxTint = mix(vec3(1.0, 0.70, 0.44), vec3(1.0, 0.86, 0.68), pxh(pxZone + ${seed} + 5.0));
-        // falloff toward the grazing angle: rooms darken as they recede
-        float pxFall = mix(0.55, 1.0, smoothstep(0.18, 0.7, pxVN));
-        totalEmissiveRadiance *= pxLit * pxTint * pxLevel * pxFall * 1.25;
+        totalEmissiveRadiance *= pxPane * pxShade * pxTint * pxLevel * 1.1;
       }
       #endif`,
     );

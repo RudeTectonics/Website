@@ -4,6 +4,7 @@ import type { Parcel } from '../city/masterplan';
 import * as towers from './generators/towers';
 import * as civic from './generators/civic';
 import * as houses from './generators/houses';
+import { javitsExpansion } from './generators/javits';
 
 /**
  * Generator registry. A generator turns a parcel + parameters into architecture, in the
@@ -47,6 +48,7 @@ export const GENERATORS = {
   houseCourtyard: houses.houseCourtyard,
   houseTimber: houses.houseTimber,
   houseWhite: houses.houseWhite,
+  javitsExpansion,
 } satisfies Record<string, Generator>;
 
 export type GeneratorName = keyof typeof GENERATORS;

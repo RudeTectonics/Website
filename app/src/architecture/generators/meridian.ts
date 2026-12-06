@@ -161,7 +161,7 @@ function dialFace(): Mesh {
 
 /**
  * The blade of light: a faint shaft of sunlit haze through the slit, visible only while
- * the surroundings are dark and the sun is aligned with the slit (the equinox sunrise).
+ * the surroundings are dark and the sun is aligned with the slit (the equinox sunrise or sunset).
  */
 export class LightBlade {
   readonly mesh: Mesh;
@@ -172,6 +172,7 @@ export class LightBlade {
   private stripePos = new Float32Array(4 * 3);
   private stripeMat: ShaderMaterial;
   private glowMat: MeshBasicMaterial;
+  private glow!: Mesh;
 
   constructor() {
     const idx = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7];
@@ -223,19 +224,23 @@ export class LightBlade {
     glow.rotation.y = Math.PI / 2;
     glow.position.set(x - thickness / 2 + 0.02, 0.06 + (height - 0.1) / 2, slitZ);
     this.mesh.add(glow);
+    this.glow = glow;
   }
 
   /** sunDir points toward the sun; strength 0..1 */
   update(sunDir: Vector3, strength: number): void {
     const { x, thickness, height, slitZ, slitWidth } = WALL;
-    const align = Math.max(0, 1 - Math.abs(Math.atan2(sunDir.z, sunDir.x)) / (7 * DEG)); // sun due east → atan2 ≈ 0
+    // works for the equinox sunrise (sun due east) and sunset (due west): the beam leaves by the far face
+    const e = sunDir.x >= 0 ? 1 : -1;
+    const align = Math.max(0, 1 - Math.abs(Math.atan2(sunDir.z, Math.abs(sunDir.x))) / (8 * DEG));
     const s = strength * align * (sunDir.y > -0.01 ? 1 : 0);
     this.mat.uniforms.strength.value = s * 0.42;
     this.stripeMat.uniforms.strength.value = s * 5.5;
     this.glowMat.color.setRGB(1.0, 0.72, 0.45).multiplyScalar(s * 6);
     this.mesh.visible = s > 0.002;
     if (!this.mesh.visible) return;
-    const xw = x - thickness / 2;
+    const xw = x - (e * thickness) / 2;
+    this.glow.position.x = xw - e * 0.02;
     const L = 70;
     const d = new Vector3(-sunDir.x, -sunDir.y, -sunDir.z).multiplyScalar(L);
     // the sun is half a degree wide: the beam opens by ~9 mm per metre

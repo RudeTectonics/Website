@@ -182,10 +182,10 @@ export const PARCELS: Parcel[] = [
   eastParcel('ARC-E1', 'arcade', -378, 42, 72, 48, 30),
   eastParcel('ARC-E2', 'arcade', -492, 42, 84, 48, 30),
   // Forum — cultural (12–36 m band)
-  westParcel('FOR-W1', 'forum', -604, 72, 96, 36, 30),
+  // the Javits Center expansion: 240 m deep, 156 m along the boulevard (its 11th Avenue façade)
+  westParcel('FOR-JAV', 'forum', -650, 240, 156, 50, 36),
   eastParcel('FOR-E1', 'forum', -590, 72, 72, 12, 30),
   eastParcel('FOR-E2', 'forum', -690, 48, 54, 36, 30),
-  westParcel('FOR-W2', 'forum', -700, 48, 42, 36, 30),
   // Residential Lane — houses (4–12 m band)
   laneParcel('RES-N1', 78, true),
   laneParcel('RES-S1', 124, false),
