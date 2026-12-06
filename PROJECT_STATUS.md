@@ -27,6 +27,12 @@ deployed. See `PHASE_1_3_TEST_REPORT.md` and `PHASE_1_3_PRODUCTION.md`.**
 | Audio | Film soundtrack synthesised from the stroke timeline; graphite dust in the real-time opening; city ambience. No narration written. Sound only after the visitor chooses it |
 | Tests | `PHASE_1_3_TEST_REPORT.md`: functional suite, verification screenshots with Phase 1.2 comparisons, performance at three tiers |
 
+### How to preview Phase 1.3
+
+`npm install` then `npm run dev`. A private browser preview was supplied in the conversation. It is not a
+publication of the site. It ships the H.264 film only, decoded in the page because the preview host serves no
+binary files.
+
 ### Phase 1.3 known issues
 
 1. The hand is absent (see above).
