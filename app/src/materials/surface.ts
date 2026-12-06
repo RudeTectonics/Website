@@ -72,6 +72,11 @@ export interface MacroOptions {
   joint?: number;
   /** (Phase 1.3) panels laid in running bond (each row offset by half a panel) */
   running?: boolean;
+  /** (Phase 1.3) contrast kept from the photographic albedo (1 = as photographed). Some CC0 scans carry stains
+   *  far larger than their tile, which repeat as blotches on long walls; the fine grain survives at 0.3–0.5. */
+  mapContrast?: number;
+  /** mean colour of the photographic albedo (sRGB 0–1), the value the contrast is reduced toward */
+  mapMean?: [number, number, number];
 }
 
 export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}): void {
@@ -83,6 +88,11 @@ export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}):
   const foot = (o.foot ?? 0).toFixed(3);
   const joint = (o.joint ?? 0).toFixed(4);
   const running = o.running ? 1 : 0;
+  const mc = (o.mapContrast ?? 1).toFixed(2);
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const mm = (o.mapMean ?? [0.5, 0.5, 0.5]).map(lin);
+  // diffuseColor already carries the material colour, so the mean does too
+  const meanVec = `vec3(${(mm[0] * mat.color.r).toFixed(4)}, ${(mm[1] * mat.color.g).toFixed(4)}, ${(mm[2] * mat.color.b).toFixed(4)})`;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
@@ -91,6 +101,9 @@ export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}):
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        #ifdef USE_MAP
+          diffuseColor.rgb = mix(${meanVec}, diffuseColor.rgb, ${mc});
+        #endif
         ${FACE_UV}
         float pxM = pxfbm(vPxWorld.xz * 0.035 + vPxWorld.y * 0.021) - 0.5;
         float pxM2 = pxn(pxUV * 0.45 + 17.0) - 0.5;
@@ -113,7 +126,7 @@ export function macroVariation(mat: MeshStandardMaterial, o: MacroOptions = {}):
         roughnessFactor = mix(roughnessFactor, 1.0, pxJoint);`,
       );
   };
-  mat.customProgramCacheKey = () => `macro-${tone}-${rough}-${panel}-${pt}-${streaks}-${foot}-${joint}-${running}`;
+  mat.customProgramCacheKey = () => `macro-${tone}-${rough}-${panel}-${pt}-${streaks}-${foot}-${joint}-${running}-${mc}-${meanVec}`;
   mat.needsUpdate = true;
 }
 

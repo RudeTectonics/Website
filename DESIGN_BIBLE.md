@@ -388,3 +388,68 @@ realistic, rigged figures with a redistributable licence are approved (see `ASSE
 Unchanged in principle (III.6). The Javits entrance was reconstructed at the south end of the 11th Avenue frontage;
 the assumptions are documented in `ARCHITECTURAL_MODELING_STANDARD.md` §6. No other professional project is
 reconstructed until the pipeline is validated. All placeholder studies were removed.
+
+---
+
+## Part V — Phase 1.3: from imagination to reality (December 2026)
+
+The third review asked for a different idea, not only better rendering: **Imagination → Sketch → Geometry →
+Material → Reality** as the signature of PARALLAX. The visitor moves through an architect's imagination while the
+world around them becomes real. Where this part conflicts with Parts I–IV, this part wins. The production
+documentation (storyboard, pipelines, engines, licensing) is `documentation/PHASE_1_3_PRODUCTION.md`; what was
+verified is in `PHASE_1_3_TEST_REPORT.md`.
+
+### V.1 The opening (supersedes IV.4; the concrete-wall sequence is withdrawn)
+About 36 s; skippable at any moment (button, Space, Enter); replayable from Settings; muted unless sound was chosen.
+
+| Sequence | Time | What happens | Made with |
+|---|---|---|---|
+| A · The First Line | 0–4 s | Darkness; a desk-lamp light reveals a macro of a graphite point on tracing paper drawing lines that cannot yet be read | Offline film (Blender Cycles) |
+| B · Architectural Creation | 4–10 s | Three 2 s shots from different angles: a plan drawn from above, lines crossing with overshoots, the perspective sketch of a downtown tower, generated from the tower's own model | Offline film |
+| C · Drawings Become Reality | 10–15 s | The sketch, aligned to the same camera, becomes linework, white model, material study, then the rendered tower at dusk; sheets accumulate in depth | Offline film |
+| (handoff) | 15–16 s | The film simplifies to a uniform dark graphite field (#0e0d0c), which the real-time scene continues exactly | — |
+| D · Identity | +0–5 s | **P A R A L L A X** in light, widely tracked Jost; the statement in Cormorant italic beneath; fine dust on the letters | Real time |
+| E · Disintegration and reconstruction | +5–10.5 s | The letters fragment left to right into graphite dust, which drifts outward into the space of the city, then travels to the city's own edges: the dust draws the city | Real time (GPU particles) |
+| F · Revelation | +10–20 s | The drawing becomes real: a wavefront spreads from the boulevard to the horizon (white model, then materials, then light); the sky rises out of the dark; the wide view (44° lens, 40–45 % sky) descends to eye level at the head of the boulevard and opens to the walking lens | Real time |
+
+No hand is shown. The brief asked for a realistic human hand; none could be filmed, licensed or rendered credibly
+here, so the film frames the pencil point alone, as if held from outside the frame, and the hand is an outstanding
+production item (see the production document, §2). A procedural hand is forbidden.
+
+### V.2 Sketch to reality (new)
+Selected buildings exist in four states, on their own geometry, driven by the visitor's distance:
+
+1. **Imagination** — graphite lines only: the building's feature edges, each overshooting its corners like a
+   construction line, drawn from the ground up.
+2. **Development** — the surfaces appear as a white architectural model, dithered in floor by floor, with floor
+   plates and a curtain-wall module drawn into them.
+3. **Materialisation** — concrete, glass, metal, stone and timber take over from the model; reflections arrive.
+4. **Reality** — interiors light up; the lines have faded to nothing.
+
+A completed building stays complete for the visit (no flicker when stepping back and forth); replaying the opening
+returns it to its drawing. The skyline is never reduced to wireframe: only registered buildings transform. The
+Javits Center is the first. Transformation is artistic state, never a disguise for loading: a building is
+registered only once its model is loaded and its shaders compiled.
+
+### V.3 The suspended evening (supersedes IV.3)
+- One evening, held: the sun about 4° above the western ranges everywhere (4.2° at the court, 3.0° at the museum),
+  brighter than the dark-tower references, with residual daylight on every surface.
+- **The sky is photographed, not painted:** a CC0 8k panorama of heavy, textured cloud masses with the sun breaking
+  beneath them, graded in the shader (cloud bellies violet-blue, lit edges gold toward the sun, deep luminous zenith).
+  The same image lights the city.
+- The haze is directional: warm toward the sun, cool away from it, so the mountains sit in the light of the sky
+  behind them.
+- City lights are already on: interiors about 90 %, street and landscape lights about 60 %.
+
+### V.4 Materials (extends IV.6)
+- The boulevard is **large-format travertine in running bond with open joints**, as in the Salk Institute's court —
+  no longer the exposed-aggregate surface that read as asphalt.
+- Every jointed surface has anti-aliased joints in the shader, fading where they would shimmer.
+- The ordinary city is a third darker than the architecture: a grain of roofs and lit rooms, not pale boxes.
+
+### V.5 Rules for later phases
+- New transformable buildings register through `MaterializeController.register(id, root, parent, {far, near})`;
+  no project-specific animation code.
+- The particle field takes any text and any set of target points; reuse it for later moments (a project's drawing
+  set dissolving into its building) rather than writing new effects.
+- Keep the quality gate: no further professional projects until this vertical slice is accepted.

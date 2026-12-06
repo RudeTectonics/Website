@@ -5,6 +5,7 @@ import {
   MeshStandardMaterial,
   type Material,
   type Texture,
+  Vector2,
 } from 'three';
 import type { MaterialLibrary, MaterialKey } from '../materials/library';
 import { macroVariation, type MacroOptions } from '../materials/surface';
@@ -58,7 +59,8 @@ export class RoleMaterials {
     };
     const R = this.roles;
     // Salk-like cast concrete: warm grey, calm; formwork joints and tie holes are geometry
-    R.set('concrete_cast', photo('concrete_cast', 'concrete_cast', {}, { tone: 0.045, rough: 0.07, panel: [2.44, 1.22], panelTone: 0.022, streaks: 0.035, foot: 0.06 }, 'concreteSmooth'));
+    // the warm tint keeps the shaded faces from reading icy-blue under the evening sky's blue irradiance
+    R.set('concrete_cast', photo('concrete_cast', 'concrete_cast', { color: new Color(1.04, 0.97, 0.87), envMapIntensity: 0.8, normalScale: new Vector2(0.45, 0.45) }, { tone: 0.045, rough: 0.07, panel: [2.44, 1.22], panelTone: 0.022, streaks: 0.035, foot: 0.06, mapContrast: 0.35, mapMean: [0.686, 0.662, 0.615] }, 'concreteSmooth'));
     R.set('concrete_paving', photo('concrete_paving', 'concrete_paving', {}, { tone: 0.06, rough: 0.08, panel: [1.5, 1.5], panelTone: 0.04, joint: 0.01 }, 'paving'));
     R.set('travertine', photo('travertine', 'travertine', {}, { tone: 0.05, rough: 0.05, panel: [1.2, 0.6], panelTone: 0.04, joint: 0.006, running: true }, 'travertine'));
     R.set('granite_dark', photo('granite_dark', 'granite_dark', { envMapIntensity: 1.1 }, { tone: 0.05, rough: 0.08 }, 'basalt'));
@@ -178,7 +180,9 @@ export class RoleMaterials {
         .replace(
           '#include <lights_fragment_end>',
           `#include <lights_fragment_end>
-          float pxAo = clamp(vPxAO, 0.0, 1.0);
+          // the bake is per vertex on coarse meshes: at full strength it reads as triangular stains on large
+          // walls, so only part of it is kept (contact shadow in corners, not blotches)
+          float pxAo = mix(1.0, clamp(vPxAO, 0.0, 1.0), 0.4);
           reflectedLight.indirectDiffuse *= pxAo;
           reflectedLight.indirectSpecular *= mix(1.0, pxAo, 0.75);`,
         );

@@ -324,7 +324,7 @@ export class SketchLines {
     g.setAttribute('aExt', new BufferAttribute(new Float32Array(ext), 1));
     g.setAttribute('aArc', new BufferAttribute(new Float32Array(arc), 1));
     this.material = new ShaderMaterial({
-      uniforms: { uDraw: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new Vector3(0.93, 0.89, 0.82) } },
+      uniforms: { uDraw: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new Vector3(0.13, 0.125, 0.12) } },
       vertexShader: LINE_VERT,
       fragmentShader: LINE_FRAG,
       transparent: true,

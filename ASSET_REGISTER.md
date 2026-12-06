@@ -92,6 +92,31 @@ its output is not covered by the GPL), Cycles for ambient-occlusion baking and p
 The fonts are self-hosted from the build, so no request goes to any font CDN and no visitor data is shared.
 The OFL allows bundling with software. The font licence texts ship inside the npm packages.
 
+### 2.3 Third-party files added in Phase 1.3
+
+Downloaded from the publisher in this phase (dl.polyhaven.org); licence read on polyhaven.com/license (CC0 1.0).
+
+| File | Source | Authors | Licence | Use | Status |
+|---|---|---|---|---|---|
+| `app/public/env/industrial_sunset_puresky_1k.hdr` (1.2 MB) | Poly Haven, "Industrial Sunset (Pure Sky)", polyhaven.com/a/industrial_sunset_puresky | Sergej Majboroda (photography), Jarod Guest (sky edits) | CC0 1.0 | Image-based light of the suspended evening (replaces Venice Sunset at runtime) | cc0 |
+| `app/public/env/sky/sky_8k.jpg` (1.2 MB), `sky_4k.jpg` (0.35 MB) | Derived from the same asset's 8k HDR by `tools/assets/encode_sky.py` (crop −10°..+90°, Reinhard encoding, JPEG) | as above | CC0 1.0 | The visible sky (graded in the dome shader) | cc0 |
+
+`app/public/env/venice_sunset_1k.hdr` stays in the repository for the offline Blender preview and impostor scripts;
+the site no longer loads it.
+
+**Opening film** (`app/public/media/intro/`): rendered in this repository by `tools/cinematic/` from the project's own
+models (a downtown tower, the master plan) and procedural paper, graphite and pencil materials. Its third-party
+inputs, if any, are listed in `tools/cinematic/README.md` and in §2.4 below. Its soundtrack is synthesised from the
+film's own stroke timeline: no recorded sound, no music, no voice.
+
+**Typography in the opening:** Jost and Cormorant Garamond (SIL OFL 1.1, self-hosted, §2) drawn into a canvas at
+runtime.
+
+**Not used, and why:** stock footage of hands drawing (Pexels, Pixabay, Mixkit and similar) — those hosts are not
+reachable from the build environment, and their licences restrict redistribution of the files themselves, which a
+public repository would do; licensed or filmed footage needs the owner's decision (production document §2).
+Rigged realistic people — still unavailable under a redistributable licence (§3.1).
+
 ## 3. Procedural assets (generated at runtime, no files)
 
 Phase 1.2 replaced most procedural surfaces with the photographic sets above. What remains procedural:
