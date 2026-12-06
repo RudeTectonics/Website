@@ -72,11 +72,45 @@ code, and the film's soundtrack in its waveform), and real autoplay behaviour on
 All in `documentation/screenshots/phase-1-3/`. Where Phase 1.2 had the same view, a `_before_after` image places
 Phase 1.2 (left) beside Phase 1.3 (right).
 
-SCREENSHOT_TABLE
+| # | File | What it verifies | Phase 1.2 pair |
+|---|---|---|---|
+| 01 | `film_A_first_line.jpg` | A: the first line on tracing paper (film still) | — (new) |
+| 02 | `film_B_plan.jpg`, `film_B_intersection.jpg`, `film_B_tower_sketch.jpg` | B: the three 2-second drawing shots | — |
+| 03 | `film_C_sketch_to_render.jpg`, `film_C_render.jpg` | C: the drawing becoming the tower at dusk | — |
+| 04 | `04_identity.jpg` | D: P A R A L L A X and the statement | `01_intro_abstract` |
+| 05 | `05_particle_dispersion.jpg` | E: the letters dispersing into dust | — |
+| 06 | `06_particles_draw_the_city.jpg` | E: the dust drawing the city's edges | — |
+| 07 | `07_revelation.jpg`, `07b_grand_view.jpg`, `07c_descent.jpg` | F: the wavefront and the sky rising; the composed wide view (about 45 % sky); the descent | `03_revelation` |
+| 08 | `08_clouds.jpg` | The photographed sky and the low sun through the trees | — |
+| 09 | `09_skyline.jpg` | The downtown skyline from the boulevard | `05_distant_skyline` |
+| 10 | `10_hillside.jpg`, `10b_panorama.jpg` | Hillside house; the panorama over the city | `07_hillside`, `08_panorama` |
+| 11 | `11_concrete.jpg` | Cast concrete after the correction (§3.2) | `09_concrete` |
+| 12 | `12_landscape.jpg` | Planting along the boulevard | `10_landscape` |
+| 13 | `13_public_space.jpg`, `13b_boulevard.jpg` | Plaza and water; the boulevard's travertine paving | `11_plaza`, `04_projects_boulevard` |
+| 14 | `14_javits_sketch.jpg` | Javits as a graphite drawing | — |
+| 15 | `15_javits_white_model.jpg`, `15b_javits_materializing.jpg` | White model; materials arriving | — |
+| 16 | `16_javits_real.jpg` | Javits real | — |
+| 17 | `17_javits_entrance.jpg` | The entrance cube and canopy (geometry unchanged) | `12_javits_entrance` |
+| 18 | `18_navigation_flight.jpg`, `18b_navigation_approach.jpg`, `18c_navigation_arrival.jpg` | A flight to Downtown: take-off, approach, arrival (arrival captured by the functional suite at the low tier) | — |
+| 19 | `19_museum.jpg` | The museum across the still water | `13_museum` |
+
+Views 14–16 are taken from the entrance plaza with the state held by `materialize.force()`; in the walk the same
+states follow from distance.
 
 ### 3.1 What the screenshots show
 
-FINDINGS
+- **Better than Phase 1.2:** the evening is brighter and warmer, with real clouds (08, 09, 13b); the paving reads as
+  stone slabs instead of a grey field (13b); the concrete no longer shows stains (11); the opening now tells one
+  story from line to city (01–07), and the wide view gives the skyline presence (07b).
+- **The sketch-to-reality states read clearly** (14–16): graphite lines, a white model, then glass and panels.
+- **Still short of the target:**
+  - Shaded concrete keeps a cool blue cast from the sky light (11).
+  - The plaza in front of Javits is a large plain surface; the composition of 14–16 is mostly paving.
+  - Downtown infill blocks are procedural grids, visible in 18b.
+  - Middle-distance trees read as clusters; the hillside shrubs as dark dots (10, 19).
+  - The particle drawing of the city (06) is faint at this exposure.
+  - The 1280 × 720 software renders have no anti-aliasing beyond the tier's settings, so edges are harsher than on
+    a GPU.
 
 ### 3.2 Corrected during verification
 
