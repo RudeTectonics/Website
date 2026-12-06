@@ -13,6 +13,18 @@ deployed. See `PHASE_1_3_TEST_REPORT.md` and `PHASE_1_3_PRODUCTION.md`.**
 | DNS, GitHub Pages settings, deployment workflows | Not touched; the deploy template stays inactive |
 | Last updated | December 2026 |
 
+## Current direction (December 2026)
+
+Development of the procedural real-time city is **suspended**, including city expansion and cinematic work. The
+technical audit found that the realism ceiling comes from scripted massing models and real-time lighting without
+global illumination. A hybrid photorealistic pipeline is being investigated instead: Blender Cycles on a rented
+cloud GPU, producing pre-rendered panoramas and transition films for a Three.js viewer on GitHub Pages. See
+`PHOTOREAL_PIPELINE_FEASIBILITY.md`.
+
+Nothing in that study is implemented yet. The next step is a proof of concept: one plaza at sunset. It needs your
+authorisation for a GPU rental account and a spending cap, and your approval of a benchmark still image before any
+web work.
+
 ## Phase 1.3 summary
 
 | Workstream | State |
