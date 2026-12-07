@@ -182,7 +182,8 @@ draw calls per frame (all passes), at 11.1 s per frame on SwiftShader; it loads 
 the 880M is unlikely without further reductions; this is a judgement, not a measurement.
 
 **Fixed in this phase:** the basin mirror (it had been drawn as a 2 m square at the origin), a bloom that veiled the
-frame and read as a glowing sphere around the sun, and over-bright interiors (exposure matched to Cycles; the
+frame and read as a glowing sphere around the sun, see-through museum wings (inward-wound faces were culled; opaque
+materials are now two-sided), and over-bright interiors (exposure matched to Cycles; the
 environment light is cut indoors).
 
 **What the real-time frame lacks** next to Cycles:

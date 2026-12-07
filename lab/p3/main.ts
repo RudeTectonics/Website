@@ -144,7 +144,10 @@ function build(r: Recipe, name: string, info: SceneInfo): THREE.Material {
   }
   const P = (r.coat ?? 0) > 0 ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const c = r.tex ? (r.tint ?? [1, 1, 1]) : (r.color ?? [0.6, 0.6, 0.6]);
-  const m = new P({ name, color: new THREE.Color(c[0], c[1], c[2]), roughness: r.roughness ?? 0.6, metalness: r.metalness ?? 0 });
+  // Two-sided like Cycles: some generated meshes (SDF shells, extruded profiles) are wound inward, and culling their
+  // back faces made the museum wings see-through.
+  const m = new P({ name, color: new THREE.Color(c[0], c[1], c[2]), roughness: r.roughness ?? 0.6, metalness: r.metalness ?? 0,
+    side: THREE.DoubleSide });
   if (m instanceof THREE.MeshPhysicalMaterial) { m.clearcoat = r.coat ?? 0; m.clearcoatRoughness = 0.15; }
   const maps = r.tex ? info.textures[r.tex] : undefined;
   const sc = r.scale ?? 2;

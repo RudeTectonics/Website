@@ -70,13 +70,14 @@ meshes, levels of detail for the towers, a lighter transmission pass). This is a
    pixels in both images.
 2. **The sun and the basin now behave.** The visible sun is the photographed sun in the atrium, with a small glow
    and one reflection in the basin. An earlier build had a large bloom around the sun that veiled the whole frame;
-   it read as a glowing sphere and was removed by clamping before the bloom.
+   it read as a glowing sphere and was removed by clamping before the bloom. Another build drew the museum wings
+   see-through: some generated meshes are wound inward, and their outer faces were culled. All opaque materials are
+   now two-sided, as in Cycles.
 3. **The real-time frame is flatter and brighter than Cycles.** The causes:
    - no bounce light, so faces in shadow are lit only by the environment map;
    - no ambient occlusion, so corners, the undersides of the wings and the tree canopies lack depth;
    - shadows are hard, from one 4096² map;
-   - fog in place of the height-dependent aerial perspective;
-   - the museum shell reads beige rather than white in its own shadow.
+   - fog in place of the height-dependent aerial perspective.
 4. **Interiors are the weakest.** Even with the indoor cut, the atrium and the ramp are flat. A real-time interior
    needs a light-map bake (the sun does not move in these scenes) or light probes, and screen-space ambient
    occlusion.
