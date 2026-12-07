@@ -176,7 +176,7 @@ what this composition looks like at this hour.
 - **Shadows:** a 4096² shadow map.
 
 **Measured:** only on SwiftShader (software WebGL on the CPU). The hero view H1 draws 52.3 M triangles in 5,952
-draw calls per frame (all passes), at 11.1 s per frame on SwiftShader; it loads in 0.6–0.75 s from a local server
+draw calls per frame (all passes), at 11.3 s per frame on SwiftShader; it loads in 0.64–0.77 s from a local server
 (37 MB of files). During this phase the frame went from 416 M to 52.3 M triangles. See `BLENDER_VS_THREEJS.md`.
 **Not measured:** any GPU. The Radeon 880M procedure is in `REALTIME_TEST_PROCEDURE.md`. At these counts 60 fps on
 the 880M is unlikely without further reductions; this is a judgement, not a measurement.
