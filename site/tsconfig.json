@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["src", "../vite.site.config.ts", "../app/src/audio", "../app/src/content", "../app/src/core/math.ts"]
+}

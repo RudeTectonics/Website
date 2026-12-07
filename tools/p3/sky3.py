@@ -151,7 +151,7 @@ def build(path, strength=1.0, sun_mult=1.0, sun_el=None, warm=(1.0, 1.0, 1.0), l
     Elum = float(E @ np.array([0.2126, 0.7152, 0.0722]))
     col = E / max(E.max(), 1e-9)
     sl = bpy.data.lights.new("sun", "SUN")
-    sl.energy = Elum * strength * sun_mult
+    sl.energy = Elum * strength * sun_mult if el > 0.0 else 0.0     # twilight: the sun is below the horizon
     sl.color = tuple(float(c) for c in col)
     sl.angle = math.radians(lamp_angle)
     so = bpy.data.objects.new("sun", sl)
@@ -175,5 +175,6 @@ SKIES = {
     "qwantani": ("../../city2/assets/src/qwantani_sunset_puresky_4k.hdr", 1.0, (1.0, 1.0, 1.0)),
     "qwantani_low": ("../../city2/assets/src/qwantani_sunset_puresky_4k.hdr", 1.0, (1.0, 1.0, 1.0), 2.1),
     "ES032B_low": ("x4/EveningSkyHDRI032B_4K_HDR.exr", 1.0, (1.0, 1.0, 1.0), 2.1),
+    "qwantani_twilight": ("../../city2/assets/src/qwantani_sunset_puresky_4k.hdr", 1.0, (1.0, 1.0, 1.0), -2.5),
     "belfast": ("../../city2/assets/src/belfast_sunset_puresky_4k.hdr", 1.0, (1.0, 1.0, 1.0)),
 }

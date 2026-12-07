@@ -20,7 +20,7 @@ import zipfile
 
 TEXTURES = ["Asphalt031", "Concrete031", "Concrete034", "Granite005A", "Metal009", "Metal049A", "PavingStones128",
             "Plaster001", "Rock051", "Rock058", "Tiles139", "Travertine001", "Travertine009", "Wood066",
-            "WoodFloor051"]
+            "WoodFloor051", "Grass004", "Gravel022", "Ground037"]
 SKIES = ["EveningSkyHDRI032B", "EveningSkyHDRI037B", "EveningSkyHDRI040B"]
 API = "https://ambientcg.com/api/v2/full_json?id={id}&include=downloadData"
 UA = {"User-Agent": "asset-fetch/1.0"}

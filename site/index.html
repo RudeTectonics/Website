@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>PARALLAX — architecture</title>
+  <meta name="description" content="An architectural portfolio set in a precinct of glass volumes at twilight." />
+  <meta name="theme-color" content="#0b0f16" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0f16'/%3E%3Crect x='7' y='12' width='18' height='9' fill='none' stroke='%23e9d8bd' stroke-width='1.5'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <!-- loading -->
+  <div id="loader" role="status" aria-live="polite">
+    <div class="wordmark" data-brand></div>
+    <div class="bar"><span id="loadbar"></span></div>
+    <p id="loadtext">Loading the precinct…</p>
+  </div>
+
+  <!-- opening titles -->
+  <div id="titles" aria-live="polite">
+    <h1 class="wordmark big" data-brand></h1>
+    <p class="quote" id="quote"></p>
+  </div>
+  <button id="skip" class="ghost" hidden>Skip intro</button>
+
+  <!-- chrome -->
+  <header id="chrome" hidden>
+    <button class="wordmark small" data-brand id="home" aria-label="Back to the arrival"></button>
+    <nav aria-label="Sections">
+      <button data-open="work">Selected Work</button>
+      <button data-open="art">Art &amp; Objects</button>
+      <button data-open="about">About</button>
+      <button id="sound" aria-pressed="false" title="Sound is off until you turn it on">Sound off</button>
+      <button id="textmode">Text version</button>
+    </nav>
+  </header>
+
+  <footer id="stations" hidden>
+    <button id="prev" aria-label="Previous place">‹</button>
+    <ol id="dots" aria-label="Places"></ol>
+    <button id="next" aria-label="Next place">›</button>
+    <p id="caption"></p>
+  </footer>
+  <p id="hint" hidden>Drag to look · W A S D to walk · 1–7 or ‹ › to move between places</p>
+
+  <!-- panels -->
+  <aside id="panel" hidden aria-modal="false" role="dialog" aria-labelledby="panel-title">
+    <button class="close" id="panel-close" aria-label="Close">×</button>
+    <div id="panel-body"></div>
+  </aside>
+
+  <!-- text version (also the fallback when WebGL is not available) -->
+  <main id="text" hidden></main>
+
+  <noscript>
+    <p class="noscript">This site is a 3D walk through an architectural precinct and needs JavaScript. A text version is
+      shown when JavaScript is on but 3D is not available.</p>
+  </noscript>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
