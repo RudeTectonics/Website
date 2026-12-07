@@ -32,7 +32,28 @@ All real-time figures are from **SwiftShader**, a software WebGL that runs on th
 and that it works. They do **not** show the frame rate on a GPU. The Radeon 880M has not been tested; the procedure
 is in `REALTIME_TEST_PROCEDURE.md`.
 
-MEASUREMENTS_TABLE
+Real-time page at 1280 × 720, pixel ratio 1, served from a local server. "Triangles" and "draw calls" count every
+pass of one frame: shadow map, basin mirror, transmission, main and post. The frame time was measured on H1 only
+(`bench=8`, the median and 90th percentile of 8 frames); the other views were captured as single frames.
+
+| View | Load (ms) | Draw calls | Triangles per frame | Mean pixel difference vs Cycles (0–255) | Mean brightness, Cycles / three.js |
+|---|---|---|---|---|---|
+| H1 | 608 | 5,952 | 52.3 M | 40.0 | 112 / 139 |
+| H2 | 753 | 6,478 | 51.8 M | 48.5 | 94 / 131 |
+| H3 | 644 | 5,134 | 52.3 M | 37.0 | 113 / 139 |
+| atrium | 711 | 7,120 | 23.5 M | 23.9 | 60 / 81 |
+| ramp | 697 | 3,336 | 14.7 M | 30.1 | 62 / 87 |
+| aerial | 668 | 2,630 | 44.4 M | — | — |
+
+| | Cycles (CPU, this container) | three.js (SwiftShader, this container) |
+|---|---|---|
+| Time per frame, H1 | 163–186 s render at 1600 × 900 and 48 samples (adaptive, denoised), plus a separate position pass and the develop step | 11.1 s median, 23.0 s at the 90th percentile, at 1280 × 720. A GPU is many times faster, but that was **not measured** |
+| Download | — | 37 MB: GLB 18.4 MB, sky images 10.2 MB, plant prototypes 3.8 MB, textures 3.9 MB, JavaScript 0.69 MB (175 kB gzipped) |
+| Load | — | 0.6–0.75 s from the page start to the first frame, from a local server (download time not included) |
+
+The 880M target is 60 fps (16.7 ms per frame). With about 52 M triangles and 6,000 draw calls per frame in the hero
+views, that target is unlikely without the reductions listed under "What the comparison shows" (merged static
+meshes, levels of detail for the towers, a lighter transmission pass). This is a judgement, not a measurement.
 
 **Reductions made during this phase** (hero view H1, per frame, all passes):
 
@@ -41,6 +62,7 @@ MEASUREMENTS_TABLE
 | First export | 416 M | 6,097 | 88 s (measured while renders were running) |
 | Water merged into one mirror; boulevard jacarandas substituted; shadows only from the grove and buildings | 154.6 M | 5,989 | 20.9 s |
 | Mirror only for the plaza's pools and without distant planting; far tree versions | 52.3 M | 5,952 | 11.4 s |
+| Exposure match and indoor light (no geometry change) | 52.3 M | 5,952 | 11.1 s |
 
 ## What the comparison shows
 
