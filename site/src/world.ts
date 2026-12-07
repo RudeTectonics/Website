@@ -50,7 +50,9 @@ export class World {
   far!: FarInfo;
   envTex?: THREE.Texture;
   reflectors: Reflector[] = [];
-  stats = { meshes: 0, instances: 0, triangles_exported: 0 };
+  stats: { meshes: number; instances: number; triangles_exported: number; probes?: number } = { meshes: 0, instances: 0, triangles_exported: 0 };
+  /** solid near-field meshes for walking collision (walls, glass, floors, furniture; water marks where not to step) */
+  colliders: THREE.Mesh[] = [];
   private texLoader = new THREE.TextureLoader();
   private texCache = new Map<string, THREE.Texture>();
   private farUniforms = { tFar: { value: null as THREE.Texture | null }, k: { value: 1 } };
@@ -425,6 +427,7 @@ export class World {
     const water: THREE.Mesh[] = [];
     await Promise.all(meshes.map(async (m) => {
       const name = objOf(m);
+      m.userData.obj = name;
       const rec = this.info.objects[name] ?? { role: 'std' };
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       const lm = rec.lm ? await lmTex(rec.lm) : undefined;
@@ -440,11 +443,12 @@ export class World {
         if (r.kind === 'glass') return this.glass(r, key);
         return this.std(r, key, lm, rec.lm_scale ?? 1, rec.role);
       });
-      if (out.every((x) => x === null)) { water.push(m); return; }
+      if (out.every((x) => x === null)) { m.userData.water = true; water.push(m); return; }
       m.material = Array.isArray(m.material) ? out.map((x) => x ?? new THREE.MeshBasicMaterial({ visible: false })) : out[0]!;
       if (rec.role.startsWith('glass')) m.renderOrder = rec.role === 'glass_clear' ? 2 : 0;
     }));
     this.scene.add(root);
+    this.colliders = meshes.filter((m) => !/_lum$|^L_ext_lum/.test(objOf(m)));
     this.stats.meshes = meshes.length;
     this.stats.triangles_exported = this.info.triangles;
 
@@ -522,6 +526,57 @@ export class World {
         for (const o of grass) o.visible = true;
       };
     }
+  }
+
+  /**
+   * Interior reflection probes: one cube capture from the middle of each clear-glass room (gallery, upper room, link),
+   * filtered for roughness, used for the specular reflections of that room's own surfaces. The polished floors then
+   * reflect the ceiling, the light strips and the walls, as in the Cycles stills, instead of the outdoor panorama.
+   * Rendered once at load (6 faces + filtering per room).
+   */
+  bakeProbes() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const size = this.tier === 'high' ? 256 : 128;
+    for (const room of ['gallery', 'upper', 'link']) {
+      const v = this.info.volumes[room];
+      if (!v) continue;
+      const b = new THREE.Box3();
+      for (const c of v.corners) { b.expandByPoint(new THREE.Vector3(c[0], v.z[0], c[2])); b.expandByPoint(new THREE.Vector3(c[0], v.z[1], c[2])); }
+      const centre = b.getCenter(new THREE.Vector3());
+      centre.y = v.z[0] + 0.3 + 1.7;
+      const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
+      const cam = new THREE.CubeCamera(0.1, 20000, rt);
+      cam.position.copy(centre);
+      this.scene.add(cam);
+      const save = this.outside.value;
+      this.outside.value = 0.12;              // the glass seen from inside
+      cam.update(this.renderer, this.scene);
+      this.outside.value = save;
+      this.scene.remove(cam);
+      const env = pmrem.fromCubemap(rt.texture).texture;
+      rt.dispose();
+      this.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || m.userData.obj !== `L_${room}_int`) return;
+        const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => {
+          if (!(mm instanceof THREE.MeshStandardMaterial)) return mm;
+          // floors with a lacquer coat in Cycles (the timber floors) get a clear coat here, so the light strips and
+          // the ceiling show in them; other interior surfaces keep the standard model
+          const coat = /wood_floor/.test(mm.name) && this.tier === 'high';
+          let c: THREE.MeshStandardMaterial = mm.clone();
+          if (coat) { c = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(c, mm); }
+          if (c instanceof THREE.MeshPhysicalMaterial) { c.clearcoat = 0.55; c.clearcoatRoughness = 0.07; }
+          c.onBeforeCompile = mm.onBeforeCompile;
+          c.customProgramCacheKey = mm.customProgramCacheKey;
+          c.envMap = env;
+          c.envMapIntensity = 1.0;
+          return c;
+        });
+        m.material = Array.isArray(m.material) ? mats : mats[0];
+      });
+      this.stats.probes = (this.stats.probes ?? 0) + 1;
+    }
+    pmrem.dispose();
   }
 
   update(t: number, eye?: THREE.Vector3) {

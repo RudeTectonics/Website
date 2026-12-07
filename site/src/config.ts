@@ -1,15 +1,15 @@
 /**
  * Launch configuration. Everything here that a visitor reads is subject to the owner's launch approval.
  *
- * BRAND: the wordmark is not decided. The live site and the domain are PARALLAX (parallaxla.com); the repository is
- * RudeTectonics; the owner's reference concept reads "Bustamante Studio". The default stays PARALLAX until the owner
- * chooses. A preview can try another with ?brand=NAME (letters, digits, spaces, & and - only).
+ * BRAND: the working brand is RudeTectonics (the owner's directive of 7 December 2026); the final name is confirmed at
+ * launch approval. Every visible use of the name (wordmark, page title, text version) reads BRAND.wordmark, so changing it
+ * here changes the whole site. A preview can try another with ?brand=NAME (letters, digits, spaces, & and - only).
  */
 const q = new URLSearchParams(location.search);
 const brandParam = (q.get('brand') ?? '').replace(/[^A-Za-z0-9 &-]/g, '').slice(0, 32);
 
 export const BRAND = {
-  wordmark: brandParam || 'PARALLAX',
+  wordmark: brandParam || 'RudeTectonics',
   /** the person whose work the portfolio shows (from the owner's own portfolio documents) */
   person: 'Gustavo Bustamante',
   domain: 'parallaxla.com',

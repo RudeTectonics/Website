@@ -2,6 +2,77 @@
 
 Branch `claude/gracious-bell-8w3rmi`. The live site, `main`, DNS, `CNAME` and GitHub Pages settings are untouched.
 
+## Production pass, 7 December 2026
+
+Everything that needs your decision or a test is in **`LAUNCH_CHECKLIST.md`**. Money spent is in `EXPENDITURE.md`
+(**$0.43** of the authorised $5). Assets and licences are in `ASSET_REGISTER.md`.
+
+**GPU test (RunPod, RTX PRO 4500 Blackwell, $0.72/h; pod deleted).**
+- **Test A:** the same scene, camera and settings (1600 × 900, 64 samples) took 211 s on the CPU and 16.7 s on the
+  GPU, about 12.7 times faster.
+- **Test B:** 10 previews and 8 look tests, then six 4K finals (3840 × 2160, 256 samples, adaptive sampling,
+  OpenImageDenoise), each taking 97–204 s:
+  - hero entrance at dusk;
+  - museum exterior;
+  - gallery interior;
+  - blue-hour coast;
+  - the site's arrival station;
+  - the upper room.
+- The images are in `documentation/screenshots/launch/gpu/`:
+  - `gpu4k_*.jpg`: the six finals;
+  - `before_after_*.jpg`;
+  - `testA_cpu_vs_gpu.jpg`;
+  - `blender_vs_threejs_arrival.jpg`.
+- **Sky:** the clear sky was replaced by a photographed cloudy evening sky (ambientCG EveningSky 040B, CC0) through
+  `tools/launch/gpu/look.py`. The dusk version keeps the photograph's sun 0.8° above the horizon. The blue-hour version
+  puts it 1.5° below.
+- **Gallery:** the gallery is furnished with four Poly Haven CC0 sculptures on travertine plinths. It also has six
+  colour-field canvases, which are generated **placeholders**, not the owner's work. A face-index bug had put the
+  paintings on the wrong side of the canvases; it is fixed.
+
+**Site.**
+- **Collision.** Walking now stops at walls and glass, slides along them, follows floors, climbs steps up to 0.45 m
+  and never enters water. A test walks into the gallery wall and stops 0.4 m in front of it.
+- **Floors.** The interiors have reflection probes, and the gallery floor has a clear coat. The ceiling light
+  strips now reflect in the floor.
+- **Touch.** Touch screens get a walking stick (bottom left).
+- **Performance panel.** Open it with `?perf` or the **Performance** link. It shows live fps, frame time, resolution,
+  tier, draw calls, triangles, load time and GPU. **Start test** runs a 28 s tour of the seven places and reports
+  average, minimum and 1 % low fps and frame-time percentiles; **Copy results** copies the report.
+- **Brand.** RudeTectonics everywhere, set in one place.
+- **Quote.** It now appears once, in the opening. The text version shows it only when it replaces the 3D site.
+- **Portfolio approvals.** `site/src/content/publication.json` holds, for each project, whether to publish it and your
+  role category, plus a release switch.
+- **Art.** Gallery art slots are read at run time from `art/art.json`, so works can be added without a rebuild. Empty
+  slots are blank canvases, listed as placeholders.
+- **Draw calls and triangles.** The art costs 4 draw calls: **96 draw calls, 826 k triangles** (desktop high tier;
+  92 before). The scene files are unchanged.
+- **Windows preview.** `RudeTectonics-preview.zip` (6.5 MB) contains:
+  - `START_RUDETECTONICS.bat`, which starts a PowerShell server limited to this computer (nothing to install) and
+    opens the browser;
+  - `README.txt`;
+  - the built site, including `CNAME`.
+
+  Built by `tools/windows/package.sh`. **It has not been run on Windows.**
+- **Tests.** The functional test now has **41 of 41** checks passing, against 29 before. The new checks cover:
+  - brand;
+  - quote not repeated;
+  - art slots;
+  - the performance panel and test;
+  - collision;
+  - eye height;
+  - the touch stick on a Pixel 7 profile.
+
+**Not done, honestly stated.**
+- The browser version still lacks the downtown towers and the cloudy sky. Its far-field panorama predates them; this
+  is critical issue 1 in the checklist.
+- The sketch-to-reality opening and the café footage are not built. The opening is still the glide-in.
+- Frosted-glass hotspots and light-map seams are unchanged.
+- The sculptures appear only in the stills, not in the browser.
+- No real device has been measured yet.
+
+---
+
 ## What was built
 
 A new site in `site/` (three.js), separate from the Phase 1 app in `app/`. Run it with:
@@ -125,7 +196,7 @@ Critical (fix or accept before publishing):
    anything else needs cutting.
 2. **Portfolio publication.** All 20 records are still `not-approved`. The site shows them with an "awaiting the
    architect's approval" note. Approve or hide each record before publishing (`LAUNCH_CHECKLIST.md`).
-3. **Wordmark.** PARALLAX is a default, not a decision.
+3. **Wordmark.** RudeTectonics is the working brand (7 Dec); confirm at release.
 4. **About and Art & Objects** are labelled placeholders.
 
 Visual (known, not blocking):
@@ -140,8 +211,7 @@ Visual (known, not blocking):
    hotspots on the lantern from close up.
 8. **Light maps are baked at 64 samples.** They are denoised when staged, but a faint mottling remains on large
    ceilings, and some UV seams show at box corners.
-9. **No collision.** Walking is limited to a rectangle around the precinct, so the camera can pass through walls and
-   glass.
+9. ~~No collision.~~ Fixed on 7 Dec: walls, glass, floors, steps and water are respected.
 10. **The sky** comes from a 4K CC0 HDRI. The Cycles stills show slight banding in the clouds.
 
 Process:

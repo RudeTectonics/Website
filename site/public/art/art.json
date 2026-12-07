@@ -1,0 +1,19 @@
+{
+  "_readme": [
+    "Artwork slots in the precinct. This file is read by the page at run time: edit it (or replace it in a built copy of the site, at art/art.json) and reload; no rebuild is needed.",
+    "To hang a work: put the image (JPEG or WebP, long side at most 2048 px) in the art/ folder, set the slot's image to its file name, fill in title, artist, year, medium and credit, and set status to approved.",
+    "Only slots with status approved and an image show a picture. Every other slot shows a blank primed canvas and is listed under Art & Objects as an empty placeholder. Nothing here is the owner's work until the owner supplies it.",
+    "Positions are plan coordinates of the precinct (a, s in metres; z = centre height above sea level; the gallery floor is at 0.9). facing is the direction the picture faces: +s, -s, +a or -a."
+  ],
+  "slots": [
+    { "id": "G1", "room": "Gallery", "a": 303.5, "s": -238.2, "facing": "+s", "z": 2.55, "w": 2.6, "h": 1.9, "status": "placeholder", "image": null, "title": null, "artist": null, "year": null, "medium": null, "credit": null },
+    { "id": "G2", "room": "Gallery", "a": 315.5, "s": -238.2, "facing": "+s", "z": 2.55, "w": 3.2, "h": 2.2, "status": "placeholder", "image": null, "title": null, "artist": null, "year": null, "medium": null, "credit": null },
+    { "id": "G3", "room": "Gallery", "a": 303.5, "s": -238.6, "facing": "-s", "z": 2.55, "w": 2.2, "h": 2.8, "status": "placeholder", "image": null, "title": null, "artist": null, "year": null, "medium": null, "credit": null },
+    { "id": "G4", "room": "Gallery", "a": 315.5, "s": -238.6, "facing": "-s", "z": 2.55, "w": 2.8, "h": 2.0, "status": "placeholder", "image": null, "title": null, "artist": null, "year": null, "medium": null, "credit": null },
+    { "id": "G5", "room": "Gallery", "a": 322.0, "s": -239.0, "facing": "-a", "z": 2.55, "w": 2.4, "h": 1.8, "status": "placeholder", "image": null, "title": null, "artist": null, "year": null, "medium": null, "credit": null },
+    { "id": "G6", "room": "Gallery", "a": 322.4, "s": -239.0, "facing": "+a", "z": 2.55, "w": 3.0, "h": 2.0, "status": "placeholder", "image": null, "title": null, "artist": null, "year": null, "medium": null, "credit": null }
+  ],
+  "reserved": [
+    { "id": "the-cube", "kind": "installation", "note": "The future 40 ft (12.19 m) exposed-concrete cube installation, specified in app/src/museum/installations/cube.ts. Its place in this precinct is not decided; the Court (plan a 258-282, s -214 to -194, open to the sky) is large enough to hold it." }
+  ]
+}

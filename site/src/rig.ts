@@ -1,5 +1,7 @@
 /**
- * Camera: glides between stations along a smooth curve, looks around by drag, walks with W A S D within the precinct.
+ * Camera: glides between stations along a smooth curve, looks around by drag, walks with W A S D (or the touch stick)
+ * within the precinct. Walking collides with walls and glass, follows floors and steps up to 0.45 m, and never enters
+ * water; the outer bounds keep the visitor where the far-field panorama holds.
  * Every motion is eased; nothing snaps unless the visitor prefers reduced motion.
  */
 import * as THREE from 'three';
@@ -19,6 +21,12 @@ export class Rig {
   private drag?: { x: number; y: number; yaw: number; pitch: number };
   bounds = new THREE.Box3(new THREE.Vector3(-1e9, -1e9, -1e9), new THREE.Vector3(1e9, 1e9, 1e9));
   enabled = false;
+  /** solid meshes; set by the page once the scene is built */
+  colliders: THREE.Object3D[] = [];
+  /** touch stick: x = strafe, y = forward, each -1..1 */
+  stick = { x: 0, y: 0 };
+  private ray = new THREE.Raycaster();
+  static EYE = 1.65; static RADIUS = 0.4; static STEP = 0.45;
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(private cam: THREE.PerspectiveCamera, el: HTMLElement) {
@@ -84,6 +92,50 @@ export class Rig {
 
   get flying() { return !!this.flight; }
 
+  /** first hit along a ray against the colliders, or undefined */
+  private hit(from: THREE.Vector3, dir: THREE.Vector3, far: number) {
+    this.ray.set(from, dir);
+    this.ray.far = far;
+    return this.ray.intersectObjects(this.colliders, false)[0];
+  }
+
+  /** the walkable floor under a point (eye position), or undefined for water or no floor */
+  private floorAt(p: THREE.Vector3) {
+    const h = this.hit(new THREE.Vector3(p.x, p.y - Rig.EYE + Rig.STEP + 0.05, p.z), new THREE.Vector3(0, -1, 0), 6);
+    if (!h || h.object.userData.water) return undefined;
+    return h.point.y;
+  }
+
+  /** Walk by `step` (horizontal): slide along walls and glass, keep the eye 1.65 m above the floor. */
+  move(step: THREE.Vector3) {
+    if (!this.colliders.length) { this.pos.add(step); this.bounds.clampPoint(this.pos, this.pos); return; }
+    const feet = this.pos.y - Rig.EYE;
+    for (let pass = 0; pass < 2 && step.lengthSq() > 1e-8; pass++) {
+      const len = step.length(), dir = step.clone().divideScalar(len);
+      let block: THREE.Intersection | undefined;
+      for (const hgt of [Rig.STEP + 0.1, 1.0, Rig.EYE]) {
+        const h = this.hit(new THREE.Vector3(this.pos.x, feet + hgt, this.pos.z), dir, len + Rig.RADIUS);
+        if (h && (!block || h.distance < block.distance)) block = h;
+      }
+      if (!block) break;
+      // slide: keep only the part of the step along the wall
+      const n = block.face ? block.face.normal.clone().transformDirection(block.object.matrixWorld) : dir.clone().negate();
+      n.y = 0;
+      if (n.lengthSq() < 1e-6) { step.set(0, 0, 0); break; }
+      n.normalize();
+      if (n.dot(dir) > 0) n.negate();
+      const allowed = Math.max(0, block.distance - Rig.RADIUS);
+      const along = step.clone().addScaledVector(n, -step.dot(n));
+      step.copy(dir.multiplyScalar(allowed)).add(along.multiplyScalar(1 - allowed / len));
+    }
+    const next = this.pos.clone().add(step);
+    this.bounds.clampPoint(next, next);
+    const fl = this.floorAt(next);
+    if (fl === undefined || fl - feet > Rig.STEP) return;          // water, no floor, or too high a step
+    next.y = THREE.MathUtils.lerp(this.pos.y, fl + Rig.EYE, 0.35); // ease over steps and kerbs
+    this.pos.copy(next);
+  }
+
   update(dt: number) {
     const f = this.flight;
     if (f) {
@@ -108,10 +160,11 @@ export class Rig {
       if (this.keys.has('s') || this.keys.has('arrowdown')) v.sub(fwd);
       if (this.keys.has('d')) v.add(right);
       if (this.keys.has('a')) v.sub(right);
-      if (v.lengthSq() > 0) {
+      v.addScaledVector(fwd, this.stick.y).addScaledVector(right, this.stick.x);
+      if (v.lengthSq() > 1e-4) {
         const speed = this.keys.has('shift') ? 9 : 3.6;
-        this.pos.addScaledVector(v.normalize(), speed * dt);
-        this.bounds.clampPoint(this.pos, this.pos);
+        const step = v.clampLength(0, 1).multiplyScalar(speed * dt);
+        this.move(step);
       }
     }
     this.cam.position.copy(this.pos);

@@ -2,6 +2,7 @@
  * Launch site: a precinct of glass volumes at twilight, walked in the browser, holding the portfolio.
  *
  * Query: ?tier=high|low  ?intro=0 (skip the opening)  ?station=ID  ?bench=N (measure N frames into window.__launch)
+ *        ?perf (performance panel; also the Performance link)
  *        ?hud=0 (no interface: screenshots)  ?exposure=  ?pr= (pixel ratio)  ?brand=  ?loop=0 (one frame, then stop)
  */
 import './style.css';
@@ -10,6 +11,8 @@ import { BRAND, STATIONS, QUERY as q, detectTier } from './config';
 import { World } from './world';
 import { Rig } from './rig';
 import { Panels, renderText } from './ui';
+import { PerfPanel } from './perf';
+import { loadArt, hangArt, type ArtConfig } from './art';
 import { AudioEngine } from '../../app/src/audio/AudioEngine';
 
 declare global { interface Window { __launch?: Record<string, unknown> } }
@@ -55,9 +58,13 @@ async function boot() {
   addEventListener('resize', resize);
 
   const bar = $('loadbar'), ltext = $('loadtext');
+  let art: ArtConfig = { slots: [] };
   const world = new World(renderer, tier, (f, label) => { bar.style.width = `${Math.round(f * 100)}%`; ltext.textContent = label; });
   try {
     await world.load();
+    world.bakeProbes();
+    art = await loadArt();
+    world.scene.add(hangArt(art, world.info.plan));
   } catch (e) {
     console.error(e);
     fallback('The 3D precinct could not be loaded, so the portfolio is shown as text.');
@@ -69,8 +76,36 @@ async function boot() {
   const P = (a: number, s: number) => new THREE.Vector3(a * info.plan.a[0] + s * info.plan.s[0], 0, a * info.plan.a[2] + s * info.plan.s[2]);
   rig.bounds.setFromPoints([P(200, -264), P(470, -264), P(200, -150), P(470, -150)]);
   rig.bounds.min.y = -10; rig.bounds.max.y = 100;
+  rig.colliders = world.colliders;
+  // read-only hook for the automated tests: the eye position in plan coordinates (a, s, height)
+  (window as unknown as { __launchDebug: unknown }).__launchDebug = {
+    plan: () => { const A = info.plan.a, S = info.plan.s, p = rig.pos;
+      return [p.x * A[0] + p.z * A[2], p.x * S[0] + p.z * S[2], p.y]; },
+  };
 
-  const panels = new Panels();
+  // touch screens: a walking stick (bottom left); drag on the scene still looks around
+  const stickEl = $('stick');
+  if (matchMedia('(pointer: coarse)').matches) {
+    const knob = stickEl.firstElementChild as HTMLElement;
+    let sid = -1;
+    const setStick = (e: PointerEvent) => {
+      const r = stickEl.getBoundingClientRect();
+      let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+      knob.style.transform = `translate(${x * 29}px, ${y * 29}px)`;
+      rig.stick.x = Math.abs(x) < 0.15 ? 0 : x;
+      rig.stick.y = Math.abs(y) < 0.15 ? 0 : -y;
+    };
+    const release = () => { sid = -1; rig.stick.x = rig.stick.y = 0; knob.style.transform = ''; stickEl.classList.remove('active'); };
+    stickEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); sid = e.pointerId; stickEl.setPointerCapture(sid); stickEl.classList.add('active'); setStick(e); });
+    stickEl.addEventListener('pointermove', (e) => { if (e.pointerId === sid) setStick(e); });
+    stickEl.addEventListener('pointerup', release);
+    stickEl.addEventListener('pointercancel', release);
+    $('hint').textContent = 'Drag to look · use the circle to walk · ‹ › to move between places';
+  }
+
+  const panels = new Panels(art);
   const audio = new AudioEngine();
   const hud = q.get('hud') !== '0';
 
@@ -135,6 +170,7 @@ async function boot() {
     if (!hud) return;
     $('chrome').hidden = false;
     $('stations').hidden = false;
+    if (matchMedia('(pointer: coarse)').matches) $('stick').hidden = false;
     $('hint').hidden = false;
     setTimeout(() => { $('hint').hidden = true; }, 12000);
     mark(here);
@@ -190,6 +226,7 @@ async function boot() {
     world.update(timer.getElapsed(), camera.position);
     audio.update();
     renderFrame();
+    perf?.frame(performance.now());
     // adaptive resolution: hold at least ~30 fps by lowering the pixel ratio (never raising it above the start)
     frames++; acc += dt;
     if (acc > 2) {
@@ -208,7 +245,7 @@ async function boot() {
   $('loader').classList.add('done');
 
   const metrics: Record<string, unknown> = { state: 'ready', tier, load_ms: Math.round(performance.now() - t0),
-    meshes: world.stats.meshes, plant_instances: world.stats.instances, exported_triangles: world.stats.triangles_exported };
+    meshes: world.stats.meshes, art_slots: art.slots.length, probes: world.stats.probes ?? 0, plant_instances: world.stats.instances, exported_triangles: world.stats.triangles_exported };
   const g = renderer.getContext();
   const dbg = g.getExtension('WEBGL_debug_renderer_info');
   metrics.gpu = String(dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER));
@@ -233,6 +270,17 @@ async function boot() {
   metrics.geometries = renderer.info.memory.geometries;
   metrics.size = [renderer.domElement.width, renderer.domElement.height];
   window.__launch = metrics;
+  // performance panel: ?perf, or the Performance link (bottom right)
+  const perf = new PerfPanel({
+    stats: () => ({ drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      width: renderer.domElement.width, height: renderer.domElement.height, pixelRatio: pr }),
+    tier, loadMs: metrics.load_ms as number, gpu: metrics.gpu as string, stations: STATIONS.length,
+    go: (i) => { if (!introDone) { rig.place(arrival); endIntro(); } go(i); },
+  });
+  if (q.has('perf')) perf.show(); else perf.hide();
+  const perfLink = $('perflink');
+  if (hud) perfLink.hidden = false;
+  perfLink.onclick = () => perf.toggle();
   if (q.get('loop') === '0') return;
   requestAnimationFrame(frame);
 }

@@ -72,6 +72,14 @@ a { color: var(--warm); }
   color: var(--ink); text-shadow: 0 1px 16px rgba(0, 0, 0, 0.7); min-height: 1.3em; }
 #caption b { font: 400 11px/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; font-style: normal;
   margin-right: 10px; color: var(--ink-dim); }
+/* touch walking: a small stick, bottom left, on touch screens only */
+#stick { position: fixed; left: calc(var(--pad) + 4px); bottom: calc(var(--pad) + 56px); width: 92px; height: 92px; z-index: 11;
+  border-radius: 50%; border: 1px solid rgba(236, 228, 214, 0.28); background: rgba(10, 14, 20, 0.18); touch-action: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: opacity 0.5s ease; }
+#stick span { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  background: rgba(236, 228, 214, 0.55); transition: transform 0.15s ease; }
+#stick.active span { transition: none; }
+body:has(#panel:not([hidden])) #stick { opacity: 0; pointer-events: none; }
 #hint { position: fixed; left: var(--pad); bottom: var(--pad); margin: 0; z-index: 9; font-size: 11px;
   letter-spacing: 0.08em; color: var(--ink-dim); max-width: 22ch; animation: fade 1.8s ease both; }
 
@@ -131,3 +139,20 @@ body:has(#panel:not([hidden])) #stations, body:has(#panel:not([hidden])) #hint {
   #titles h1, #titles .quote, #loader { transition-duration: 0.01s; }
   #panel, #chrome, #stations, #hint { animation: none; }
 }
+
+/* performance test panel (?perf or the Performance link) */
+#perflink { position: fixed; right: var(--pad); bottom: var(--pad); z-index: 9; font-size: 11px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--ink-faint); }
+#perflink:hover { color: var(--ink); }
+#perf { position: fixed; right: var(--pad); top: calc(var(--pad) + 44px); z-index: 30; width: min(420px, calc(100vw - 2 * var(--pad)));
+  max-height: calc(100vh - 2 * var(--pad) - 60px); overflow: auto; padding: 14px 16px; background: rgba(11, 15, 22, 0.86);
+  border: 1px solid var(--ink-faint); font: 400 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#perf header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-family: var(--sans); }
+#perf .x { font-size: 20px; line-height: 1; color: var(--ink-dim); }
+#perf dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 10px; }
+#perf dt { color: var(--ink-dim); }
+#perf dd { margin: 0; overflow-wrap: anywhere; }
+#perf .row { display: flex; gap: 8px; margin-bottom: 10px; }
+#perf .row button { padding: 6px 10px; border: 1px solid var(--ink-faint); font-family: var(--sans); font-size: 12px; }
+#perf .row button:disabled { opacity: 0.4; cursor: default; }
+#perf pre { margin: 0; white-space: pre-wrap; color: var(--ink-dim); }

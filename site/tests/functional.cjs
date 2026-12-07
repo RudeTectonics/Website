@@ -120,6 +120,63 @@ async function ready(p, timeout = 240000) {
     await b2.close();
   }
 
+  // 6. brand, quote once, art slots, performance panel
+  {
+    const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+    p.on('pageerror', (e) => errors.push('extras: ' + e.message));
+    await p.goto(BASE + '?tier=low&intro=0&pr=0.5&perf', { timeout: 120000 });
+    await ready(p);
+    check('brand is RudeTectonics', (await p.textContent('#home')) === 'RudeTectonics' && /RudeTectonics/.test(await p.title()));
+    await p.click('[data-open="about"]');
+    const quote = 'Architecture is not meant to grab our attention but to seduce our emotions.';
+    check('quote not repeated in About', !(await p.textContent('#panel')).includes(quote));
+    await p.click('#panel-close');
+    await p.click('[data-open="art"]');
+    const art = await p.textContent('#panel');
+    check('art panel lists six placeholder slots', (art.match(/placeholder/gi) || []).length >= 6, art.slice(0, 160));
+    await p.click('#panel-close');
+    check('art slots read from art/art.json', (await p.evaluate(() => window.__launch.art_slots)) === 6);
+    check('performance panel shown with ?perf', await p.isVisible('#perf'));
+    check('performance panel shows draw calls', /draw calls/.test(await p.textContent('#perf')));
+    check('performance link present', await p.isVisible('#perflink'));
+    await p.click('#perf .start');
+    await p.waitForFunction(() => window.__launch.perf_test, null, { timeout: 120000, polling: 1000 });
+    const sum = await p.evaluate(() => window.__launch.perf_test);
+    check('performance test produces a summary', /Average fps: [\d.]+/.test(sum) && /Minimum fps/.test(sum), sum.split('\n').slice(2, 5));
+    await p.close();
+  }
+
+  // 7. collision: walking from the Gallery station toward the free-standing wall at plan a = 322 stops in front of it
+  {
+    const p = await b.newPage({ viewport: { width: 640, height: 360 } });
+    p.on('pageerror', (e) => errors.push('collision: ' + e.message));
+    await p.goto(BASE + '?tier=low&station=gallery&pr=0.5', { timeout: 120000 });
+    await ready(p);
+    const start = await p.evaluate(() => window.__launchDebug.plan());
+    await p.keyboard.down('Shift');
+    await p.keyboard.down('w');
+    await p.waitForFunction(() => { const v = window.__launchDebug.plan(); const w = window.__walk ??= []; w.push(v[0]);
+      return w.length > 30 && Math.abs(w[w.length - 1] - w[w.length - 30]) < 0.01; }, null, { timeout: 120000, polling: 200 });
+    await p.keyboard.up('w');
+    await p.keyboard.up('Shift');
+    const end = await p.evaluate(() => window.__launchDebug.plan());
+    check('walking moves the visitor', end[0] - start[0] > 5, { start, end });
+    check('walking stops at the wall (no walking through it)', end[0] < 322 && end[0] > 320, { start, end });
+    check('eye stays 1.65 m above the gallery floor', Math.abs(end[2] - 2.55) < 0.1, end[2]);
+    await p.close();
+  }
+
+  // 8. touch: the walking stick is shown on a phone
+  {
+    const ctx = await b.newContext({ ...require('playwright').devices['Pixel 7'] });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push('touch: ' + e.message));
+    await p.goto(BASE + '?intro=0', { timeout: 120000 });
+    await ready(p);
+    check('touch stick shown on a phone', await p.isVisible('#stick'));
+    await ctx.close();
+  }
+
   check('no page errors', errors.length === 0, errors.slice(0, 10));
   await b.close();
   const failed = results.filter((r) => !r.ok);

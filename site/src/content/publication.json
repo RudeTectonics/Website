@@ -1,0 +1,134 @@
+{
+ "_readme": [
+  "The one place where the owner approves what the public site shows. Facts stay in app/src/content/portfolio.json; this file only decides publication and how the owner's involvement is described.",
+  "publish: 'approved' (shown, no pending note), 'pending' (shown in previews with an 'awaiting approval' note; hidden in a release build when show_pending is false), or 'hidden' (never shown).",
+  "involvement: one of designed, managed, contributed, conceptual, third-party, or unconfirmed. 'unconfirmed' shows nothing; any other value is printed on the project as the owner's stated role category. Set by the owner only.",
+  "show_pending: true for previews. Set it to false for the public release, so only approved projects appear.",
+  "about and art: 'placeholder' until the owner supplies and approves text and images."
+ ],
+ "show_pending": true,
+ "about": "placeholder",
+ "art": "placeholder",
+ "projects": {
+  "javits": {
+   "name": "Jacob K. Javits Convention Center Expansion",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "lvcc-west-hall": {
+   "name": "Las Vegas Convention Center – West Hall Expansion",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "mercedes-benz-stadium": {
+   "name": "Mercedes-Benz Stadium – Premium Spaces",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "beverly-hills-high-school": {
+   "name": "Beverly Hills High School",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "amador": {
+   "name": "Amador Convention Center (Panama Convention Center)",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "zhumadian": {
+   "name": "Zhumadian International Convention and Exhibition Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "charlotte-cc": {
+   "name": "Charlotte Convention Center Expansion",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "charleston-coliseum": {
+   "name": "Charleston Coliseum & Convention Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "governors-lake": {
+   "name": "Governors Lake Arena, Practice Facility and Mixed-Use District",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "st-anthony": {
+   "name": "St. Anthony Athletic Complex",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "atlanta-united-training": {
+   "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "tysons-galleria": {
+   "name": "Tysons Galleria – Anchor Store Redevelopment",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "marriott-marquis-dc": {
+   "name": "Marriott Marquis Washington, DC",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "courtyard-residence-inn-dc": {
+   "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "benton-cc": {
+   "name": "Benton Convention Center – Renovation and Expansion",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "1200-peachtree": {
+   "name": "1200 Peachtree Street – Promenade Central",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "foothill-recovery": {
+   "name": "Foothill Recovery Outpatient Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "penn-street-recovery": {
+   "name": "Penn Street Withdrawal and Recovery Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "longgang": {
+   "name": "Longgang International Arts Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  },
+  "guangzhou": {
+   "name": "Guangzhou Convention Center",
+   "publish": "pending",
+   "involvement": "unconfirmed",
+   "owner_note": ""
+  }
+ }
+}

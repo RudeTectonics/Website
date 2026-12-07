@@ -60,3 +60,20 @@ All textures are ambientCG (CC0 1.0): Concrete034, Concrete031, Tiles139, Granit
 Travertine009, Plaster001, Grass004, Gravel022 and others listed in `fetch_p3_assets.py`. The sky is Poly Haven
 "Qwantani Sunset (Pure Sky)" (CC0). Trees and grasses are the Poly Haven prototypes used since Phase 2 (CC0). No paid
 asset is used.
+
+## GPU renders (RunPod) and the final look
+
+`tools/launch/gpu/` drives one rented GPU pod over HTTPS. The API key is never read here; the environment's proxy
+adds it.
+
+| File | Role |
+|---|---|
+| `runpod_job.py` | create, wait, put, run, get, terminate and list, with a state file kept in scratch |
+| `srv.py` | the pod's own file and job server, protected by a per-pod token; it deletes the pod after `MAX_MIN` minutes |
+| `pod_setup.sh` | installs Blender (bpy 5.3.0) on the pod |
+| `jobs.sh` | `bench`, `preview`, `shots` and `final` (4K, 256 samples, OIDN); GPU memory is logged |
+| `look.py` | swaps in a cloudy ambientCG sky (optionally re-aimed below the horizon) and repairs the placeholder canvases |
+| `cameras.txt` | the candidate cameras |
+
+`../furnish.py` adds the CC0 sculptures and the placeholder canvases to a scene. Costs and timings are in
+`documentation/launch/EXPENDITURE.md`.
