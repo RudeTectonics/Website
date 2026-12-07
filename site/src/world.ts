@@ -54,6 +54,9 @@ export class World {
   private texLoader = new THREE.TextureLoader();
   private texCache = new Map<string, THREE.Texture>();
   private farUniforms = { tFar: { value: null as THREE.Texture | null }, k: { value: 1 } };
+  /** 1 outdoors, small indoors: from a lit room at dusk the glass reflects the room, not the sky behind the viewer */
+  private outside = { value: 1 };
+  private rooms: THREE.Box3[] = [];
   private time = { value: 0 };
 
   constructor(private renderer: THREE.WebGLRenderer, private tier: Tier, private onProgress: (f: number, label: string) => void) {}
@@ -315,7 +318,7 @@ export class World {
     const t = r.tint ?? [0.86, 0.93, 0.92];
     return new THREE.ShaderMaterial({
       name,
-      uniforms: { ...this.farUniforms, f0: { value: f0 }, tint: { value: new THREE.Color(t[0], t[1], t[2]) } },
+      uniforms: { ...this.farUniforms, f0: { value: f0 }, tint: { value: new THREE.Color(t[0], t[1], t[2]) }, outside: this.outside },
       vertexShader: /* glsl */`
         varying vec3 vW; varying vec3 vN;
         #include <common>
@@ -325,7 +328,7 @@ export class World {
           #include <logdepthbuf_vertex>
         }`,
       fragmentShader: this.dirGLSL() + /* glsl */`
-        uniform float f0; uniform vec3 tint; varying vec3 vW; varying vec3 vN;
+        uniform float f0; uniform vec3 tint; uniform float outside; varying vec3 vW; varying vec3 vN;
         #include <common>
         #include <logdepthbuf_pars_fragment>
         void main() {
@@ -335,7 +338,7 @@ export class World {
           float c = clamp(dot(N, V), 0.0, 1.0);
           float F = f0 + (1.0 - f0) * pow(1.0 - c, 5.0);
           vec3 R = reflect(-V, N);
-          vec3 refl = decodeFar(panoUv(R));
+          vec3 refl = decodeFar(panoUv(R)) * outside + vec3(0.9, 0.7, 0.5) * 0.35 * (1.0 - outside);
           // premultiplied: reflection on top; what is behind is dimmed by reflectance and a faint tint
           float a = clamp(F + 0.06, 0.0, 1.0);
           gl_FragColor = vec4(refl * F, a);
@@ -345,6 +348,40 @@ export class World {
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       premultipliedAlpha: true,
+    });
+  }
+
+  /**
+   * Frosted glass lit from within. Cycles bakes the transmitted light of a rough dielectric poorly (the bake sees
+   * mostly the sky), so the pane is drawn from what the Cycles stills show: warm diffused light, brightest at the
+   * height of each floor's lamps, a little cooler toward the panel edges.
+   */
+  private frosted(name: string): THREE.Material {
+    return new THREE.ShaderMaterial({
+      name,
+      uniforms: { warm: { value: new THREE.Color(1.0, 0.72, 0.46) }, level: { value: 1.5 } },
+      vertexShader: /* glsl */`
+        varying vec3 vW;
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
+        void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+          #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 warm; uniform float level; varying vec3 vW;
+        #include <common>
+        #include <logdepthbuf_pars_fragment>
+        void main() {
+          #include <logdepthbuf_fragment>
+          float f = fract((vW.y - 0.6) / 4.0);                       // floors every 4 m
+          float hot = exp(-pow((f - 0.62) / 0.24, 2.0));             // lamps a little above mid-floor
+          float h = 0.55 + 0.45 * hot;
+          vec3 c = mix(warm * vec3(0.92, 0.95, 1.05), warm, hot) * level * h;
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      side: THREE.DoubleSide,
     });
   }
 
@@ -375,17 +412,7 @@ export class World {
         const key = mm.name.replace(/^x3_/, '');
         const r = recipes[key] ?? { kind: 'std' as const };
         if (r.kind === 'water' || rec.role === 'water') return null;
-        if (rec.role === 'glass_frosted' || r.kind === 'frosted') {
-          const b = new THREE.MeshBasicMaterial({ name: key, side: THREE.DoubleSide });
-          if (lm) {
-            b.map = lm; b.color.setScalar(rec.lm_scale ?? 1);
-            b.onBeforeCompile = (sh) => {             // Reinhard-encoded radiance (see bake.py)
-              sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
-                'vec4 sampledDiffuseColor = texture2D( map, vMapUv ); vec3 rv = min( sampledDiffuseColor.rgb, vec3( 0.996 ) ); diffuseColor.rgb *= rv / ( 1.0 - rv );');
-            };
-          } else b.color.setRGB(2.2, 1.9, 1.5);
-          return b;
-        }
+        if (rec.role === 'glass_frosted' || r.kind === 'frosted') return this.frosted(key);
         if (rec.role === 'emitter' || (r.emissive && (r.emissive_strength ?? 0) > 2)) {
           const e = r.emissive ?? [1, 0.8, 0.6];
           return new THREE.MeshBasicMaterial({ name: key, color: new THREE.Color(e[0], e[1], e[2]).multiplyScalar(r.emissive_strength ?? 4) });
@@ -465,7 +492,20 @@ export class World {
     }
   }
 
-  update(t: number) { this.time.value = t; }
+  update(t: number, eye?: THREE.Vector3) {
+    this.time.value = t;
+    if (eye) {
+      if (!this.rooms.length) {
+        for (const v of Object.values(this.info.volumes)) {
+          const b = new THREE.Box3();
+          for (const c of v.corners) { b.expandByPoint(new THREE.Vector3(c[0], v.z[0], c[2])); b.expandByPoint(new THREE.Vector3(c[0], v.z[1], c[2])); }
+          this.rooms.push(b);
+        }
+      }
+      const inside = this.rooms.some((b) => b.containsPoint(eye));
+      this.outside.value += ((inside ? 0.12 : 1) - this.outside.value) * 0.15;
+    }
+  }
 }
 
 function waterShader(time: { value: number }) {

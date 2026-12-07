@@ -30,6 +30,9 @@ def main():
         lm = rec.get("lm")
         if not lm:
             continue
+        if rec.get("role") == "glass_frosted":      # drawn procedurally by the page (see site/src/world.ts)
+            rec.pop("lm")
+            continue
         src = os.path.join(bake, lm)
         if not os.path.exists(src):
             rec.pop("lm")

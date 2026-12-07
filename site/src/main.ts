@@ -187,7 +187,7 @@ async function boot() {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
     rig.update(dt);
-    world.update(timer.getElapsed());
+    world.update(timer.getElapsed(), camera.position);
     audio.update();
     renderFrame();
     // adaptive resolution: hold at least ~30 fps by lowering the pixel ratio (never raising it above the start)
@@ -203,6 +203,7 @@ async function boot() {
     requestAnimationFrame(frame);
   }
   rig.update(0);
+  for (let i = 0; i < 30; i++) world.update(0, camera.position);
   renderFrame();
   $('loader').classList.add('done');
 

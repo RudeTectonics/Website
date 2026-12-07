@@ -1,0 +1,34 @@
+{
+ "center_world": [
+  -404.78838324886476,
+  -41.114046100696356,
+  4.0
+ ],
+ "center_plan": [
+  330.0,
+  -238.0,
+  4.0
+ ],
+ "res": [
+  4096,
+  2048
+ ],
+ "depth_grid": [
+  512,
+  256
+ ],
+ "depth_step": 0.25,
+ "el_from_v": [
+  -180.0,
+  90.0
+ ],
+ "az_from_u": [
+  -360.0,
+  90.0
+ ],
+ "az_convention": "degrees, atan2(world y, world x)",
+ "haze_km": 2.0,
+ "encoding": "reinhard_srgb",
+ "k": 9.530871391296387,
+ "seconds": 3
+}

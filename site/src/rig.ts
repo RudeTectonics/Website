@@ -116,6 +116,10 @@ export class Rig {
     }
     this.cam.position.copy(this.pos);
     this.cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    if (Math.abs(this.cam.fov - this.vfov) > 1e-3) { this.cam.fov = this.vfov; this.cam.updateProjectionMatrix(); }
+    // the stations are composed at 16:9; on narrower screens keep their horizontal field (up to 85 degrees vertical)
+    const tanH = Math.tan(THREE.MathUtils.degToRad(this.vfov) / 2) * (16 / 9);
+    const fov = this.cam.aspect < 16 / 9
+      ? Math.min(85, THREE.MathUtils.radToDeg(2 * Math.atan(tanH / this.cam.aspect)) * 0.82 + this.vfov * 0.18) : this.vfov;
+    if (Math.abs(this.cam.fov - fov) > 1e-3) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
   }
 }
