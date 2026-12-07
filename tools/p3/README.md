@@ -56,3 +56,14 @@ python tools/p3/export3.py P3/build/hA.blend BUILD/../terrain P3/mat2k lab/p3/as
 ```bash
 npm run lab:p3
 ```
+
+**Far tree versions.** The hillside and boulevard trees are always at least about 250 m from the six real-time
+views. They use versions of the two tree prototypes simplified to about 1,000 triangles (from 6,000–7,000). Make
+them after the export:
+
+```bash
+for t in proto_island_tree_02 proto_island_tree_03; do npx @gltf-transform/cli@4 simplify lab/p3/assets/protos/$t.glb lab/p3/assets/protos/${t}_far.glb --ratio 0.15 --error 0.05; done
+```
+
+**Lab page debugging parameters.** `?hide=name1,name2` hides the exported objects whose names start with those
+prefixes. `?wdbg=1` paints the pool mirrors red, to check they are drawn.

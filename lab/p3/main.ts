@@ -32,6 +32,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 type Recipe = {
   kind: 'std' | 'glass' | 'ceiling' | 'water';
@@ -214,6 +215,9 @@ const WaterShader = {
       vec4 uv = vUv; uv.xy += rip * uv.w;
       vec3 refl = texture2DProj(tDiffuse, uv).rgb;
       gl_FragColor = vec4(mix(color, refl, F), 1.0);
+      #ifdef WDBG
+      gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+      #endif
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -276,23 +280,46 @@ async function main() {
     m.receiveShadow = true;
   });
   scene.add(gltf.scene);
-  // all pools in one planar mirror: each Reflector re-renders the scene, so one pass serves every pool
-  if (waterMeshes.length) {
-    const gs = waterMeshes.map((w) => {
-      w.visible = false;
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', w.geometry.getAttribute('position').clone());
-      if (w.geometry.index) g.setIndex(w.geometry.index.clone());
-      return g.applyMatrix4(w.matrixWorld);
-    });
+  const hide = (q.get('hide') ?? '').split(',').filter(Boolean);
+  if (hide.length) gltf.scene.traverse((o) => { if (hide.some((h) => o.name.startsWith(h))) o.visible = false; });
+  // Pools: one planar mirror per water level (the mirror plane must sit at the water surface; at any other height the
+  // mirror camera sees the underside of the paving). The sea and other large water bodies reflect the sky environment
+  // instead, which costs no extra pass.
+  const levels = new Map<number, THREE.BufferGeometry[]>();
+  const seaMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.01, 0.018, 0.022), roughness: 0.06,
+    metalness: 0, ior: 1.33, envMapIntensity: 1.0 });
+  for (const w of waterMeshes) {
+    const b = new THREE.Box3().setFromObject(w);
+    const sz = b.getSize(new THREE.Vector3());
+    // only the plaza's pools get a live mirror (each mirror re-renders the scene); other water reflects the sky map
+    if (!/^plaza/.test(w.name) || sz.y > 0.5 || Math.max(sz.x, sz.z) > 400) { w.material = seaMat; w.receiveShadow = true; continue; }
+    w.visible = false;
+    // positions are quantised int16 (meshopt): convert to float before moving them to world space, or they clamp to ±1
+    const src = w.geometry.getAttribute('position');
+    const pos = new Float32Array(src.count * 3);
+    for (let i = 0; i < src.count; i++) { pos[3 * i] = src.getX(i); pos[3 * i + 1] = src.getY(i); pos[3 * i + 2] = src.getZ(i); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    if (w.geometry.index) g.setIndex(w.geometry.index.clone());
+    g.applyMatrix4(w.matrixWorld);
+    const h = Math.round(b.max.y * 50) / 50;
+    if (!levels.has(h)) levels.set(h, []);
+    levels.get(h)!.push(g);
+  }
+  for (const [h, gs] of levels) {
     const g = mergeGeometries(gs)!;
+    g.translate(0, -h, 0);
     g.rotateX(Math.PI / 2);
     const r = new Reflector(g, { textureWidth: 1024, textureHeight: 1024, color: new THREE.Color(0.012, 0.016, 0.018),
       shader: WaterShader, multisample: 4, clipBias: 0.002 });
     r.rotation.x = -Math.PI / 2;
+    r.position.y = h;
+    (r.material as THREE.ShaderMaterial).side = THREE.DoubleSide;   // exported faces may wind either way
+    if (q.get('wdbg')) { (r.material as THREE.ShaderMaterial).defines = { WDBG: 1 }; }
     scene.add(r);
     reflectors.push(r);
   }
+  console.info('[p3] pool mirrors at', [...levels.keys()].join(', '), 'm');
 
   /* planting: one InstancedMesh per prototype part */
   const protoScenes = new Map<string, THREE.Object3D>();
@@ -307,7 +334,18 @@ async function main() {
   // Real-time level of detail: the jacaranda prototype could not be decimated below 68 k triangles (its leaves are
   // separate cards), so the 555 boulevard jacarandas are drawn with the 6 k island tree at the same height. The 40
   // grove trees in the foreground keep the jacaranda. Documented in BLENDER_VS_THREEJS.md.
-  const SUBSTITUTE: Record<string, string> = { trees_j: 'proto_island_tree_02' };
+  // Distant groups (hillside planting, boulevard) are never nearer than ~250 m in the six views: they use far versions
+  // of the tree prototypes, simplified to ~1 k triangles (tools/p3/README.md, "Far tree versions").
+  const SUBSTITUTE: Record<string, string> = {
+    trees_j: 'proto_island_tree_02_far', trees_i: 'proto_island_tree_02_far', veg_island_tree_03: 'proto_island_tree_03_far',
+  };
+  await Promise.all([...new Set(Object.values(SUBSTITUTE))].map(async (k) => {
+    try {
+      const g2 = await gl.loadAsync(asset(`protos/${k}.glb`));
+      g2.scene.updateMatrixWorld(true);
+      protoScenes.set(k, g2.scene);
+    } catch { console.warn('[p3] far version missing:', k); }
+  }));
   const height = (o: THREE.Object3D) => { const b = new THREE.Box3().setFromObject(o); return b.max.y - b.min.y; };
   for (const grp of info.instances) {
     const sub = SUBSTITUTE[grp.name];
@@ -322,6 +360,7 @@ async function main() {
       if (mat.map) { mat.alphaTest = 0.45; mat.transparent = false; mat.side = THREE.DoubleSide; }
       mat.envMapIntensity = 0.7;
       const im = new THREE.InstancedMesh(part.geometry, mat, grp.count);
+      im.name = grp.name;
       const base = part.matrixWorld;
       for (let i = 0; i < grp.count; i++) {
         const o = grp.offset / 4 + i * 5;
@@ -339,10 +378,29 @@ async function main() {
     instCount += grp.count;
   }
 
+  // The mirror pass draws the plaza's own planting only; distant trees and hillside planting are too small in the
+  // basin's reflection to matter and are most of the instanced triangles.
+  const farPlanting = scene.children.filter((o) => (o as THREE.InstancedMesh).isInstancedMesh && !/^(grove|plaza)/.test(o.name));
+  for (const r of reflectors) {
+    const before = r.onBeforeRender.bind(r);
+    r.onBeforeRender = (...a: Parameters<typeof r.onBeforeRender>) => {
+      for (const o of farPlanting) o.visible = false;
+      before(...a);
+      for (const o of farPlanting) o.visible = true;
+    };
+  }
+
   /* post: bloom only above a high threshold, then AgX */
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  if (q.get('bloom') !== '0') composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.55, 12.0));
+  // The photographed sun is ~10^5 times brighter than the threshold: unclamped, its bloom veils the whole frame and
+  // reads as a glowing sphere. Clamp first (anything above 24 is already white after AgX), so only a small glow is left.
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(min(c.rgb, vec3(24.0)), c.a); }',
+  }));
+  if (q.get('bloom') !== '0') composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.12, 0.3, 12.0));
   composer.addPass(new OutputPass());
   size();
   window.addEventListener('resize', size);
