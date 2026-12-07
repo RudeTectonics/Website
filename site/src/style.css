@@ -38,8 +38,9 @@ a { color: var(--warm); }
 #loader p { margin: 0; color: var(--ink-dim); font-size: 12px; letter-spacing: 0.12em; }
 
 /* opening titles */
-#titles { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 28px;
-  pointer-events: none; z-index: 20; text-align: center; padding: var(--pad); }
+#titles { position: fixed; inset: 0; display: grid; place-content: end center; justify-items: center; gap: 28px;
+  pointer-events: none; z-index: 20; text-align: center; padding: var(--pad) var(--pad) 22vh; }
+#titles > * { grid-area: 1 / 1; }    /* the wordmark and the quote take turns in the same place */
 #titles h1, #titles .quote { opacity: 0; transition: opacity 2.4s ease, filter 2.4s ease; filter: blur(6px); }
 #titles h1.on, #titles .quote.on { opacity: 1; filter: blur(0); }
 #titles .quote { font: italic 300 clamp(18px, 2.3vw, 30px)/1.4 var(--serif); max-width: 34ch; margin: 0;
@@ -79,6 +80,9 @@ a { color: var(--warm); }
   backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1);
   border-left: 1px solid rgba(236, 228, 214, 0.08); overflow-y: auto; padding: calc(var(--pad) + 40px) var(--pad) var(--pad);
   animation: slide 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+/* while a panel is open, the station bar steps aside (on wide screens it would sit half under the panel) */
+#stations, #hint { transition: opacity 0.5s ease; }
+body:has(#panel:not([hidden])) #stations, body:has(#panel:not([hidden])) #hint { opacity: 0; pointer-events: none; }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 #panel .close { position: absolute; top: var(--pad); right: var(--pad); font-size: 26px; line-height: 1; color: var(--ink-dim); }
 #panel h2 { font: 300 34px/1.1 var(--serif); margin: 0 0 6px; }

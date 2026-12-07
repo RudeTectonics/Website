@@ -9,8 +9,8 @@ No. Every launch asset was produced on this container's CPU (4 vCPU, no GPU):
 | Job | Measured time (CPU) |
 |---|---|
 | Far-field panorama, 4096 × 2048, 24 samples | 4 min |
-| Light-map bake, all surfaces, 64 samples | see `LAUNCH_REPORT.md` |
-| Key still, 1600 × 900, 64 samples | see `LAUNCH_REPORT.md` |
+| Light-map bake, 13 maps, 64 samples | 24 min of baking (1,434 s) |
+| Key still, 1600 × 900, 64 samples | 2.7–4.6 min each (seven stills: 26 min) |
 
 The site does not use pre-rendered video, so its quality does not depend on render-farm time. A GPU would only buy
 more: 4K stills at higher sample counts, an 8K panorama, light maps at 256 samples, or a pre-rendered film.

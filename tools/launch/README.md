@@ -9,7 +9,7 @@ any scratch folder outside the repository; generated `.blend` files and renders 
 | `pavilion.py` | Builds the precinct on a plinth by the sea: concrete walls and court, clear glass gallery, link and upper box, frosted lantern and pavilion, a reflecting pool, timber deck, meadow and gravel, trees and grasses. With `--base far.blend` it is placed in the Phase 3 coastal world (downtown towers, hillside residences and street life left out by `--drop`; terrain darkened; blue-hour sky tint). Writes `OUT.json` (object roles, stations, volumes). |
 | `pano.py` | Renders everything outside the precinct as one 4096 × 2048 equirectangular Cycles panorama plus a distance grid (512 × 256), with height-dependent coastal haze. The page rebuilds it as a displaced sphere. |
 | `bake.py` | Removes the far world, unwraps a light-map UV set, bakes diffuse irradiance (opaque surfaces) and radiance (frosted glass), smooths and Reinhard-encodes the maps, and exports `launch.glb`, `scene.json`, `materials.json`, textures and the two plant prototypes. |
-| `stage.py` | Copies the bake and panorama outputs into `site/public/launch/` (large light maps as JPEG). |
+| `stage.py` | Copies the bake and panorama outputs into `site/public/launch/`: denoises the light maps (edge-preserving), stores large ones as JPEG. |
 
 ## Commands
 
@@ -49,7 +49,9 @@ python tools/city2/render2.py SCR/launch/pavF.blend OUT "--cam=212,-246,2.25;345
 |---|---|
 | `pavilion.py --base` | about 1 min |
 | `pano.py` 4096 × 2048, 24 samples | 4 min |
-| `bake.py`, 64 samples | see `documentation/launch/LAUNCH_REPORT.md` |
+| `bake.py`, 64 samples (13 light maps) | 24 min of baking, plus unwrapping and export |
+| `stage.py` (with light-map denoise) | 33 s |
+| Station still 1600 × 900, 64 samples | 2.7–4.6 min |
 | Station still 640 × 360, 16 samples | 25–30 s |
 
 ## Assets and licences

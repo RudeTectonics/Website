@@ -167,9 +167,9 @@ async function boot() {
   } else {
     // a slow glide in, low over the water, to the forecourt. The far field is a displaced panorama taken at eye
     // level in the middle of the precinct: it holds within ~200 m and ~15 m height of it, so the flight stays there.
-    const look0 = plan(330, -238, 6), look1 = new THREE.Vector3().fromArray(arrival.target);
-    rig.place({ position: plan(318, -304, 5.5).toArray(), target: look0.toArray(), lens_mm: 35, vfov_deg: 34 });
-    rig.flyTo(arrival, { dur: 22, via: [plan(286, -298, 4.6), plan(250, -288, 3.6), plan(222, -270, 2.8)],
+    const look0 = plan(336, -236, 7), look1 = new THREE.Vector3().fromArray(arrival.target);
+    rig.place({ position: plan(298, -350, 8).toArray(), target: look0.toArray(), lens_mm: 35, vfov_deg: 34 });
+    rig.flyTo(arrival, { dur: 22, via: [plan(276, -330, 6.5), plan(246, -300, 4.4), plan(222, -270, 2.8)],
       look: (u) => look0.clone().lerp(look1, THREE.MathUtils.smoothstep(u, 0.5, 1.0)), done: endIntro });
     skipBtn.hidden = false;
     skipBtn.onclick = () => { rig.place(arrival); endIntro(); };

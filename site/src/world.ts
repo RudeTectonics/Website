@@ -152,6 +152,27 @@ export class World {
         uv.set([u, 1 - v], 2 * n);
         dist[n] = d;
       }
+      // Silhouettes against the sky: sky vertices next to land take the land's distance, and the quads that would still
+      // stretch from there to the sky are cut below. The outline then comes from the texture, and off-centre views show
+      // a thin band of sky colour at the ridge's depth instead of long spikes; the sky sphere fills the rest.
+      if (useDepth) {
+        const d0 = dist.slice();
+        for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
+          const n = j * (W + 1) + i;
+          if (d0[n] < SKY) continue;
+          let near = 0;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const jj = j + dj, ii = i + di;
+            if (jj < 0 || jj > H || ii < 0 || ii > W) continue;
+            const m = d0[jj * (W + 1) + ii];
+            if (m < SKY) near = Math.max(near, m);
+          }
+          if (!near) continue;
+          dist[n] = near;
+          const p = c.clone().addScaledVector(dirOf(i / W, j / H), near);
+          pos.set([p.x, p.y, p.z], 3 * n);
+        }
+      }
       // the near field's own ground (plinth, meadow, gravel: plan a 150–560, s −262 to −40) replaces the panorama's
       const pl = this.info.plan, det = pl.a[0] * pl.s[2] - pl.s[0] * pl.a[2];
       const covered = new Uint8Array((W + 1) * (H + 1));
@@ -167,9 +188,8 @@ export class World {
           if (covered[a] && covered[b] && covered[cc] && covered[dd]) continue;
           const ds = [dist[a], dist[b], dist[cc], dist[dd]];
           const lo = Math.min(...ds), hi = Math.max(...ds);
-          // a depth edge between two surfaces: leave a hole (the sky sphere shows through); edges against the sky stay
-          // joined, so silhouettes do not fray
-          if (hi / lo > 1.35 && hi < SKY) continue;
+          // a depth edge (between two surfaces, or from land to sky): leave a hole; the sky sphere shows through
+          if (hi / lo > 1.35) continue;
         }
         idx.push(a, cc, b, b, cc, dd);
       }
@@ -429,17 +449,29 @@ export class World {
     this.stats.triangles_exported = this.info.triangles;
 
     // the pool: one planar mirror at the water surface, at half (high) or quarter (low) resolution
+    // The precinct is rotated in the world, so the mirror is sized and turned along the plan axes (a, s), not the
+    // world box, which would spill over the paving.
+    const A = new THREE.Vector3().fromArray(this.info.plan.a), Sv = new THREE.Vector3().fromArray(this.info.plan.s);
     for (const w of water) {
-      const b = new THREE.Box3().setFromObject(w);
-      const sz = b.getSize(new THREE.Vector3());
-      const center = b.getCenter(new THREE.Vector3());
+      w.updateMatrixWorld(true);
+      const pos = w.geometry.getAttribute('position');
+      const v = new THREE.Vector3();
+      let a0 = Infinity, a1 = -Infinity, s0 = Infinity, s1 = -Infinity, top = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(w.matrixWorld);
+        const a = v.dot(A), s = v.dot(Sv);
+        a0 = Math.min(a0, a); a1 = Math.max(a1, a); s0 = Math.min(s0, s); s1 = Math.max(s1, s); top = Math.max(top, v.y);
+      }
       w.visible = false;
-      const geo = new THREE.PlaneGeometry(sz.x, sz.z);
+      const geo = new THREE.PlaneGeometry(a1 - a0, s1 - s0);
       const res = this.tier === 'high' ? 1024 : 384;
       const r = new Reflector(geo, { textureWidth: res, textureHeight: Math.round(res * 0.56), clipBias: 0.003,
         color: new THREE.Color(0.02, 0.026, 0.03), multisample: this.tier === 'high' ? 4 : 0, shader: waterShader(this.time) });
-      r.rotation.x = -Math.PI / 2;
-      r.position.set(center.x, b.max.y, center.z);
+      // local x → plan a, local y → −plan s, local z (the mirror normal) → up: a proper rotation
+      const basis = new THREE.Matrix4().makeBasis(A, Sv.clone().negate(), new THREE.Vector3(0, 1, 0));
+      r.quaternion.setFromRotationMatrix(basis);
+      const c = A.clone().multiplyScalar((a0 + a1) / 2).add(Sv.clone().multiplyScalar((s0 + s1) / 2));
+      r.position.set(c.x, top, c.z);
       this.scene.add(r);
       this.reflectors.push(r);
     }
