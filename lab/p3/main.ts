@@ -65,7 +65,7 @@ const fixedW = Number(q.get('w') ?? 0), fixedH = Number(q.get('h') ?? 0);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Number(q.get('pr') ?? Math.min(window.devicePixelRatio, 1.5)));
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = Number(q.get('exposure') ?? 1.0);
+renderer.toneMappingExposure = Number(q.get('exposure') ?? 0.62);   // matched to the Cycles hero frame's mean brightness
 const SHADOWS = q.get('shadows') !== '0';
 renderer.shadowMap.enabled = SHADOWS;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -225,7 +225,14 @@ const WaterShader = {
 const reflectors: Reflector[] = [];
 
 /* ---------------------------------------------------------------- loading */
-function renderFrame() { renderer.info.reset(); composer!.render(); }
+// Indoors the sky is mostly hidden, but the environment map lights every surface as if under open sky. Until light
+// probes or a light-map bake replace it, the environment light is cut to 30 % while the camera is inside the museum.
+const museumBox = new THREE.Box3();
+function renderFrame() {
+  const inside = !museumBox.isEmpty() && museumBox.containsPoint(camera.position);
+  scene.environmentIntensity = inside ? 0.3 : 1.0;
+  renderer.info.reset(); composer!.render();
+}
 let composer: EffectComposer | undefined;
 
 async function main() {
@@ -280,6 +287,8 @@ async function main() {
     m.receiveShadow = true;
   });
   scene.add(gltf.scene);
+  const shell = gltf.scene.getObjectByName('museumA_shell');
+  if (shell) museumBox.setFromObject(shell).expandByScalar(-1.0);
   const hide = (q.get('hide') ?? '').split(',').filter(Boolean);
   if (hide.length) gltf.scene.traverse((o) => { if (hide.some((h) => o.name.startsWith(h))) o.visible = false; });
   // Pools: one planar mirror per water level (the mirror plane must sit at the water surface; at any other height the

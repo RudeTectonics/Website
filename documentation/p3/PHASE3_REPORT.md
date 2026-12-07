@@ -70,8 +70,14 @@ around.
 | B — Strata canyon | A travertine mesa cut by a sinuous canyon atrium, with a bronze bridge | A horizontal mass. The canyon is narrow from the plaza | Reads as a layered block | Weakest silhouette. It reads as a stacked box, not a landmark |
 | C — Floating shell | A scalloped white shell on columns over travertine pavilions, open beneath | Elegant and low. The sun shows under the shell edge | The shell reads well from above | Graceful, but it lacks a vertical presence from downtown and the hills |
 
-Views rendered for every concept: the plaza (eye level), an aerial view, and the bay (from the headland cliff
-top). For A only, also: the downtown side (the west façade in full sun), a hillside vantage, and a boat on the bay.
+Views rendered for every concept: the plaza (eye level), an aerial view, and the bay (from 115 m above the headland,
+clear of its trees). For A only, also: the downtown side (the west façade in full sun), a hillside vantage, and a boat
+on the bay.
+
+**From the water, A's seaward wing is a blank wall.** The boat and bay views show one large, curved, white concrete
+face with no openings, joints or relief. The wings are designed for the plaza side. The sea façade needs its own
+articulation (openings to the galleries, a terrace at the water, or a change of material), and it is a design task
+for the next stage. The bay views also show the empty precinct around the museum (see §10).
 
 **Hillside vantage.** The first mountain vantage (north-east, 1.4 km away) looks straight through the downtown
 towers, which hide the museum. That is a real consequence of the master plan, not a rendering fault. A second
@@ -113,7 +119,8 @@ cores and blinds, so the glazing has depth.
 
 **Weaknesses.**
 
-- In the city, neighbouring towers hide most bases, so the isolated lineup is the better view of the designs.
+- In the city, neighbouring towers hide most bases, so the isolated lineup and the six isolated portraits
+  (`T_L_*`) are the better views of the designs.
 - At street level, the Phase 2 boulevard trees cover the lower floors of the ribbon and interwoven towers.
 - The garden tower's planting is sparse.
 
@@ -132,7 +139,9 @@ kept. The cliff geology is the Phase 2 strata terrain: eroded layers, ambientCG 
 **Weaknesses.**
 
 - The houses are designed at exterior level only; interiors are simple.
-- R2's surroundings are the Phase 2 chaparral, which buries it at a distance.
+- R2's surroundings are the Phase 2 chaparral, which buries it at a distance. In the closer view the hillside is
+  already in shadow at this sun angle, so the house reads dimly; its planted lower roof reads as a dark slab, and
+  the surrounding shrubs look scattered.
 
 ## 7. Light (§09)
 
