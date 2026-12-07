@@ -1,0 +1,297 @@
+{
+ "source": "hA.blend",
+ "sky": {
+  "background": "sky_bg.hdr",
+  "environment": "sky_env.hdr",
+  "sun_dir": [
+   -0.8834068775177002,
+   0.017494576051831245,
+   -0.46828001737594604
+  ],
+  "sun_irradiance": 1.5394084453582764,
+  "sun_color": [
+   1.0,
+   0.43860340118408203,
+   0.12501288950443268
+  ],
+  "sun_angle_deg": 0.5300000012305109,
+  "peak_vs_lamp_deg": 0.07618386545696793,
+  "image": "EveningSkyHDRI037B_4K_HDR.exr"
+ },
+ "instances": [
+  {
+   "name": "grove_trees",
+   "proto": "proto_jacaranda_tree",
+   "count": 40,
+   "of": 40,
+   "offset": 0
+  },
+  {
+   "name": "plaza_proto_crystalline_iceplant",
+   "proto": "proto_crystalline_iceplant",
+   "count": 275,
+   "of": 275,
+   "offset": 800
+  },
+  {
+   "name": "plaza_proto_grass_medium_02",
+   "proto": "proto_grass_medium_02",
+   "count": 2015,
+   "of": 2015,
+   "offset": 6300
+  },
+  {
+   "name": "plaza_proto_shrub_04",
+   "proto": "proto_shrub_04",
+   "count": 540,
+   "of": 540,
+   "offset": 46600
+  },
+  {
+   "name": "SIG_garden_plants_0",
+   "proto": "proto_shrub_02",
+   "count": 612,
+   "of": 612,
+   "offset": 57400
+  },
+  {
+   "name": "SIG_garden_plants_1",
+   "proto": "proto_island_tree_03",
+   "count": 166,
+   "of": 166,
+   "offset": 69640
+  },
+  {
+   "name": "trees_i",
+   "proto": "proto_island_tree_02",
+   "count": 568,
+   "of": 568,
+   "offset": 72960
+  },
+  {
+   "name": "trees_j",
+   "proto": "proto_jacaranda_tree",
+   "count": 555,
+   "of": 555,
+   "offset": 84320
+  },
+  {
+   "name": "veg_island_tree_03",
+   "proto": "proto_island_tree_03",
+   "count": 1431,
+   "of": 72506,
+   "offset": 95420
+  }
+ ],
+ "protos": {
+  "proto_crystalline_iceplant": {
+   "file": "protos/proto_crystalline_iceplant.glb",
+   "triangles_source": 13094,
+   "triangles": 900,
+   "kb": 421
+  },
+  "proto_grass_medium_02": {
+   "file": "protos/proto_grass_medium_02.glb",
+   "triangles_source": 7842,
+   "triangles": 900,
+   "kb": 180
+  },
+  "proto_island_tree_02": {
+   "file": "protos/proto_island_tree_02.glb",
+   "triangles_source": 1072212,
+   "triangles": 6000,
+   "kb": 934
+  },
+  "proto_island_tree_03": {
+   "file": "protos/proto_island_tree_03.glb",
+   "triangles_source": 2085320,
+   "triangles": 6988,
+   "kb": 783
+  },
+  "proto_jacaranda_tree": {
+   "file": "protos/proto_jacaranda_tree.glb",
+   "triangles_source": 3863832,
+   "triangles": 68691,
+   "kb": 9466
+  },
+  "proto_shrub_02": {
+   "file": "protos/proto_shrub_02.glb",
+   "triangles_source": 27254,
+   "triangles": 900,
+   "kb": 374
+  },
+  "proto_shrub_04": {
+   "file": "protos/proto_shrub_04.glb",
+   "triangles_source": 27327,
+   "triangles": 1035,
+   "kb": 357
+  }
+ },
+ "textures": {
+  "Asphalt031": {
+   "Color": "Asphalt031_Color.jpg",
+   "NormalGL": "Asphalt031_NormalGL.jpg",
+   "Roughness": "Asphalt031_Roughness.jpg"
+  },
+  "Concrete034": {
+   "Color": "Concrete034_Color.jpg",
+   "NormalGL": "Concrete034_NormalGL.jpg",
+   "Roughness": "Concrete034_Roughness.jpg"
+  },
+  "Granite005A": {
+   "Color": "Granite005A_Color.jpg",
+   "NormalGL": "Granite005A_NormalGL.jpg",
+   "Roughness": "Granite005A_Roughness.jpg"
+  },
+  "Metal009": {
+   "Color": "Metal009_Color.jpg",
+   "NormalGL": "Metal009_NormalGL.jpg",
+   "Roughness": "Metal009_Roughness.jpg"
+  },
+  "Metal049A": {
+   "Color": "Metal049A_Color.jpg",
+   "NormalGL": "Metal049A_NormalGL.jpg",
+   "Roughness": "Metal049A_Roughness.jpg"
+  },
+  "PavingStones128": {
+   "Color": "PavingStones128_Color.jpg",
+   "NormalGL": "PavingStones128_NormalGL.jpg",
+   "Roughness": "PavingStones128_Roughness.jpg"
+  },
+  "Plaster001": {
+   "Color": "Plaster001_Color.jpg",
+   "NormalGL": "Plaster001_NormalGL.jpg",
+   "Roughness": "Plaster001_Roughness.jpg"
+  },
+  "Rock051": {
+   "Color": "Rock051_Color.jpg",
+   "NormalGL": "Rock051_NormalGL.jpg",
+   "Roughness": "Rock051_Roughness.jpg"
+  },
+  "Rock058": {
+   "Color": "Rock058_Color.jpg",
+   "NormalGL": "Rock058_NormalGL.jpg",
+   "Roughness": "Rock058_Roughness.jpg"
+  },
+  "Tiles139": {
+   "Color": "Tiles139_Color.jpg",
+   "NormalGL": "Tiles139_NormalGL.jpg",
+   "Roughness": "Tiles139_Roughness.jpg"
+  },
+  "Travertine001": {
+   "Color": "Travertine001_Color.jpg",
+   "NormalGL": "Travertine001_NormalGL.jpg",
+   "Roughness": "Travertine001_Roughness.jpg"
+  },
+  "Travertine009": {
+   "Color": "Travertine009_Color.jpg",
+   "NormalGL": "Travertine009_NormalGL.jpg",
+   "Roughness": "Travertine009_Roughness.jpg"
+  },
+  "Wood066": {
+   "Color": "Wood066_Color.jpg",
+   "NormalGL": "Wood066_NormalGL.jpg",
+   "Roughness": "Wood066_Roughness.jpg"
+  },
+  "WoodFloor051": {
+   "Color": "WoodFloor051_Color.jpg",
+   "NormalGL": "WoodFloor051_NormalGL.jpg",
+   "Roughness": "WoodFloor051_Roughness.jpg"
+  }
+ },
+ "glb_kb": 62878,
+ "triangles": 1405821,
+ "cameras": {
+  "H1": {
+   "position": [
+    2.232050807568877,
+    1.65,
+    0.13397459621556163
+   ],
+   "target": [
+    -230.13070659909178,
+    22.0,
+    -129.4019237886467
+   ],
+   "lens_mm": 28.0,
+   "hfov_deg": 65.4704525442152,
+   "plan": "-2,1,1.65;264,-3,22;28"
+  },
+  "H2": {
+   "position": [
+    -54.96152422706631,
+    1.65,
+    -24.803847577293375
+   ],
+   "target": [
+    -231.13070659909178,
+    24.0,
+    -127.66987298107783
+   ],
+   "lens_mm": 24.0,
+   "hfov_deg": 73.73979529168804,
+   "plan": "60,-6,1.65;264,-5,24;24"
+  },
+  "H3": {
+   "position": [
+    36.14101615137754,
+    7.5,
+    17.401923788646688
+   ],
+   "target": [
+    -231.63070659909178,
+    20.0,
+    -126.8038475772934
+   ],
+   "lens_mm": 35.0,
+   "hfov_deg": 54.43222311461495,
+   "plan": "-40,3,7.5;264,-6,20;35"
+  },
+  "atrium": {
+   "position": [
+    -187.32943640986986,
+    1.65,
+    -103.53589838486228
+   ],
+   "target": [
+    -282.6560784034515,
+    17.0,
+    -146.42531113705
+   ],
+   "lens_mm": 14.0,
+   "hfov_deg": 104.2500326978036,
+   "plan": "214,-4,1.65;318,-14.52,17;14"
+  },
+  "ramp": {
+   "position": [
+    -227.8904525612474,
+    1.65,
+    -113.28215760405452
+   ],
+   "target": [
+    -255.59441790505608,
+    7.0,
+    -141.29748205745054
+   ],
+   "lens_mm": 18.0,
+   "hfov_deg": 90.0,
+   "plan": "254,-15.84,1.65;292,-5.43,7;18"
+  },
+  "aerial": {
+   "position": [
+    29.737205583711784,
+    150.0,
+    -271.50635094610965
+   ],
+   "target": [
+    -235.09480821422954,
+    12.0,
+    -128.8038475772934
+   ],
+   "lens_mm": 28.0,
+   "hfov_deg": 65.4704525442152,
+   "plan": "110,250,150;268,-6,12;28"
+  }
+ },
+ "note": "Generated by tools/p3/export3.py. three.js coordinates: x east, y up, z south."
+}

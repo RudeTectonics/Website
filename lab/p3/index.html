@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Phase 3 — real-time hero scene (lab)</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0d0d; color: #ddd; font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #hud { position: fixed; left: 10px; bottom: 10px; max-width: min(560px, calc(100vw - 20px)); background: rgba(0,0,0,.58);
+           padding: 8px 10px; border-radius: 5px; }
+    #hud.hidden, #views.hidden { display: none; }
+    #views { position: fixed; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+    #views button { background: rgba(0,0,0,.55); color: #eee; border: 1px solid rgba(255,255,255,.25); border-radius: 4px;
+                    padding: 5px 10px; font: inherit; cursor: pointer; }
+    #views button:hover, #views button:focus-visible { border-color: #fff; outline: none; }
+    #views button[aria-pressed="true"] { background: rgba(255,255,255,.18); }
+    .note { opacity: .75; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="gl" aria-label="Real-time three.js view of the Phase 3 entrance plaza, museum and skyline at sunset"></canvas>
+  <nav id="views" aria-label="Viewpoints"></nav>
+  <div id="hud" role="status" aria-live="polite">loading…</div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

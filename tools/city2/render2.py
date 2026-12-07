@@ -49,7 +49,7 @@ def settings(res, spp, device):
     cy.caustics_refractive = False
     cy.blur_glossy = 1.0
     cy.sample_clamp_indirect = 8.0
-    sc.render.use_persistent_data = True
+    sc.render.use_persistent_data = False         # two copies of a large scene do not fit in memory
     sc.render.resolution_x, sc.render.resolution_y = res
     sc.render.resolution_percentage = 100
     sc.render.film_transparent = False
@@ -235,6 +235,8 @@ def main():
     ap.add_argument("--no-data", action="store_true")
     ap.add_argument("--hide", default="")
     ap.add_argument("--develop-only", action="store_true")
+    ap.add_argument("--data-only", action="store_true", help="only the position pass (+ develop); run after a --no-data "
+                    "beauty render in a separate process when the scene is too large for both in one")
     ap.add_argument("--cam", default="", help="ad-hoc camera in plan coordinates: 'a,s,z;a,s,z;lens' (eye; target; lens)")
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     a = ap.parse_args(argv)
@@ -267,10 +269,12 @@ def main():
     if not a.develop_only:
         if a.clay:
             clay()
-        sc.render.filepath = beauty
-        bpy.ops.render.render(write_still=True)
         t1 = time.time()
-        print(f"[render] {a.view} {a.res} {a.spp}spp {t1 - t0:.1f}s")
+        if not a.data_only:
+            sc.render.filepath = beauty
+            bpy.ops.render.render(write_still=True)
+            t1 = time.time()
+            print(f"[render] {a.view} {a.res} {a.spp}spp {t1 - t0:.1f}s")
         if not a.no_data:
             if a.clay:
                 bpy.context.view_layer.material_override = None
