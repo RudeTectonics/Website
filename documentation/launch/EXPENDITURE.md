@@ -1,7 +1,21 @@
 # Expenditure record
 
-Authorised: one cloud GPU test of up to **$5** (directive of 7 December 2026). The further $35 of the $40 ceiling is
-**not** authorised and nothing was spent from it.
+Authorised: up to **$10 in total** for GPU rendering (master production directive of 8 December 2026, including
+the earlier test). Spent so far: **$1.70**. Additional paid services and subscriptions are not authorised; none was
+used.
+
+## Session 2: master production pass (8 December 2026)
+
+| Item | Detail | Cost |
+|---|---|---|
+| 1 GPU pod, `nur7ojmp3zvve0` | NVIDIA RTX 4090 (24 GB), Secure Cloud, $0.89/h (Community capacity was unavailable), 30 GB container disk, no volume | 85 min alive (upper bound $1.27) |
+| Charged, from the balance difference ($9.53 → $8.30) | | **$1.24** |
+| Work done | upload 952 MB; set-up; refinements and two sky looks; 17 previews; eight 4K finals (111–147 s each); two 8K far-field panoramas (141 s each); 144 café frames at 1920 × 1080 (1,251 s) | |
+| Clean-up | pod deleted; `GET /v2/pods` returns an empty list; balance $8.30 | |
+
+Earlier sessions: the $0.43 test of 7 December, and a further $0.03 settled afterwards. **Total to date: $1.70 of $10.**
+
+## Session 1: the GPU test (7 December 2026)
 
 ## Account
 
