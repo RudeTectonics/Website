@@ -306,7 +306,8 @@ def export_protos(names, out):
         if src is None or src.type != "MESH":
             continue
         tris0 = sum(len(p.vertices) - 2 for p in src.data.polygons)
-        target = PROTO_TRIS["tree"] if "tree" in nm else PROTO_TRIS["default"]
+        target = (PROTO_TRIS["tree"] if any(k in nm for k in ("tree", "pine", "jacaranda", "palm"))
+                  else 1500 if any(k in nm for k in ("rock", "boulder", "stone")) else PROTO_TRIS["default"])
         ob = src.copy()
         ob.data = src.data.copy()
         ob.location = (0, 0, 0)

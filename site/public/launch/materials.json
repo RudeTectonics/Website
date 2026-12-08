@@ -1,5 +1,5 @@
 {
- "concrete_smooth.001": {
+ "concrete_smooth": {
   "kind": "std",
   "color": [
    0.6,
@@ -41,49 +41,7 @@
   "rough_add": 0.25,
   "normal": 0.8999999761581421
  },
- "launch_meadow": {
-  "kind": "std",
-  "color": [
-   0.6,
-   0.6,
-   0.6
-  ],
-  "roughness": 0.6,
-  "metalness": 0.0,
-  "coat": 0.0,
-  "tex": "Grass004",
-  "scale": 2.9999999105930355,
-  "tint": [
-   0.41999998688697815,
-   0.46000000834465027,
-   0.36000001430511475
-  ],
-  "rough_mul": 1.0,
-  "rough_add": 0.20000000298023224,
-  "normal": 0.800000011920929
- },
- "launch_gravel": {
-  "kind": "std",
-  "color": [
-   0.6,
-   0.6,
-   0.6
-  ],
-  "roughness": 0.6,
-  "metalness": 0.0,
-  "coat": 0.0,
-  "tex": "Gravel022",
-  "scale": 2.0,
-  "tint": [
-   0.6200000047683716,
-   0.6000000238418579,
-   0.5699999928474426
-  ],
-  "rough_mul": 1.0,
-  "rough_add": 0.10000000149011612,
-  "normal": 0.8999999761581421
- },
- "wood_warm.001": {
+ "wood_warm": {
   "kind": "std",
   "color": [
    0.6,
@@ -104,7 +62,7 @@
   "rough_add": 0.0,
   "normal": 0.5
  },
- "granite_dark.001": {
+ "granite_dark": {
   "kind": "std",
   "color": [
    0.6,
@@ -125,10 +83,10 @@
   "rough_add": 0.0,
   "normal": 0.4000000059604645
  },
- "water_pool.001": {
+ "water_pool": {
   "kind": "water"
  },
- "concrete_board.001": {
+ "concrete_board": {
   "kind": "std",
   "color": [
    0.6,
@@ -149,7 +107,7 @@
   "rough_add": 0.05000000074505806,
   "normal": 0.6000000238418579
  },
- "wood_floor.001": {
+ "wood_floor": {
   "kind": "std",
   "color": [
    0.6,
@@ -181,7 +139,7 @@
   "metalness": 0.0,
   "coat": 0.0
  },
- "glass_low_iron.001": {
+ "glass_low_iron": {
   "kind": "glass",
   "tint": [
    0.8600000143051147,
@@ -208,7 +166,7 @@
   ],
   "emissive_strength": 18.0
  },
- "dark_metal.001": {
+ "dark_metal": {
   "kind": "std",
   "color": [
    0.05000000074505806,
@@ -230,7 +188,7 @@
   "metalness": 0.0,
   "coat": 0.0
  },
- "travertine_clad.001": {
+ "travertine_clad": {
   "kind": "std",
   "color": [
    0.6,
@@ -275,5 +233,106 @@
    0.6000000238418579
   ],
   "emissive_strength": 4.0
+ },
+ "garden_moss": {
+  "kind": "std",
+  "color": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "roughness": 0.6,
+  "metalness": 0.0,
+  "coat": 0.0,
+  "tex": "Grass004",
+  "scale": 2.1999999344348926,
+  "tint": [
+   0.2,
+   0.34,
+   0.1
+  ],
+  "rough_mul": 1.0,
+  "rough_add": 0.15000000596046448,
+  "normal": 1.0
+ },
+ "garden_gravel_raked": {
+  "kind": "std",
+  "color": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "roughness": 0.6,
+  "metalness": 0.0,
+  "coat": 0.0,
+  "tex": "Gravel022",
+  "scale": 1.3999999666213998,
+  "tint": [
+   0.7799999713897705,
+   0.7599999904632568,
+   0.7200000286102295
+  ],
+  "rough_mul": 1.0,
+  "rough_add": 0.15000000596046448,
+  "normal": 0.5
+ },
+ "garden_pond_bed": {
+  "kind": "std",
+  "color": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "roughness": 0.6,
+  "metalness": 0.0,
+  "coat": 0.0,
+  "tex": "Rock058",
+  "scale": 2.0,
+  "tint": [
+   0.2199999988079071,
+   0.20999999344348907,
+   0.20000000298023224
+  ],
+  "rough_mul": 1.0,
+  "rough_add": 0.0,
+  "normal": 0.800000011920929
+ },
+ "travertine_pave": {
+  "kind": "std",
+  "color": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "roughness": 0.6,
+  "metalness": 0.0,
+  "coat": 0.0,
+  "tex": "Travertine001",
+  "scale": 1.2000000286102301,
+  "tint": [
+   1.0499999523162842,
+   1.0,
+   0.9300000071525574
+  ],
+  "rough_mul": 1.0,
+  "rough_add": 0.550000011920929,
+  "normal": 0.6000000238418579
+ },
+ "lamp_warm": {
+  "kind": "std",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "roughness": 0.5,
+  "metalness": 0.0,
+  "coat": 0.0,
+  "emissive": [
+   1.0,
+   0.7200000286102295,
+   0.44999998807907104
+  ],
+  "emissive_strength": 8.0
  }
 }

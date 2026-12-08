@@ -2,6 +2,91 @@
 
 Branch `claude/gracious-bell-8w3rmi`. The live site, `main`, DNS, `CNAME` and GitHub Pages settings are untouched.
 
+## Master production pass, 8 December 2026
+
+Directive: the master creative direction and the approved 12-panel storyboard. All reference folders (246 images) were
+viewed and catalogued; they stay private, outside the repository. Money: `EXPENDITURE.md`. Assets and licences:
+`ASSET_REGISTER.md`. What needs you: `LAUNCH_CHECKLIST.md`. Images: `documentation/screenshots/prod/`.
+
+**The city (Blender, `tools/prod/`).**
+- **Base:** the Phase 3 city with its plaza, the meridian wall, the sundial and the 40 ft cube, plus the glass museum
+  precinct. The Phase 3 museum concept A was removed from the production scene; its scripts are unchanged.
+- **Meridian (440 m), the tower drawn in the opening:**
+  - a twisting rounded-triangle glass shaft with nine white blade fins;
+  - the fins splay into arches at the ground and gather into a split crown.
+- **Further towers:** five sculptural towers (twist, blade, swell, needle, twins) and the 720 m "Filament" supertall
+  replace rectangular slabs. That brings the principal sculptural towers to about 40 %.
+- **Hillsides:** 480 further houses on the terrain, facing downhill. They are the project's own Phase 2 designs,
+  re-used.
+- **Palms:** about 3,000 Mexican fan palms (procedural) along downtown streets, the coast, the hillside roads and in
+  gardens, plus 727 garden trees.
+- **Arrival garden** (Japanese-inspired; storyboard 07):
+  - water and ground: a reflecting pond with stepping stones, a raked-gravel dry garden, moss mounds;
+  - planting and stone: CC0 pines, ornamental trees, jacarandas and moss-covered rocks;
+  - built elements: a board-formed wall with a slot window, uplights and palms behind it, stone paths, a bench,
+    low warm lights.
+
+**GPU session 2** (RunPod, RTX 4090, Secure cloud at $0.89/h; community capacity was unavailable).
+- **Previews:** 10 compositions at 960 × 540 / 128 spp, twice: a volumetric cloud deck rendered as a hard-edged slab
+  and was removed.
+- **Finals:** eight 4K finals at 256 spp with OIDN, 111–147 s each:
+  - garden arrival;
+  - café plate;
+  - Meridian from its base;
+  - downtown aerial;
+  - hillside residences;
+  - coastal palms at blue hour;
+  - museum exterior;
+  - gallery interior.
+- **Panorama:** an 8K far-field panorama with depth for the browser (141 s).
+- **Café sequence:** 144 frames at 1920 × 1080 / 128 spp.
+- **Grade:** every still is graded with `grade.py` (colour noir: cool shadows, warm lights, restrained halation,
+  vignette, grain).
+
+**The opening (storyboard 01–06).**
+- **Notebook:** `notebook.py` draws the architect's page from the Meridian's real geometry:
+  - yellow tracing paper and multi-pass graphite strokes with overshoot;
+  - hatching and white-pencil highlights;
+  - studies, calculations and handwritten notes.
+- **Café** (`cafe.py`, Cycles), four shots in 6 s:
+  - behind the architect, the city through a frameless glass façade (a rendered plate of the real city from that
+    window);
+  - over the shoulder;
+  - a raking macro of the pencil;
+  - overhead of the page.
+- **Transition:** the graphite turns into luminous lines in darkness, and a virtual camera carries the drawing from
+  the page into the garden view, where the lines settle exactly on the real tower. The film then dissolves into the
+  arrival still.
+- **Sound** (`film.py`): synthesised and quiet (café room tone, the pencil following the real pen path, a warm swell,
+  water and wind). The film plays muted until the visitor turns sound on.
+- **Limitation:** the architect is a modelled stand-in. From behind he reads as a figure, but not as a real person up
+  close. See the checklist.
+
+**The site.**
+- **Opening:** the film plays while the world loads, with Skip available. The quote appears once, over the luminous
+  lines. The film resolves into the live 3D garden and the "RUDETECTONICS — Enter the experience" frame
+  (storyboard 12); `?film=0` keeps the earlier camera-glide opening.
+- **Arrival garden in the browser:**
+  - baked light from the garden lamps;
+  - Cycles-rendered tree impostors (simplified tree meshes break up);
+  - CC0 rocks and plants;
+  - the pond reflects the city panorama.
+- **Far field:** rendered from the production city, so the downtown skyline, the Meridian and the cloudy sky are in
+  the browser.
+- **Living sketch layer:** the architect's hand-drawn strokes are anchored on the real Meridian tower and draw
+  themselves after Enter, then settle to a faint presence. Regulating lines overshoot the museum's volumes near the
+  museum. It uses one draw call per group and fades with distance; reduced motion shows it static.
+- **Measured** (SwiftShader software rendering, 1280 × 720, pixel ratio 1):
+
+  | Tier | Draw calls | Triangles | Median frame |
+  |---|---|---|---|
+  | High | 127 | 855 k | 468 ms |
+  | Low | 121 | 342 k | 189 ms |
+
+  This is not a GPU measurement.
+
+---
+
 ## Production pass, 7 December 2026
 
 Everything that needs your decision or a test is in **`LAUNCH_CHECKLIST.md`**. Money spent is in `EXPENDITURE.md`

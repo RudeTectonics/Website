@@ -83,17 +83,48 @@ async function ready(p, timeout = 240000) {
     await p.close();
   }
 
-  // 3. opening sequence: titles and quote appear, skip works
+  // 3. opening: the film plays (muted), Skip ends it, the enter frame opens the experience
   {
     const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+    p.on('pageerror', (e) => errors.push('opening: ' + e.message));
     await p.goto(BASE + '?tier=low&pr=0.5', { timeout: 120000 });
+    await p.waitForTimeout(1500);
+    check('opening film shown', await p.isVisible('#film'));
+    const playing = await p.evaluate(() => { const v = document.querySelector('#filmv'); return !!v && (v.currentTime > 0 || !v.paused); });
+    check('opening film plays', playing);
     await ready(p);
-    await p.waitForTimeout(2500);
-    check('wordmark shown in the opening', await p.$eval('#titles h1', (e) => e.classList.contains('on')));
-    await p.screenshot({ path: path.join(OUT, 'opening_title.png') });
     check('skip button shown', await p.isVisible('#skip'));
     await p.click('#skip');
-    check('skip reveals the interface', await p.isVisible('#chrome'));
+    await p.waitForTimeout(1800);
+    check('enter frame after the film', await p.isVisible('#enter') && /Enter the experience/i.test(await p.textContent('#enter-btn')));
+    await p.click('#enter-btn');
+    await p.waitForTimeout(400);
+    check('enter reveals the interface', await p.isVisible('#chrome'));
+    await p.screenshot({ path: path.join(OUT, 'opening_enter.png') });
+    await p.close();
+  }
+
+  // 3b. without the film (?film=0): the camera-glide opening with the wordmark
+  {
+    const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+    await p.goto(BASE + '?tier=low&pr=0.5&film=0', { timeout: 120000 });
+    await ready(p);
+    await p.waitForTimeout(2500);
+    check('wordmark shown in the glide opening', await p.$eval('#titles h1', (e) => e.classList.contains('on')));
+    await p.click('#skip');
+    check('skip reveals the interface (glide)', await p.isVisible('#chrome'));
+    await p.close();
+  }
+
+  // 3c. the living sketch layer is loaded and drawing at the arrival
+  {
+    const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+    await p.goto(BASE + '?tier=low&intro=0&pr=0.5', { timeout: 120000 });
+    await ready(p);
+    await p.waitForTimeout(6000);
+    const sk = await p.evaluate(() => window.__launchDebug.sketch());
+    check('sketch layer: tower strokes loaded and visible', sk.tower > 1000 && sk.towerOpacity > 0.2, sk);
+    check('sketch layer: museum regulating lines', sk.museum > 50, sk);
     await p.close();
   }
 

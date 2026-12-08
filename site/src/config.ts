@@ -19,7 +19,7 @@ export const BRAND = {
 
 /** Stations, in the order of the walk; `section` opens a portfolio panel when the visitor arrives there. */
 export const STATIONS: { id: string; name: string; caption: string; section?: 'work' | 'art' | 'about' }[] = [
-  { id: 'arrival', name: 'Arrival', caption: 'The forecourt. Glass volumes over still water.' },
+  { id: 'arrival', name: 'Garden', caption: 'The arrival garden. Water, stone and the city beyond.' },
   { id: 'pool', name: 'The Pool', caption: 'A reflecting pool the length of the precinct.' },
   { id: 'gallery', name: 'Gallery', caption: 'Selected Work.', section: 'work' },
   { id: 'court', name: 'Court', caption: 'A concrete room open to the sky. Art & Objects.', section: 'art' },

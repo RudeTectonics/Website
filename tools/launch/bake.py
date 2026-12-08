@@ -44,7 +44,7 @@ def b2t(p):
     return [float(p[0]), float(p[2]), float(-p[1])]
 
 
-def strip_far(keep_colls=("launch", "land")):
+def strip_far(keep_colls=("launch", "land", "garden")):
     keep = set()
     for cn in keep_colls:
         c = bpy.data.collections.get(cn)
@@ -232,12 +232,16 @@ def main():
         objects[name] = rec
 
     # ---------------------------------------------------------------- export
-    plants = [o for o in sc.objects if o.type == "MESH" and o.name.split("_")[0] in ("island", "grass")]
+    plants = [o for o in sc.objects if o.type == "MESH" and (o.name.split("_")[0] in ("island", "grass")
+                                                             or o.data.name.startswith(("phproto_", "proto_palm_")))]
     inst = []
     protos = set()
     for o in plants:
         src = o.data.name
-        proto = next((p for p in ("proto_island_tree_03", "proto_grass_medium_02") if p[6:] in o.name), None)
+        if o.data.name.startswith(("phproto_", "proto_palm_")):     # the arrival garden's CC0 plants, rocks and palms
+            proto = o.data.name
+        else:
+            proto = next((p for p in ("proto_island_tree_03", "proto_grass_medium_02") if p[6:] in o.name), None)
         if proto is None:
             continue
         mw = o.matrix_world
@@ -246,7 +250,7 @@ def main():
         protos.add(proto)
     for p in protos:                                   # the prototype objects themselves (they were stripped)
         if bpy.data.objects.get(p) is None:
-            me = next(o.data for o in plants if p[6:] in o.name)
+            me = next(o.data for o in plants if o.data.name == p or p[6:] in o.name)
             ob = bpy.data.objects.new(p, me)
             sc.collection.objects.link(ob)
     proto_info = X.export_protos(protos, a.out)

@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Tier } from './config';
 
 export type Recipe = {
@@ -457,6 +458,13 @@ export class World {
     // world box, which would spill over the paving.
     const A = new THREE.Vector3().fromArray(this.info.plan.a), Sv = new THREE.Vector3().fromArray(this.info.plan.s);
     for (const w of water) {
+      if (/^L_garden_water/.test(w.userData.obj ?? '')) {
+        // the garden pond: a dark, still mirror of the environment (the city panorama), not a second planar mirror
+        w.visible = true;
+        w.material = new THREE.MeshStandardMaterial({ name: 'garden_pond', color: new THREE.Color(0.012, 0.016, 0.018),
+          metalness: 1.0, roughness: 0.05, envMapIntensity: 0.9 });
+        continue;
+      }
       w.updateMatrixWorld(true);
       const pos = w.geometry.getAttribute('position');
       const v = new THREE.Vector3();
@@ -485,14 +493,37 @@ export class World {
   private async buildPlanting(gl: GLTFLoader) {
     const byProto = new Map<string, LaunchInfo['instances']>();
     for (const i of this.info.instances) {
-      if (this.tier === 'low' && /grass/.test(i.proto)) continue;   // phones: trees only
+      if (this.tier === 'low' && /grass|fern|shrub|stone_01/.test(i.proto)) continue;   // phones: trees and rocks only
       if (!byProto.has(i.proto)) byProto.set(i.proto, []);
       byProto.get(i.proto)!.push(i);
     }
     const M = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4();
     await Promise.all([...byProto].map(async ([proto, list]) => {
-      const p = this.info.protos[proto];
+      const p = this.info.protos[proto] as { file: string; kind?: string; width?: number; height?: number; base?: number };
       if (!p) return;
+      if (p.kind === 'impostor') {
+        // a Cycles-rendered tree on two crossed quads (tools/prod/impostors.py): full silhouette, 4 triangles
+        const tex = await new THREE.TextureLoader().loadAsync(url(p.file));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        const w = p.width ?? 4, h = p.height ?? 6;
+        const q1 = new THREE.PlaneGeometry(w, h).translate(0, h / 2 + (p.base ?? 0), 0);
+        const q2 = q1.clone().rotateY(Math.PI / 2);
+        const geo = mergeGeometries([q1, q2])!;
+        const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xb8b8b8 });
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        im.name = 'plant_' + proto;
+        list.forEach((it, k) => {
+          T.makeTranslation(it.p[0], it.p[1], it.p[2]);
+          R.makeRotationY(it.ry);
+          S.makeScale(it.s, it.s, it.s);
+          im.setMatrixAt(k, M.copy(T).multiply(R).multiply(S));
+        });
+        im.computeBoundingSphere();
+        this.scene.add(im);
+        this.stats.instances += list.length;
+        return;
+      }
       const g = await gl.loadAsync(url(p.file));
       g.scene.updateMatrixWorld(true);
       g.scene.traverse((o) => {
@@ -517,10 +548,12 @@ export class World {
       this.stats.instances += list.length;
     }));
     // the mirror does not need the grass
-    const grass = this.scene.children.filter((o) => /grass/.test(o.name));
+    const grass = this.scene.children.filter((o) => /grass|fern|shrub|stone|rock|boulder|sketch_layer/.test(o.name));
     for (const r of this.reflectors) {
       const before = r.onBeforeRender.bind(r);
       r.onBeforeRender = (...a: Parameters<typeof r.onBeforeRender>) => {
+        const skip = this.scene.getObjectByName('sketch_layer');
+        if (skip && !grass.includes(skip)) grass.push(skip);
         for (const o of grass) o.visible = false;
         before(...a);
         for (const o of grass) o.visible = true;

@@ -156,3 +156,21 @@ body:has(#panel:not([hidden])) #stations, body:has(#panel:not([hidden])) #hint {
 #perf .row button { padding: 6px 10px; border: 1px solid var(--ink-faint); font-family: var(--sans); font-size: 12px; }
 #perf .row button:disabled { opacity: 0.4; cursor: default; }
 #perf pre { margin: 0; white-space: pre-wrap; color: var(--ink-dim); }
+
+/* opening film and the enter frame (storyboard 12) */
+#film { position: fixed; inset: 0; z-index: 22; background: #000; transition: opacity 1.4s ease; }
+#film.out { opacity: 0; pointer-events: none; }
+#film video { width: 100%; height: 100%; object-fit: cover; display: block; }
+#film .quote { position: absolute; left: 50%; bottom: 11%; transform: translateX(-50%); margin: 0; max-width: 34ch;
+  text-align: center; font: italic 300 clamp(18px, 2.2vw, 28px)/1.45 var(--serif); color: var(--ink);
+  opacity: 0; transition: opacity 1.2s ease; text-shadow: 0 1px 18px rgba(0, 0, 0, 0.6); }
+#film .quote.on { opacity: 1; }
+#enter { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 26px;
+  background: radial-gradient(ellipse at center, rgba(11, 15, 22, 0.42), rgba(11, 15, 22, 0) 62%);
+  transition: opacity 1.2s ease; }
+#enter.out { opacity: 0; pointer-events: none; }
+#enter h1 { margin: 0; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55); }
+#enter-btn { border: 1px solid rgba(236, 228, 214, 0.55); padding: 11px 24px; font-size: 12px; letter-spacing: 0.22em;
+  text-transform: uppercase; background: rgba(11, 15, 22, 0.25); backdrop-filter: blur(2px); }
+#enter-btn:hover { border-color: var(--ink); background: rgba(11, 15, 22, 0.45); }
+@media (prefers-reduced-motion: reduce) { #film, #enter, #film .quote { transition-duration: 0.01s; } }

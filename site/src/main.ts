@@ -2,7 +2,7 @@
  * Launch site: a precinct of glass volumes at twilight, walked in the browser, holding the portfolio.
  *
  * Query: ?tier=high|low  ?intro=0 (skip the opening)  ?station=ID  ?bench=N (measure N frames into window.__launch)
- *        ?perf (performance panel; also the Performance link)
+ *        ?perf (performance panel; also the Performance link)  ?film=0 (the older camera-glide opening)
  *        ?hud=0 (no interface: screenshots)  ?exposure=  ?pr= (pixel ratio)  ?brand=  ?loop=0 (one frame, then stop)
  */
 import './style.css';
@@ -13,6 +13,7 @@ import { Rig } from './rig';
 import { Panels, renderText } from './ui';
 import { PerfPanel } from './perf';
 import { loadArt, hangArt, type ArtConfig } from './art';
+import { SketchLayer } from './sketch';
 import { AudioEngine } from '../../app/src/audio/AudioEngine';
 
 declare global { interface Window { __launch?: Record<string, unknown> } }
@@ -28,6 +29,32 @@ function fallback(reason: string) {
   $('loader').classList.add('done');
   renderText(textEl, reason);
   window.__launch = { state: 'fallback', reason };
+}
+
+/** The opening film. Resolves `done` when it ends, is skipped or cannot play (then the page goes straight on). */
+function startFilm() {
+  const wrap = $('film'), v = $('filmv') as HTMLVideoElement, qEl = $('film-quote');
+  qEl.textContent = BRAND.quote;                     // the quote appears once, over the luminous lines
+  const base = new URL('./film/', location.href).href;
+  v.src = base + (v.canPlayType('video/webm; codecs="vp9"') ? 'intro.webm' : 'intro.mp4');
+  let finished = false, resolve!: () => void;
+  const done = new Promise<void>((r) => { resolve = r; });
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    qEl.classList.remove('on');
+    wrap.classList.add('out');
+    setTimeout(() => { wrap.hidden = true; v.pause(); }, 1400);
+    resolve();
+  };
+  v.addEventListener('ended', finish);
+  v.addEventListener('error', finish);
+  v.addEventListener('timeupdate', () => { qEl.classList.toggle('on', v.currentTime > 6.6 && v.currentTime < 9.4); });
+  wrap.hidden = false;
+  v.play().catch(finish);
+  // never hold the visitor: if the film has not started within 8 s, go on
+  setTimeout(() => { if (v.currentTime === 0) finish(); }, 8000);
+  return { done, skip: finish, covering: () => !finished && v.currentTime < v.duration - 1.2 };
 }
 
 function webglOK() {
@@ -57,6 +84,10 @@ async function boot() {
   resize();
   addEventListener('resize', resize);
 
+  // the opening film plays while the world loads (muted: browsers allow muted autoplay; sound stays the visitor's choice)
+  const filmWanted = q.get('intro') !== '0' && !q.get('station') && q.get('hud') !== '0' && q.get('film') !== '0'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const film = filmWanted ? startFilm() : null;
   const bar = $('loadbar'), ltext = $('loadtext');
   let art: ArtConfig = { slots: [] };
   const world = new World(renderer, tier, (f, label) => { bar.style.width = `${Math.round(f * 100)}%`; ltext.textContent = label; });
@@ -77,8 +108,16 @@ async function boot() {
   rig.bounds.setFromPoints([P(200, -264), P(470, -264), P(200, -150), P(470, -150)]);
   rig.bounds.min.y = -10; rig.bounds.max.y = 100;
   rig.colliders = world.colliders;
+  const sketch = new SketchLayer(matchMedia('(prefers-reduced-motion: reduce)').matches,
+    new THREE.Vector2(innerWidth * pr, innerHeight * pr));
+  sketch.buildMuseum(info);
+  const fc = world.far.center_world;
+  sketch.loadTower(new URL('./launch/sketch3d.json', location.href).href, new THREE.Vector3(fc[0], fc[2], -fc[1]));
+  world.scene.add(sketch.group);
+  addEventListener('resize', () => sketch.setResolution(innerWidth * pr, innerHeight * pr));
   // read-only hook for the automated tests: the eye position in plan coordinates (a, s, height)
   (window as unknown as { __launchDebug: unknown }).__launchDebug = {
+    sketch: () => sketch.stats(),
     plan: () => { const A = info.plan.a, S = info.plan.s, p = rig.pos;
       return [p.x * A[0] + p.z * A[2], p.x * S[0] + p.z * S[2], p.y]; },
   };
@@ -194,9 +233,24 @@ async function boot() {
     titles.quote.classList.remove('on');
     skipBtn.hidden = true;
     showChrome();
+    sketch.begin(performance.now());
   }
   const startStation = q.get('station');
-  if (q.get('intro') === '0' || startStation || rig.reduced || !hud) {
+  if (film) {
+    // the film ends on the arrival view; the live world takes over underneath, then the enter frame (storyboard 12)
+    rig.place(arrival);
+    here = 0;
+    skipBtn.hidden = false;
+    skipBtn.onclick = () => film.skip();
+    film.done.then(() => {
+      skipBtn.hidden = true;
+      const enter = $('enter');
+      enter.hidden = false;
+      const go = () => { enter.classList.add('out'); setTimeout(() => { enter.hidden = true; }, 1200); endIntro(); };
+      ($('enter-btn') as HTMLButtonElement).onclick = go;
+      ($('enter-btn') as HTMLButtonElement).focus();
+    });
+  } else if (q.get('intro') === '0' || startStation || rig.reduced || !hud) {
     rig.place(info.stations[startStation ?? 'arrival'] ?? arrival);
     here = Math.max(0, STATIONS.findIndex((s) => s.id === (startStation ?? 'arrival')));
     endIntro();
@@ -225,7 +279,8 @@ async function boot() {
     rig.update(dt);
     world.update(timer.getElapsed(), camera.position);
     audio.update();
-    renderFrame();
+    sketch.update(performance.now(), camera.position);
+    if (!film || !film.covering()) renderFrame();
     perf?.frame(performance.now());
     // adaptive resolution: hold at least ~30 fps by lowering the pixel ratio (never raising it above the start)
     frames++; acc += dt;

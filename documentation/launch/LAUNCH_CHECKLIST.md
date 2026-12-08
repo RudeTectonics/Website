@@ -14,8 +14,8 @@ untouched. Nothing is published until you approve the release.
 | 5 | **About text**, biography, contact details | factual placeholder, no contact details | `site/src/ui.ts` (About panel) |
 | 6 | **Artworks** for the six gallery slots | blank canvases, listed as placeholders | `site/public/art/art.json` (or `art/art.json` in a built copy; no rebuild needed). Add the image, title, artist, year, medium, credit, and set `status: approved` |
 | 7 | **Location of the 40 ft cube** (reserved, `app/src/museum/installations/cube.ts`) | not placed | your call; the Court is large enough |
-| 8 | **Opening footage** (elderly architect at a café). Higgsfield or a similar service | not commissioned; the interim opening is the glide in, with the wordmark and the quote | needs a spend approval: see `LAUNCH_REPORT.md` |
-| 9 | **The city in the browser** (critical issue 1 below): rerender the far-field panorama with the towers and the cloudy sky | site shows the precinct without downtown | about $0.15–0.30 of GPU, from the $4.57 left of the authorised $5 test. Needs your go-ahead |
+| 8 | **The architect in the opening**: real or AI-generated footage of an elderly architect (grey hair in a bun, glasses, black shirt, bracelets), composited into the existing café plate | a modelled stand-in figure, seen from behind and in soft focus | needs a spending approval for footage or an AI video service; the plate, shot list and notebook frames are ready |
+| 9 | **The city in the browser** | done on 8 Dec: the far field is rendered from the production city | — |
 | 10 | **Release** | not published | your final approval |
 
 ## B. Device tests (you run these; about 15 minutes)
@@ -36,17 +36,23 @@ sound stays off until you press it.
 
 ## C. Critical issues (fix or accept before release)
 
-1. **The browser version has no downtown and an older, clear sky.** Its far-field panorama was rendered before the
-   city and the cloudy sky were set up, so from the forecourt you see the precinct, sea and headland only, while the
-   GPU stills show the full skyline (`documentation/screenshots/launch/gpu/blender_vs_threejs_arrival.jpg`). Fix: one
-   new 8K panorama with depth from the city bundle (decision 9), then re-stage the site. Estimated 10–20 GPU minutes
-   plus about half a day of work.
-2. **No real-device measurements** (section B).
+Resolved on 8 December: the browser now shows the downtown skyline and the cloudy sky (a new far field rendered from
+the production city), and the opening is the café-and-notebook film with the graphite-to-light transition.
+
+1. **The architect is a stand-in figure.** From behind and in soft focus he reads as an architect at a table, but up
+   close (head, hands) he is visibly a modelled mannequin, not a person. The fix is real footage of a performer, or
+   AI video from a service such as Higgsfield, composited into the same café plate. **Needs a spending approval**
+   (not authorised); the shot list, plate and notebook frames are ready for it.
+2. **No real-device measurements** (section B). All frame times are from software rendering.
 3. **Portfolio approvals and role categories** (decisions 2–4).
 4. **About and artworks are placeholders** (decisions 5–6).
-5. **The interim opening** is the camera glide with the wordmark and the quote, not yet the sketch-to-reality sequence
-   or the café footage.
-6. **Tower windows in the stills** use a uniform random lit pattern that still reads as computer-generated at 4K.
+5. **Far-field tearing:** the panorama is a displaced sphere; around thin towers it can show small floating fragments
+   when the visitor walks far from the arrival.
+6. **Garden ground in the browser** reads as grey gravel rather than moss under the dusk light maps, and the
+   real-time garden is sparser than the 4K stills (trees are impostor cards; ground cover is simplified).
+7. **Draw calls rose from 92 to 127** (high tier; 121 low) with the garden and the sketch layer; triangles 855 k (high),
+   342 k (low). Still well inside a 30 fps budget on integrated GPUs by estimate, not by measurement.
+8. **Tower windows in the stills** use a uniform random lit pattern that still reads as computer-generated at 4K.
 
 ## D. Publishing (only after your approval)
 

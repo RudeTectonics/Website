@@ -7,12 +7,35 @@ publish all their assets under CC0 1.0). Recheck the provider pages before the p
 | Asset | Source | Licence | Used in | Redistributed in the public site? |
 |---|---|---|---|---|
 | Concrete034, Concrete031, Tiles139, Granite005A, Wood066, WoodFloor051, Travertine009, Plaster001, Grass004, Gravel022 and the rest of `tools/p3/fetch_p3_assets.py` | ambientCG | CC0 1.0 | materials of the precinct (baked into the site's textures and light maps) | yes, as baked textures |
-| Qwantani Sunset (Pure Sky) HDRI | Poly Haven | CC0 1.0 | the site's sky and far-field panorama; the Cycles stills of 7 Dec before the sky pass | yes, as the panorama |
+| Qwantani Sunset (Pure Sky) HDRI | Poly Haven | CC0 1.0 | the site's sky and far-field panorama until 8 Dec (superseded by EveningSky 040B); the Cycles stills of 7 Dec before the sky pass | no longer shipped |
 | EveningSkyHDRI040B (4K HDR) | ambientCG | CC0 1.0 | the GPU 4K stills (dusk and blue hour), via `tools/launch/gpu/look.py` | no (renders only) |
 | Tree and grass prototypes | Poly Haven | CC0 1.0 | precinct planting (site and renders) | yes |
 | `marble_bust_01`, `horse_head`, `ceramic_vase_03`, `concrete_cat_statue` (glTF, 1k) | Poly Haven | CC0 1.0 | sculptures on plinths in the gallery, renders only (`tools/launch/furnish.py`) | no |
 | Jost and Cormorant Garamond fonts | Fontsource (npm) | SIL Open Font License 1.1 | site typography | yes (OFL allows bundling) |
 | three.js | npm | MIT | site | yes |
+
+## Added in the production pass (8 December 2026)
+
+| Asset | Source | Licence | Used in | In the public site? |
+|---|---|---|---|---|
+| `pine_sapling_medium`, `tree_small_02`, `jacaranda_tree` (trees), `shrub_01/02/04`, `fern_02`, `grass_medium_02` | Poly Haven | CC0 1.0 | the arrival garden (stills: full models, decimated for rendering) | trees: as Cycles-rendered **impostor images** (tools/prod/impostors.py); shrubs, ferns, grasses: simplified meshes |
+| `rock_moss_set_01`, `rock_moss_set_02`, `boulder_01`, `namaqualand_boulder_02`, `stone_01` | Poly Haven | CC0 1.0 | garden rocks (stills and site) | yes, simplified and compressed |
+| `moss_01`, `shrub_03`, `grass_bermuda_01` | Poly Haven | CC0 1.0 | downloaded, not used | no |
+| EveningSkyHDRI040B (4K) | ambientCG | CC0 1.0 | the sky of every production still, the café plate and the new far-field panorama | yes, inside the panorama |
+| Grass004, Gravel022, Rock058, Concrete031 | ambientCG | CC0 1.0 | garden moss, raked gravel, pond bed; café floor | yes, as textures |
+
+## Made here in the production pass (not third-party)
+
+| Item | Script | Notes |
+|---|---|---|
+| Mexican fan palms (5 variants, ~3,000 instances) | `tools/prod/palms.py`, `populate.py` | procedural geometry |
+| 480 further hillside houses | `tools/prod/populate.py` | the project's own Phase 2 house designs, re-used as linked duplicates |
+| Meridian tower, five further sculptural towers, the 720 m Filament supertall | `tools/prod/towers_p.py`, `refine.py` | procedural |
+| The arrival garden (ground, pond, stones, wall, lights) | `tools/prod/garden.py` | procedural, with the CC0 plants and rocks above |
+| The architect's notebook page, drawing animation and the graphite-to-light transition | `tools/prod/notebook.py` | procedural; generated from the tower's real geometry |
+| The café, the architect figure, his hand and the pencil | `tools/prod/cafe.py` | a **stand-in figure** modelled for silhouette; not a scan or a real person |
+| The opening's soundtrack | `tools/prod/film.py` | synthesised from noise and sines: nothing to license |
+| Inspiration reference images (7 folders, 246 images) | supplied by the owner | **private**: kept outside the repository, never published |
 
 ## Made here (not third-party)
 

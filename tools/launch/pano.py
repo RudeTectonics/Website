@@ -41,14 +41,20 @@ def main():
     ap.add_argument("--haze-h", type=float, default=420.0)
     ap.add_argument("--exposure", type=float, default=0.0)
     ap.add_argument("--develop-only", action="store_true")
+    ap.add_argument("--hide", default="launch,garden", help="collections drawn as real geometry in the browser")
+    ap.add_argument("--device", default="CPU")
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     bpy.ops.wm.open_mainfile(filepath=a.blend)
     sc = bpy.context.scene
-    c = bpy.data.collections.get("launch")
-    if c is not None:
-        c.hide_render = True
+    for cname in a.hide.split(","):
+        c = bpy.data.collections.get(cname)
+        if c is not None:
+            c.hide_render = True
+    for ob in bpy.data.objects:                  # the garden's lamps and plants, wherever they are linked
+        if ob.name.startswith(("garden_", "L_garden")) and not ob.name.startswith("garden_palm"):
+            ob.hide_render = True
     at = [float(x) for x in a.at.split(",")]
     eye = G.P2W(*at).tolist()
     cd = bpy.data.cameras.new("cam_pano")
@@ -61,14 +67,14 @@ def main():
     cam.rotation_euler = (math.pi / 2, 0.0, 0.0)
     sc.camera = cam
     W, H = a.res, a.res // 2
-    R.settings((W, H), a.spp, "CPU")
+    R.settings((W, H), a.spp, a.device)
     beauty, pos = os.path.join(a.out, "far.exr"), os.path.join(a.out, "far_pos.exr")
     t0 = time.time()
     if not a.develop_only:
         sc.render.filepath = beauty
         bpy.ops.render.render(write_still=True)
         print(f"[pano] beauty {W}x{H} {a.spp}spp {time.time() - t0:.0f}s", flush=True)
-        R.settings((W // 4, H // 4), 4, "CPU")
+        R.settings((W // 4, H // 4), 4, a.device)
         R.data_pass(pos)
         print(f"[pano] position pass {time.time() - t0:.0f}s", flush=True)
 
