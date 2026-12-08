@@ -23,6 +23,8 @@ export class Rig {
   enabled = false;
   /** solid meshes; set by the page once the scene is built */
   colliders: THREE.Object3D[] = [];
+  /** hits to disregard (geometry that is drawn cut away, such as the old ground inside the gateway) */
+  ignore?: (h: THREE.Intersection) => boolean;
   /** touch stick: x = strafe, y = forward, each -1..1 */
   stick = { x: 0, y: 0 };
   private ray = new THREE.Raycaster();
@@ -96,7 +98,8 @@ export class Rig {
   private hit(from: THREE.Vector3, dir: THREE.Vector3, far: number) {
     this.ray.set(from, dir);
     this.ray.far = far;
-    return this.ray.intersectObjects(this.colliders, false)[0];
+    const hits = this.ray.intersectObjects(this.colliders, false);
+    return this.ignore ? hits.find((h) => !this.ignore!(h)) : hits[0];
   }
 
   /** the walkable floor under a point (eye position), or undefined for water or no floor */

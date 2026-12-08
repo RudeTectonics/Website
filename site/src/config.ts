@@ -1,15 +1,15 @@
 /**
  * Launch configuration. Everything here that a visitor reads is subject to the owner's launch approval.
  *
- * BRAND: the working brand is RudeTectonics (the owner's directive of 7 December 2026); the final name is confirmed at
- * launch approval. Every visible use of the name (wordmark, page title, text version) reads BRAND.wordmark, so changing it
+ * BRAND: PARALLAX (the owner's directive of 8 December 2026; it was RudeTectonics from 7 December); the final name is
+ * confirmed at launch approval. Every visible use of the name (wordmark, page title, text version) reads BRAND.wordmark, so changing it
  * here changes the whole site. A preview can try another with ?brand=NAME (letters, digits, spaces, & and - only).
  */
 const q = new URLSearchParams(location.search);
 const brandParam = (q.get('brand') ?? '').replace(/[^A-Za-z0-9 &-]/g, '').slice(0, 32);
 
 export const BRAND = {
-  wordmark: brandParam || 'RudeTectonics',
+  wordmark: brandParam || 'PARALLAX',
   /** the person whose work the portfolio shows (from the owner's own portfolio documents) */
   person: 'Gustavo Bustamante',
   domain: 'parallaxla.com',
@@ -19,6 +19,7 @@ export const BRAND = {
 
 /** Stations, in the order of the walk; `section` opens a portfolio panel when the visitor arrives there. */
 export const STATIONS: { id: string; name: string; caption: string; section?: 'work' | 'art' | 'about' }[] = [
+  { id: 'gateway', name: 'Arrival', caption: 'The gateway. Concrete, water and the garden beyond.' },
   { id: 'arrival', name: 'Garden', caption: 'The arrival garden. Water, stone and the city beyond.' },
   { id: 'pool', name: 'The Pool', caption: 'A reflecting pool the length of the precinct.' },
   { id: 'gallery', name: 'Gallery', caption: 'Selected Work.', section: 'work' },

@@ -17,6 +17,8 @@ untouched. Nothing is published until you approve the release.
 | 8 | **The architect in the opening**: real or AI-generated footage of an elderly architect (grey hair in a bun, glasses, black shirt, bracelets), composited into the existing café plate | a modelled stand-in figure, seen from behind and in soft focus | needs a spending approval for footage or an AI video service; the plate, shot list and notebook frames are ready |
 | 9 | **The city in the browser** | done on 8 Dec: the far field is rendered from the production city | — |
 | 10 | **Release** | not published | your final approval |
+| 11 | **The opening film** (40 s, from your three films) and its soundscape | in the preview | your review; the source footage's licence terms (AI service) are yours to confirm |
+| 12 | **The name** PARALLAX everywhere (it was RudeTectonics) | done 8 Dec | `site/src/config.ts` → `BRAND.wordmark` |
 
 ## B. Device tests (you run these; about 15 minutes)
 
@@ -39,7 +41,9 @@ sound stays off until you press it.
 Resolved on 8 December: the browser now shows the downtown skyline and the cloudy sky (a new far field rendered from
 the production city), and the opening is the café-and-notebook film with the graphite-to-light transition.
 
-1. **The architect is a stand-in figure.** From behind and in soft focus he reads as an architect at a table, but up
+0. **The live world is at blue hour; the film ends at sunset.** The handoff blends the two over ~5 s; a sunset
+   re-render of the far field and light maps would make it seamless (about $0.50–0.80 of GPU; needs approval).
+1. **(Superseded by the PARALLAX film: the architect is now the film's.) The architect was a stand-in figure.** From behind and in soft focus he reads as an architect at a table, but up
    close (head, hands) he is visibly a modelled mannequin, not a person. The fix is real footage of a performer, or
    AI video from a service such as Higgsfield, composited into the same café plate. **Needs a spending approval**
    (not authorised); the shot list, plate and notebook frames are ready for it.

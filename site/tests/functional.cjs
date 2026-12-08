@@ -39,7 +39,7 @@ async function ready(p, timeout = 240000) {
     await p.screenshot({ path: path.join(OUT, 'desktop_arrival.png') });
     await p.close();
   }
-  for (const st of ['arrival', 'pool', 'gallery', 'court', 'upper', 'lantern', 'edge']) {
+  for (const st of ['gateway', 'arrival', 'pool', 'gallery', 'court', 'upper', 'lantern', 'edge']) {
     const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
     p.on('pageerror', (e) => errors.push(`${st}: ${e.message}`));
     await p.goto(BASE + `?tier=high&station=${st}&hud=0&loop=0&pr=1`, { timeout: 120000 });
@@ -56,7 +56,7 @@ async function ready(p, timeout = 240000) {
     await p.goto(BASE + '?tier=high&intro=0&pr=0.6', { timeout: 120000 });
     await ready(p);
     check('chrome visible', await p.isVisible('#chrome'));
-    check('seven stations', (await p.$$('#dots button')).length === 7);
+    check('eight stations (gateway first)', (await p.$$('#dots button')).length === 8);
     await p.click('#next');
     await p.waitForTimeout(500);
     check('next station marks dot 2', await p.$eval('#dots li:nth-child(2) button', (e) => e.getAttribute('aria-current')) === 'true');
@@ -83,24 +83,30 @@ async function ready(p, timeout = 240000) {
     await p.close();
   }
 
-  // 3. opening: the film plays (muted), Skip ends it, the enter frame opens the experience
+  // 3. opening: the threshold (sound or silence), the film, Skip, and the handoff into the live gateway
   {
     const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
     p.on('pageerror', (e) => errors.push('opening: ' + e.message));
+    p.on('console', (m) => { if (m.type() === 'error') errors.push('opening: ' + m.text()); });
     await p.goto(BASE + '?tier=low&pr=0.5', { timeout: 120000 });
     await p.waitForTimeout(1500);
+    check('threshold shown with the wordmark', await p.isVisible('#gate') && (await p.textContent('#gate h1')) === 'PARALLAX');
+    check('threshold offers sound and silence', await p.isVisible('#gate-sound') && await p.isVisible('#gate-quiet'));
+    await p.click('#gate-quiet');
+    await p.waitForFunction(() => { const v = document.querySelector('#filmv'); return v && v.currentTime > 0.2; }, null, { timeout: 60000 }).catch(() => {});
     check('opening film shown', await p.isVisible('#film'));
-    const playing = await p.evaluate(() => { const v = document.querySelector('#filmv'); return !!v && (v.currentTime > 0 || !v.paused); });
-    check('opening film plays', playing);
+    const st = await p.evaluate(() => { const v = document.querySelector('#filmv'); return { t: v.currentTime, muted: v.muted, src: v.currentSrc.split('/').pop(), dur: v.duration }; });
+    check('opening film plays (silent by choice)', st.t > 0 && st.muted, st);
+    check('film is the 40 s PARALLAX cut', Math.abs(st.dur - 40) < 0.2, st);
     await ready(p);
     check('skip button shown', await p.isVisible('#skip'));
+    check('film sound control shown', await p.isVisible('#film-sound'));
     await p.click('#skip');
-    await p.waitForTimeout(1800);
-    check('enter frame after the film', await p.isVisible('#enter') && /Enter the experience/i.test(await p.textContent('#enter-btn')));
-    await p.click('#enter-btn');
-    await p.waitForTimeout(400);
-    check('enter reveals the interface', await p.isVisible('#chrome'));
-    await p.screenshot({ path: path.join(OUT, 'opening_enter.png') });
+    await p.waitForFunction(() => !document.querySelector('#chrome').hidden, null, { timeout: 90000 }).catch(() => {});
+    check('handoff opens the interface in the live gateway', await p.isVisible('#chrome') && !(await p.isVisible('#film')));
+    const pl = await p.evaluate(() => window.__launchDebug.plan());
+    check('visitor stands at the gateway (film camera)', Math.abs(pl[0] - 141) < 3 && Math.abs(pl[1] + 238.5) < 0.5, pl);
+    await p.screenshot({ path: path.join(OUT, 'opening_handoff.png') });
     await p.close();
   }
 
@@ -157,7 +163,7 @@ async function ready(p, timeout = 240000) {
     p.on('pageerror', (e) => errors.push('extras: ' + e.message));
     await p.goto(BASE + '?tier=low&intro=0&pr=0.5&perf', { timeout: 120000 });
     await ready(p);
-    check('brand is RudeTectonics', (await p.textContent('#home')) === 'RudeTectonics' && /RudeTectonics/.test(await p.title()));
+    check('brand is PARALLAX', (await p.textContent('#home')) === 'PARALLAX' && /PARALLAX/.test(await p.title()));
     await p.click('[data-open="about"]');
     const quote = 'Architecture is not meant to grab our attention but to seduce our emotions.';
     check('quote not repeated in About', !(await p.textContent('#panel')).includes(quote));

@@ -37,6 +37,15 @@ publish all their assets under CC0 1.0). Recheck the provider pages before the p
 | The opening's soundtrack | `tools/prod/film.py` | synthesised from noise and sines: nothing to license |
 | Inspiration reference images (7 folders, 246 images) | supplied by the owner | **private**: kept outside the repository, never published |
 
+## The PARALLAX opening film (8 December 2026)
+
+| Item | Source | Notes |
+|---|---|---|
+| Three source films (10 s, 15 s, 15 s), their images and their sound | supplied by the owner; generated with an AI video service (file names: Seedance 2.5) | the owner's approved creative direction. **AI-generated footage**: the site does not present it as built architecture. Its terms of use are the owner's to confirm before publication |
+| The edit, grade, titles, slow motion, the Meridian-in-light shot, the watercolour transition | `tools/film/parallax_edit.py` | made here from the source films and the site's own sketch data |
+| The soundscape and the garden loop | `tools/film/sound/` | synthesised here, with sounds taken from the three source films (see `documentation/parallax_film/SOUND_NOTES.md`); no music library |
+| The Gateway (canopy, walls, paving, pool, lights, the PARALLAX inscription) | `site/src/gateway.ts` | modelled here after the film's last shot; CC0 textures already listed above |
+
 ## Made here (not third-party)
 
 | Item | Status |

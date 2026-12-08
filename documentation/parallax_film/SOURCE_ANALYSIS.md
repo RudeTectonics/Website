@@ -6,8 +6,11 @@ reads them and writes only to separate working folders.
 | Source | Status |
 |---|---|
 | Video 1 (10 s) | analysed below (uploaded copy, kept outside the repository) |
-| Video 2 (15 s, opening) | **not yet accessible**: on the owner's computer, too large to attach |
-| Video 3 (15 s, continuation) | **not yet accessible**: on the owner's computer |
+| Video 2 (15 s, opening) | analysed below (received 8 Dec as MP4, `Seedance_2_5_-_Create_a_15-second_ultra-photorealistic_cinematic_opening_sequence…`) |
+| Video 3 (15 s, continuation) | analysed below (received 8 Dec as MP4, `…cinematic_continuation_of_the_previous_architectural_film…`) |
+
+A third upload, `…10-second_ultra-photorealistic_cinematic_sequence…` (MP4, H.264 8-bit), is the same film as video 1
+(frame difference 2/255, encoding only); the edit uses the MOV, which is the better master (10-bit 4:4:4).
 
 ## Video 1
 
@@ -44,3 +47,44 @@ should be rebuilt at 48 kHz with these tracks as layers, not used alone.
   bible says never to reproduce a known building. It is the owner's footage and approved direction, so it is kept,
   but the real-time city should not copy it: the interactive supertall (the 720 m Filament) stays an original form.
 - The black end frame of 1D and the luminous lines give a clean handoff for a match cut.
+
+## Video 2: the opening (15 s)
+
+**Technical.** 15.04 s, 361 frames, 1920 × 1080, 24 fps, H.264 Main 8-bit 4:2:0, 5.1 Mb/s; AAC 32 kHz stereo,
+−31.1 LUFS. Black and white throughout (saturation 0.01).
+
+| Time | Shot |
+|---|---|
+| 0.00–3.71 | Wide, symmetrical: the architect from behind at a trestle table in a board-marked concrete hall, a full-width opening onto an island city with one dominant spire, raking light on the floor |
+| 3.71–5.46 | The desk from above: open notebook with a sail-tower sketch, coffee, set squares, scale rule |
+| 5.46–6.50 | Over the shoulder: the first pencil line on a blank page |
+| 6.50–7.79 | Macro: graphite shading, grain of the paper |
+| 7.79–8.83 | The hand against the bright window, a sweeping curve |
+| 8.83–10.21 | The sail towers growing under the pencil |
+| 10.21–10.71 | Close-up of his face; it pushes in to his round glasses, which reflect the city |
+| 10.71–11.08 | Pencil insert |
+| 11.08–15.04 | Top-down notebook page (notes, section, arc study, skyline); the graphite ignites into white light and the page falls away to black, the luminous spire with construction lines |
+
+Audio: an Eb-centred tonal drone 0–5.5 s, pencil strokes 5.5–11 s, a shimmer from 11.5 s.
+
+## Video 3: the continuation (15 s)
+
+**Technical.** As video 2; AAC −22.0 LUFS (a louder music bed with whooshes at the cuts).
+
+| Time | Shot |
+|---|---|
+| 0.00–2.46 | The luminous spire in darkness, lines flying past (continues video 2's last frames almost exactly) |
+| 2.46–4.96 | Five quick shots through luminous construction lines; luminous towers rise |
+| 4.96–7.75 | Paper: the spire in graphite with handwritten notes; a blue watercolour wash blooms; the spire turns to polished metal |
+| 7.75–10.71 | Aerial, golden light: ocean left, mountains right, the sail supertall, a dome, terraced cliff houses |
+| 10.71–11.38 | Tower fins and a ribbed facade in the sun |
+| 11.38–12.00 | Cantilevered hillside houses with pools |
+| 12.00–12.83 | Palms against the sun on the ocean |
+| 12.83–15.04 | Arrival: the concrete canopy, limestone walls, uplights, pool, garden and a low glass pavilion beyond (slow push) |
+
+## How the three were combined
+
+See `EDITORIAL_BREAKDOWN.md` (shot by shot) and `README.md`. In short: video 2 carries Acts I–III, video 3 Acts III–V,
+video 1 gives hands, a macro and its luminous skyline. The repetitions removed are video 1's wide shot (a second,
+different room and table), the first 1.1 s of video 3 (it repeats the end of video 2), and video 1's bearded face (the
+opening film's architect is clean-shaven).

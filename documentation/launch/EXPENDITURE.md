@@ -4,6 +4,11 @@ Authorised: up to **$10 in total** for GPU rendering (master production directiv
 the earlier test). Spent so far: **$1.70**. Additional paid services and subscriptions are not authorised; none was
 used.
 
+## Session 3: the PARALLAX opening film (8 December 2026)
+
+No GPU and no paid service: the edit, grade, sound and website work ran on this environment's CPU. No Runway or other
+generation credits were used. **Total to date unchanged: $1.70 of $10.**
+
 ## Session 2: master production pass (8 December 2026)
 
 | Item | Detail | Cost |

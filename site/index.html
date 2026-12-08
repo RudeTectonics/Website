@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>RudeTectonics — architecture</title>
-  <meta name="description" content="An architectural portfolio set in a precinct of glass volumes at twilight." />
+  <title>PARALLAX — architecture</title>
+  <meta name="description" content="PARALLAX: an architectural film that becomes a world to walk through. An architect's notebook, the city it imagines, and a garden of concrete, water and light." />
   <meta name="theme-color" content="#0b0f16" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0f16'/%3E%3Crect x='7' y='12' width='18' height='9' fill='none' stroke='%23e9d8bd' stroke-width='1.5'/%3E%3C/svg%3E" />
 </head>
@@ -23,17 +23,26 @@
     <h1 class="wordmark big" data-brand></h1>
     <p class="quote" id="quote"></p>
   </div>
-  <button id="skip" class="ghost" hidden>Skip intro</button>
+  <button id="skip" class="ghost" hidden>Skip</button>
 
-  <!-- the opening film: the architect's notebook becoming the city (tools/prod: cafe.py, notebook.py) -->
-  <div id="film" hidden>
-    <video id="filmv" muted playsinline preload="auto" aria-label="Opening film: an architect draws the Meridian tower; the drawing becomes the city"></video>
-    <p id="film-quote" class="quote"></p>
-  </div>
-  <div id="enter" hidden>
+  <!-- the threshold: a choice of sound, while the film and the world load behind it -->
+  <div id="gate" hidden>
     <h1 class="wordmark big" data-brand></h1>
-    <button id="enter-btn">Enter the experience</button>
+    <div class="gate-actions">
+      <button id="gate-sound">Enter with sound</button>
+      <button id="gate-quiet">Enter in silence</button>
+    </div>
+    <div class="gate-load" aria-hidden="true"><span id="gate-bar"></span></div>
   </div>
+
+  <!-- the opening film (documentation/parallax_film): the architect, the notebook, the imagination, the city, the arrival -->
+  <div id="film" hidden>
+    <video id="filmv" playsinline preload="auto" aria-label="Opening film: an architect draws; the drawing becomes light, then a coastal city, then the arrival garden"></video>
+    <p id="film-title" class="wordmark big" data-brand></p>
+    <p id="film-quote" class="quote"></p>
+    <button id="film-sound" class="film-ctl" aria-pressed="false">Sound off</button>
+  </div>
+  <p id="arrive-quote" class="quote" aria-hidden="true"></p>
 
   <!-- chrome -->
   <header id="chrome" hidden>

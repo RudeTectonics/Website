@@ -19,6 +19,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Tier } from './config';
+import { Gateway } from './gateway';
 
 export type Recipe = {
   kind: 'std' | 'glass' | 'ceiling' | 'water' | 'frosted';
@@ -61,6 +62,8 @@ export class World {
   private outside = { value: 1 };
   private rooms: THREE.Box3[] = [];
   private time = { value: 0 };
+  /** the arrival canopy of the film's last shot (gateway.ts) */
+  gateway?: Gateway;
 
   constructor(private renderer: THREE.WebGLRenderer, private tier: Tier, private onProgress: (f: number, label: string) => void) {}
 
@@ -75,6 +78,10 @@ export class World {
       fetch(url('far/far.json')).then((r) => r.json() as Promise<FarInfo>),
     ]);
     this.info = info; this.far = far;
+    // the gateway: its station and its plants join the scene's own before anything is built
+    this.gateway = new Gateway(info.plan, (f, srgb, sc) => this.tex(f, srgb, sc), this.tier);
+    info.stations.gateway = this.gateway.station();
+    info.instances.push(...this.gateway.plants());
     step('Sky and horizon');
     await this.buildFar();
     step('Light');
@@ -82,6 +89,8 @@ export class World {
     const gltf = await gl.loadAsync(url('launch.glb'));
     step('Architecture');
     await this.buildNear(gltf.scene, recipes);
+    this.scene.add(this.gateway.group);
+    this.colliders.push(...this.gateway.colliders);
     step('Materials');
     await this.buildPlanting(gl);
     step('Landscape');
@@ -203,21 +212,24 @@ export class World {
       g.computeBoundingSphere();
       return g;
     };
+    const gwInv = { value: this.gateway ? this.gateway.inv.clone() : new THREE.Matrix4().makeTranslation(1e7, 0, 0) };
     const mat = (depthWrite: boolean) => new THREE.ShaderMaterial({
-      uniforms: this.farUniforms,
+      uniforms: { ...this.farUniforms, gwInv },
       vertexShader: /* glsl */`
-        varying vec2 vUv;
+        varying vec2 vUv; varying vec3 vWp;
         #include <common>
         #include <logdepthbuf_pars_vertex>
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        void main() { vUv = uv; vWp = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           #include <logdepthbuf_vertex>
         }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D tFar; uniform float k; varying vec2 vUv;
+        uniform sampler2D tFar; uniform float k; uniform mat4 gwInv; varying vec2 vUv; varying vec3 vWp;
         #include <common>
         #include <logdepthbuf_pars_fragment>
         void main() {
           #include <logdepthbuf_fragment>
+          // the gateway's ground replaces the panorama's own (gateway.ts)
+          { vec3 l = (gwInv * vec4(vWp, 1.0)).xyz; if (abs(l.x) < 16.0 && -l.z > -8.0 && -l.z < 30.0 && l.y < 3.0) discard; }
           vec3 v = min(texture2D(tFar, vUv).rgb, vec3(0.996));
           gl_FragColor = vec4(v / (1.0 - v) / k, 1.0);
           #include <tonemapping_fragment>
@@ -442,7 +454,9 @@ export class World {
           return new THREE.MeshBasicMaterial({ name: key, color: new THREE.Color(e[0], e[1], e[2]).multiplyScalar(r.emissive_strength ?? 4) });
         }
         if (r.kind === 'glass') return this.glass(r, key);
-        return this.std(r, key, lm, rec.lm_scale ?? 1, rec.role);
+        const sm = this.std(r, key, lm, rec.lm_scale ?? 1, rec.role);
+        this.gateway?.clip(sm);
+        return sm;
       });
       if (out.every((x) => x === null)) { m.userData.water = true; water.push(m); return; }
       m.material = Array.isArray(m.material) ? out.map((x) => x ?? new THREE.MeshBasicMaterial({ visible: false })) : out[0]!;
@@ -463,6 +477,7 @@ export class World {
         w.visible = true;
         w.material = new THREE.MeshStandardMaterial({ name: 'garden_pond', color: new THREE.Color(0.012, 0.016, 0.018),
           metalness: 1.0, roughness: 0.05, envMapIntensity: 0.9 });
+        this.gateway?.clip(w.material as THREE.Material);
         continue;
       }
       w.updateMatrixWorld(true);
