@@ -1,0 +1,152 @@
+{
+ "_note": "Facts from the owner's Portfolio (PDF) and Project List (PDF), as recorded in app/src/content/portfolio.json. Images live in museum/private/ (git-ignored; private preview only). 'role' lists the owner's own responsibilities as stated in the portfolio; the design of each building is credited to the firms named in 'credits' where public sources name them. Items marked 'study: false' have no sketch yet.",
+ "person": "Gustavo Bustamante",
+ "featured": "javits",
+ "projects": [
+  {
+   "id": "javits",
+   "wing": "architecture",
+   "frame": "javits",
+   "name": "Jacob K. Javits Convention Center Expansion",
+   "short": "Javits Center",
+   "location": "New York, NY · Hudson Yards, Manhattan",
+   "type": "Convention and exhibition center",
+   "status": "Completed 2021",
+   "facts": [
+    ["Area", "1,200,000 SF"],
+    ["Construction value", "$1.4 billion (Project List); about $1.5 billion in public reporting"],
+    ["Certification", "LEED Gold (as listed in the Project List)"]
+   ],
+   "concept": "A northward expansion between West 38th and West 40th Streets that joins new and existing halls into one contiguous exhibition floor, and lifts a ballroom, meeting rooms and a rooftop pavilion and farm above it.",
+   "description": "About 90,000 SF of new exhibition space creates a contiguous hall of roughly 500,000 SF, with 45,000 SF of meeting rooms, a 55,000 SF ballroom, a green roof terrace and pavilion for 1,500 people, a one-acre rooftop farm and a four-level truck marshalling building.",
+   "role": [
+    "Involved in all phases of design, from Schematic Design to Construction Administration",
+    "Created and updated permit sets",
+    "Team lead for design strategies, consultant management and structural coordination",
+    "Managed RFIs, submittals and shop drawings",
+    "Coordinated with contractors and the respective trades"
+   ],
+   "credits": "Architects: TVS Design with Moody Nolan. Rooftop pavilion and landscape design: WXY; landscape architect of record: Stantec; farm consultant: Brooklyn Grange. Design-builder: Lendlease / Turner JV (public sources).",
+   "study": true,
+   "sketch": "private/sketches/javits_corner/",
+   "photo": "private/sketches/javits_corner/photo.jpg",
+   "photo_caption": "The expansion's glass corner. Photograph from the owner's portfolio.",
+   "more": [
+    {"src": "private/plates/javits_11th.jpg", "caption": "View from 11th Avenue, during construction", "kind": "photo"},
+    {"src": "private/plates/javits_ballroom.jpg", "caption": "Inside the ballroom, during construction", "kind": "photo"},
+    {"src": "private/plates/javits_atrium.jpg", "caption": "Inside the atrium, during construction", "kind": "photo"},
+    {"src": "private/plates/javits_section.png", "caption": "Longitudinal section at the atrium lobby and prefunction", "kind": "drawing"},
+    {"src": "private/plates/javits_skin.png", "caption": "Exterior skin components", "kind": "drawing"}
+   ]
+  },
+  {
+   "id": "bhhs", "wing": "architecture", "frame": "bhhs",
+   "name": "Beverly Hills High School", "short": "Beverly Hills High School",
+   "location": "Beverly Hills, CA", "type": "Education",
+   "status": "",
+   "facts": [["Area", "510,000 SF"], ["Construction value", "$250 million (Project List)"]],
+   "concept": "New academic and athletic facilities that respect the original 1928 building and its lawn, phased so the school stays open.",
+   "description": "",
+   "role": ["Managed construction administration for the contractor and the construction schedule", "Managed structural and concrete coordination", "Supervised and oversaw more than 80 contractors", "Oversaw steel and concrete elements for fabrication", "Managed RFIs, submittals and shop-drawing review", "Managed architects and engineers for design conditions", "Reviewed all DSA drawings for construction"],
+   "credits": "",
+   "study": false, "sketch": "private/sketches/bhhs_campus/", "photo": "private/plates/bhhs_campus.jpg", "photo_caption": "Campus master plan. From the owner's portfolio.",
+   "more": [{"src": "private/plates/bhhs_elevation.png", "caption": "Historic 1928 building, elevation", "kind": "drawing"}, {"src": "private/plates/bhhs_theater_plan.png", "caption": "Theater ground floor plan", "kind": "drawing"}]
+  },
+  {
+   "id": "mbs", "wing": "architecture", "frame": "mbs",
+   "name": "Mercedes-Benz Stadium · Premium Spaces", "short": "Mercedes-Benz Stadium",
+   "location": "Atlanta, GA", "type": "Stadium",
+   "status": "",
+   "facts": [["Area", "1,800,000 SF"], ["Construction value", "$1.6 billion (Project List)"], ["Capacity", "71,000 seats, 152 luxury suites (Project List)"], ["Certification", "LEED Platinum (as listed in the Project List)"]],
+   "concept": "A retractable roof of eight triangular panels on individual tracks that open like a camera aperture, above an angular facade of insulated metal and ETFE panels.",
+   "description": "",
+   "role": ["Involved in Construction Administration", "Reviewed shop drawings and managed Tekla models", "Managed RFIs and submittals", "Coordinated with MEP, structural and lighting engineers", "Coordinated with contractors and trades for interior design"],
+   "credits": "",
+   "study": false, "sketch": "private/sketches/mbs_skyline/", "photo": "private/plates/mbs_skyline.jpg", "photo_caption": "Skyline view from the upper balcony. From the owner's portfolio.",
+   "more": [{"src": "private/plates/mbs_aerial.jpg", "caption": "Aerial view during construction", "kind": "photo"}, {"src": "private/plates/mbs_suites.jpg", "caption": "View from the ground suites", "kind": "photo"}, {"src": "private/plates/mbs_elevation.png", "caption": "North elevation", "kind": "drawing"}]
+  },
+  {
+   "id": "zmd", "wing": "architecture", "frame": "zmd",
+   "name": "Zhumadian International Convention and Exhibition Center", "short": "Zhumadian",
+   "location": "Zhumadian, China", "type": "Exhibition center",
+   "status": "",
+   "facts": [["Total space", "120,000 m² on a 23.3 ha site (Project List)"], ["Construction value", "$2 billion (Project List)"]],
+   "concept": "The first of three cultural buildings in an agricultural park: a rounded triangular seed form that expresses growth.",
+   "description": "",
+   "role": ["Collaborated with the design team on concepts", "Led coordination with structural and MEP teams", "Created Schematic Design and Design Development packages", "Led coordination with consultants on the construction of the skin"],
+   "credits": "",
+   "study": false, "sketch": "private/sketches/zmd_entrance/", "photo": "private/plates/zmd_entrance.jpg", "photo_caption": "View from the main entrance. From the owner's portfolio.",
+   "more": [{"src": "private/plates/zmd_courtyard.jpg", "caption": "Interior courtyard", "kind": "photo"}, {"src": "private/plates/zmd_elevation.png", "caption": "North elevation", "kind": "drawing"}]
+  },
+  {
+   "id": "longgang", "wing": "architecture", "frame": "longgang",
+   "name": "Longgang International Arts Center", "short": "Longgang Arts Center",
+   "location": "Shenzhen, China", "type": "Arts center · competition",
+   "status": "Competition",
+   "facts": [["Area", "3,000,000 SF"]],
+   "concept": "Forms that recall traditional instruments such as the pipa and the violin; visitors enter the instruments through hidden interiors, lit through diverse sound holes.",
+   "description": "",
+   "role": ["Communicated with clients, local firms and stakeholders", "Created the Schematic Design and Design Development package", "Managed a design team of six", "Designed concepts for the competition", "Collaborated on conceptual modelling in Grasshopper, Rhino and Adobe", "Created the presentation for the client and the competition entry"],
+   "credits": "",
+   "study": false, "sketch": "private/sketches/longgang_entrance/", "photo": "private/plates/longgang_entrance.jpg", "photo_caption": "View from the main entrance (competition image). From the owner's portfolio.",
+   "more": [{"src": "private/plates/longgang_forms.jpg", "caption": "The copper forms", "kind": "photo"}, {"src": "private/plates/longgang_diagrams.png", "caption": "Connectivity, programme, site and form diagrams", "kind": "drawing"}]
+  },
+  {
+   "id": "amador", "wing": "architecture", "frame": "amador",
+   "name": "Amador Convention Center (Panama Convention Center)", "short": "Amador Convention Center",
+   "location": "Panama City, Panama", "type": "Convention center",
+   "status": "",
+   "facts": [["Total area", "58,000 m² (Project List)"], ["Construction value", "$193 million (Project List)"]],
+   "concept": "Beside the Panama Canal and the old city, simple curves connect the programme; an undulating glass facade and roof tie the exhibit hall and ballroom together around a daylit grand lobby.",
+   "description": "",
+   "role": ["Led communication with clients and stakeholders", "Designer for the Panama Convention Center", "Collaborated on conceptual modelling in Grasshopper, Rhino and Revit", "Created Schematic Design and Design Development packages with a local Panama firm", "Led coordination of structure, MEP and interiors"],
+   "credits": "",
+   "study": false, "sketch": "private/sketches/amador_facade/", "photo": "private/plates/amador_facade.jpg", "photo_caption": "The undulating glass facade. From the owner's portfolio.",
+   "more": [{"src": "private/plates/amador_aerial.jpg", "caption": "Aerial rendering", "kind": "photo"}, {"src": "private/plates/amador_plan.png", "caption": "Ground floor plan", "kind": "drawing"}]
+  },
+  {
+   "id": "gz", "wing": "architecture", "frame": "gz",
+   "name": "Guangzhou Convention Center", "short": "Guangzhou Convention Center",
+   "location": "Guangzhou, China", "type": "Convention center · competition",
+   "status": "Competition",
+   "facts": [["Area", "15,000,000 SF (master plan)"]],
+   "concept": "The central hub of a master plan beside the airport, with exhibit halls for aircraft exhibitions, conferences, concerts and sporting events.",
+   "description": "",
+   "role": ["Coordinated with the design team for the competition entry", "Created the Schematic Design and Design Development package with a local Chinese firm", "Managed the design team and provided conceptual sketches", "Managed presentations and deliverables"],
+   "credits": "",
+   "study": false, "sketch": "private/sketches/gz_canopy/", "photo": "private/plates/gz_canopy.jpg", "photo_caption": "The convention center (competition image). From the owner's portfolio.",
+   "more": [{"src": "private/plates/gz_bridge.jpg", "caption": "View from the bridge", "kind": "photo"}, {"src": "private/plates/gz_masterplan.jpg", "caption": "Master plan", "kind": "photo"}]
+  }
+ ],
+ "about": {
+  "title": "About",
+  "body": [
+   "Gustavo Bustamante works across the life of large public buildings: from competition concepts and schematic design, through design development and permit sets, to construction administration on site.",
+   "His project experience includes convention and exhibition centers in New York, Panama and China, a major stadium in Atlanta, a historic high school campus in Beverly Hills, and international arts and convention competitions in Shenzhen and Guangzhou.",
+   "The buildings shown here were designed and delivered by large teams. Each project lists his own responsibilities, as stated in his portfolio, and credits the architects of record where public sources name them."
+  ]
+ },
+ "services": {
+  "title": "Services & Capabilities",
+  "groups": [
+   ["Design", ["Competition concepts and conceptual sketches", "Schematic Design and Design Development packages", "Conceptual and parametric modelling: Grasshopper, Rhino, Revit", "Presentation and competition deliverables"]],
+   ["Delivery", ["Permit sets", "Consultant management and coordination of structure, MEP, skin and interiors", "RFIs, submittals and shop-drawing review", "Tekla model management"]],
+   ["Construction", ["Construction administration and schedules", "Coordination with contractors and trades on site", "Fabrication oversight for steel and concrete elements"]],
+   ["Leadership", ["Design-team management (teams of six and more)", "Client and stakeholder communication, including with local partner firms abroad"]]
+  ]
+ },
+ "contact": {
+  "title": "Contact",
+  "body": "Contact details will be added by the owner before publication."
+ },
+ "art": [
+  {"id": "art_1", "title": "Reserved", "note": "Artwork to be supplied by the owner."},
+  {"id": "art_2", "title": "Reserved", "note": "Artwork to be supplied by the owner."},
+  {"id": "art_3", "title": "Reserved", "note": "Artwork to be supplied by the owner."}
+ ],
+ "vision": [
+  {"id": "vision_1", "title": "Reserved", "note": "Conceptual, residential and experimental work to be supplied by the owner."},
+  {"id": "vision_2", "title": "The Cube", "note": "An installation concept: a 40-foot exposed-concrete cube with a reflecting pool and a continuous ribbon of projection. Rendered for this site.", "image": "cube.jpg"},
+  {"id": "vision_3", "title": "Reserved", "note": "Conceptual, residential and experimental work to be supplied by the owner."}
+ ]
+}

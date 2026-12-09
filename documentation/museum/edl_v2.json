@@ -1,0 +1,128 @@
+{
+ "fps": 24,
+ "frames": 255,
+ "seconds": 10.625,
+ "shots": [
+  {
+   "id": "A00",
+   "beat": "open",
+   "source": "generated",
+   "source_in": null,
+   "source_out": null,
+   "speed": 1.0,
+   "t0": 0.0,
+   "dur": 0.417,
+   "purpose": "A breath of darkness."
+  },
+  {
+   "id": "A01",
+   "beat": "studio",
+   "source": "video_1.mov",
+   "source_in": 0.417,
+   "source_out": 1.625,
+   "speed": 1,
+   "t0": 0.4167,
+   "dur": 1.208,
+   "purpose": "The studio: frameless glazing, the table, the city in fog. A figure from behind."
+  },
+  {
+   "id": "A02",
+   "beat": "silhouette",
+   "source": "opening (15 s)",
+   "source_in": 0.833,
+   "source_out": 2.125,
+   "speed": 1,
+   "t0": 1.625,
+   "dur": 1.292,
+   "purpose": "The architect, a silhouette at the trestle table in the concrete hall."
+  },
+  {
+   "id": "A03",
+   "beat": "hand",
+   "source": "video_1.mov",
+   "source_in": 2.917,
+   "source_out": 3.917,
+   "speed": 1,
+   "t0": 2.9167,
+   "dur": 1.0,
+   "purpose": "The hand, the bracelets, the pencil (reframed below the face)."
+  },
+  {
+   "id": "A04",
+   "beat": "graphite",
+   "source": "opening (15 s)",
+   "source_in": 6.667,
+   "source_out": 7.667,
+   "speed": 1,
+   "t0": 3.9167,
+   "dur": 1.0,
+   "purpose": "Macro: graphite on the grain of the paper."
+  },
+  {
+   "id": "A05",
+   "beat": "composition",
+   "source": "opening (15 s)",
+   "source_in": 3.958,
+   "source_out": 4.875,
+   "speed": 1,
+   "t0": 4.9167,
+   "dur": 0.917,
+   "purpose": "The desk from an oblique: the notebook, the instruments, the first idea."
+  },
+  {
+   "id": "A06",
+   "beat": "perspective",
+   "source": "video_1.mov",
+   "source_in": 4.792,
+   "source_out": 5.792,
+   "speed": 1,
+   "t0": 5.8333,
+   "dur": 1.0,
+   "purpose": "Low across the paper: perspective construction lines."
+  },
+  {
+   "id": "A07",
+   "beat": "light",
+   "source": "opening (15 s)",
+   "source_in": 7.917,
+   "source_out": 8.708,
+   "speed": 1,
+   "t0": 6.8333,
+   "dur": 0.792,
+   "purpose": "The hand against the window light."
+  },
+  {
+   "id": "A08",
+   "beat": "process",
+   "source": "opening (15 s)",
+   "source_in": 8.917,
+   "source_out": 9.917,
+   "speed": 1,
+   "t0": 7.625,
+   "dur": 1.0,
+   "purpose": "Confident strokes: the sail forms appear."
+  },
+  {
+   "id": "A09",
+   "beat": "idea",
+   "source": "opening (15 s)",
+   "source_in": 11.083,
+   "source_out": 12.083,
+   "speed": 1,
+   "t0": 8.625,
+   "dur": 1.0,
+   "purpose": "The completed page: perspective, notes, regulating lines."
+  },
+  {
+   "id": "A10",
+   "beat": "line",
+   "source": "opening (15 s)",
+   "source_in": 10.708,
+   "source_out": 11.042,
+   "speed": 0.333,
+   "t0": 9.625,
+   "dur": 1.0,
+   "purpose": "One last horizontal line. The camera stays with it (the website continues it)."
+  }
+ ]
+}

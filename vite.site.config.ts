@@ -23,7 +23,11 @@ export default defineConfig({
   root: 'site',
   base: './',
   publicDir: 'public',
-  build: { outDir: '../dist-site', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    outDir: '../dist-site', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200,
+    // index.html: the museum (MASTER PROMPT "From Imagination to Reality"); city.html: the earlier city, kept but unlinked
+    rollupOptions: { input: { index: resolve(__dirname, 'site/index.html'), city: resolve(__dirname, 'site/city.html') } },
+  },
   server: { port: 5190, fs: { allow: ['..'] } },
   preview: { port: 5191 },
   plugins: [preserveCname()],

@@ -1,0 +1,104 @@
+# PARALLAX — the museum ("From Imagination to Reality")
+
+The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
+"Do not return to the previous virtual-city concept").
+
+## The sequence
+
+1. **Threshold** (`#gate`): the name, *From imagination to reality*, and two buttons: enter with sound or in silence.
+   There is also a discreet *Skip the film*. The film and the pavilion load behind it.
+2. **Opening film**, 10.6 s, monochrome: `tools/film/opening_v2.py`, with the EDL in `documentation/museum/edl_v2.json`.
+   - Eleven beats of 0.4–1.6 s each:
+     1. A breath of black.
+     2. Studio and glazing.
+     3. A silhouette at the trestle table.
+     4. The hand.
+     5. Graphite macro.
+     6. The desk composition.
+     7. Low across the paper.
+     8. The hand against the window light.
+     9. Rapid strokes.
+     10. The completed page.
+     11. One last horizontal line, slowed to a third so the camera stays with it.
+   - The face is never in close-up: the over-the-shoulder shot is cropped below it, and the opening's face close-up is
+     left out.
+   - The film ends on the line with no fade. Sound: `tools/film/sound/v2_*.py`.
+3. **The line**, 8.2 s, real time (`site/src/museum/main.ts`, `lineFrame`):
+   - 0–1.2 s: the film's paper fades to the void. The line, drawn in WebGL over the film's own line (same position and
+     tilt), stays.
+   - 1–2.6 s: it thins and becomes the base of the pavilion's north wall, the first floor/wall intersection.
+   - 1.3–5.6 s: the camera pulls back and up along a spline while the floor perimeter, the corners, the ceiling, the
+     portals and their reveals, the skylights, the bench, and the wing and its frames beyond the portal are drawn in
+     order. The lines come from `museum.json`, exported by the same Blender script that renders the rooms, so they lie
+     exactly on the render.
+   - 5–6.6 s: materialisation. The render appears first as graphite (tone, edges and diagonal hatching from its own
+     luminance), revealed as an uneven wash rather than a cross-fade.
+   - 5.9–7.4 s: concrete, stone and light take their colour; the lines fade.
+   - 7.4–8.2 s: stillness. Then the interface fades in.
+4. **The pavilion**: double height (9 m), 14.4 × 18 m.
+   - Board-formed concrete with tie holes, warm honed limestone floor.
+   - A central linear skylight throws a blade of sun across the floor and up the north wall; wall-washing slots along
+     both side walls.
+   - Three portals: FORWARD = ARCHITECTURE, LEFT = ART, RIGHT = VISION. Discreet cast-style signage over each, and a
+     compass at the bottom.
+5. **Architecture wing**: one long gallery wall (24 m) washed by a continuous skylight slot, with seven frames, one per
+   project in the portfolio.
+   - The frames' picture areas are blank paper in the render. The graphite studies are multiplied into them in WebGL,
+     so the gallery's light falls on the drawings.
+   - The visitor sees the whole wall first, then approaches a frame, then moves along the wall.
+6. **Art and Vision wings**: rooms of the same construction, three frames each.
+   - Art: reserved for the owner's artwork (honestly labelled).
+   - Vision: The Cube (an installation concept, rendered for this site) and two reserved frames.
+
+## Navigation
+
+- **Scroll or swipe:** vertical walks forward or back; horizontal goes to Art or Vision in the pavilion, or along the
+  wall in the Architecture wing.
+- **Keys:** arrows or W A S D; Esc goes back.
+- **Compass:** current place and direct selection.
+- **Signs:** clickable.
+- **Top bar:** Selected Works (the project index), About, Services, Contact, Sound.
+- **Text version:** `#/text`, which is also the fallback without WebGL.
+- **Routes (shareable):** `#/`, `#/architecture`, `#/architecture/ID` (at a frame), `#/art`, `#/vision`,
+  `#/works/ID` (a project, open), `#/about`, `#/services`, `#/contact`, `#/text`.
+
+## A project (stages A–G, one system for every project)
+
+| Stage | What happens |
+|---|---|
+| A | Hover: the drawing lifts in the light; the wall label appears beside the frame |
+| B | Select: the camera approaches the frame (its close-up render), then the picture leaves the wall and opens to the screen over a charcoal room |
+| C | Sketch to photograph in four overlapping stages, each swept by a soft noise front: **lines** (construction lines fade, true edges firm up) → **shadows** (the photograph's tonal masses as a graphite wash) → **textures** (its full detail in grey) → **colour** |
+| D | The photograph alone, contained in the screen |
+| E | A translucent charcoal panel, about a third of the width on the right (a bottom sheet on phones): name, location, type, verified facts, concept, description, the owner's own role, the credited architects, images. It can be hidden |
+| F | Further photographs and drawings from the portfolio (thumbnails; ← → keys) |
+| G | Back: the photograph returns to graphite, shrinks into its frame, and the camera returns to where the visitor was |
+
+The project data is `site/public/museum/projects.json`.
+- Facts come from the owner's Portfolio and Project List (via `app/src/content/portfolio.json`).
+- Each project lists the owner's own responsibilities and credits the architects of record named in public sources,
+  so no project reads as independently designed.
+- Values stated only in the Project List are labelled as such.
+
+## Pipeline
+
+| Step | Tool | Output |
+|---|---|---|
+| Rooms | `tools/museum/museum.py` (Blender 5.3, Cycles CPU, ~10 min a view at 2560×1440, 96 spp) | beauty PNG, 16-bit view-space depth, `museum.json` (cameras, frame rectangles, architectural lines) |
+| Web | `tools/museum/export_web.py` | JPEG (full and half), depth sampled on a 256×144 grid packed into RG bytes, `museum.json` |
+| Studies | `tools/museum/sketch.py` | graphite study layers (sketch, lines, tone) registered pixel-for-pixel to the photograph, plus stroke JSON |
+| Film | `tools/film/opening_v2.py`, `tools/film/sound/v2_build.py` | `site/public/film2/opening_{1080.webm,1080.mp4,720.mp4}`, `site/public/museum/sound/` |
+
+**In the browser** (`site/src/museum/engine.ts`):
+- Each render is rebuilt as a mesh from its depth and camera (a "plate"). From its own camera it is the render, pixel
+  for pixel; nearby, it has true parallax.
+- Walking between rooms is one camera spline, with the two plates drawn into their own targets and blended by weight
+  and per-triangle confidence.
+- Graphite lines are screen-space ribbons clipped at the near plane, drawn progressively.
+- The sketch-to-photo viewer is one shader.
+
+## Privacy
+
+- Portfolio photographs, drawings and the studies made from them live in `site/public/museum/private/`. It is
+  git-ignored and goes only into the private preview.
+- Contact details are not in the site. The Contact sheet says they will be added by the owner before publication.

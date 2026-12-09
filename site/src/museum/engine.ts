@@ -1,0 +1,352 @@
+/**
+ * The museum's renderer: rendered rooms as depth meshes ("plates"), graphite lines in space, and the framed drawings.
+ *
+ * A plate is one Cycles render (tools/museum/museum.py) and the view-space depth of each of its pixels, rebuilt as a
+ * mesh in the world from the render camera: seen from that camera it is the render, pixel for pixel; from nearby it
+ * moves with true parallax. Several plates are drawn into their own targets and blended by weight, so a walk from
+ * one room to the next is one continuous camera move. Coordinates: Blender (x, y, z) = three.js (x, z, -y).
+ */
+import * as THREE from 'three';
+
+export const b2t = (v: number[]) => new THREE.Vector3(v[0], v[2], -v[1]);
+export type Pose = { pos: THREE.Vector3; target: THREE.Vector3; vfov: number };
+export const PAPER = new THREE.Color(0xf1eee8);
+
+export interface CamDef { loc: number[]; target: number[]; vfov: number; aspect: number }
+export interface FrameDef { id: string; picture: number[][]; outer: number[][]; w: number; h: number; centre: number[] }
+export interface MuseumDef {
+  cameras: Record<string, CamDef>; frames: FrameDef[]; lines: (number | string)[][]; depth_range: number;
+  grid: [number, number]; plates: Record<string, { image: string; image_small: string; depth: string; w: number; h: number }>;
+}
+
+export const poseOf = (c: CamDef): Pose => ({ pos: b2t(c.loc), target: b2t(c.target), vfov: c.vfov });
+export const lerpPose = (a: Pose, b: Pose, t: number): Pose => ({
+  pos: a.pos.clone().lerp(b.pos, t), target: a.target.clone().lerp(b.target, t), vfov: a.vfov + (b.vfov - a.vfov) * t,
+});
+
+async function bitmap(url: string) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+}
+
+export async function loadTexture(url: string, mips = true) {
+  const bm = await bitmap(url);
+  const t = new THREE.Texture(bm as unknown as HTMLImageElement);
+  t.colorSpace = THREE.NoColorSpace;      // everything stays in display (sRGB) values, written to the canvas as is
+  t.generateMipmaps = mips;
+  t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 4;
+  t.flipY = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+// ------------------------------------------------------------------------------------------------ plates
+
+const PLATE_VS = /* glsl */`
+attribute float conf;
+varying vec2 vUv; varying float vConf;
+void main(){ vUv = uv; vConf = conf; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const PLATE_FS = /* glsl */`
+uniform sampler2D map; varying vec2 vUv; varying float vConf;
+void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb, 0.5 + 0.5 * vConf); }`;   // alpha >= 0.5: covered; above: confidence
+
+export class Plate {
+  mesh?: THREE.Mesh;
+  pose: Pose;
+  tex?: THREE.Texture;
+  ready: Promise<Plate>;
+  constructor(public name: string, readonly def: MuseumDef, base: string, small: boolean) {
+    const c = def.cameras[name];
+    this.pose = poseOf(c);
+    const p = def.plates[name];
+    this.ready = (async () => {
+      const [tex, depth] = await Promise.all([loadTexture(base + (small ? p.image_small : p.image)), bitmap(base + p.depth)]);
+      this.tex = tex;
+      this.mesh = this.build(depth, c, p.w, p.h);
+      return this;
+    })();
+  }
+
+  private build(depth: ImageBitmap, c: CamDef, W: number, H: number) {
+    const [GX, GY] = this.def.grid;
+    const cv = document.createElement('canvas');
+    cv.width = GX + 1; cv.height = GY + 1;
+    const g = cv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(depth, 0, 0);
+    const px = g.getImageData(0, 0, GX + 1, GY + 1).data;
+    const R = this.def.depth_range;
+    const pose = this.pose;
+    const f = pose.target.clone().sub(pose.pos).normalize();
+    const r = f.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+    const u = r.clone().cross(f);
+    const ty = Math.tan(THREE.MathUtils.degToRad(c.vfov) / 2), tx = ty * c.aspect;
+    const N = (GX + 1) * (GY + 1);
+    const P = new Float32Array(N * 3), UV = new Float32Array(N * 2), Z = new Float32Array(N);
+    for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) {
+      const k = j * (GX + 1) + i;
+      const d16 = px[k * 4] * 256 + px[k * 4 + 1];
+      const z = d16 > 0 ? (d16 / 65535) * R : R * 1.5;
+      const sx = (i / GX) * (W - 1) + 0.5, sy = (j / GY) * (H - 1) + 0.5;      // pixel centre, rows from the top
+      const nx = (sx / W) * 2 - 1, ny = 1 - (sy / H) * 2;
+      const p = pose.pos.clone().addScaledVector(f, z).addScaledVector(r, nx * tx * z).addScaledVector(u, ny * ty * z);
+      P.set([p.x, p.y, p.z], k * 3);
+      UV.set([sx / W, 1 - sy / H], k * 2);
+      Z[k] = z;
+    }
+    // unshared triangles so each can carry its own confidence (0 where it bridges a depth discontinuity)
+    const T = GX * GY * 2;
+    const pos = new Float32Array(T * 9), uv = new Float32Array(T * 6), conf = new Float32Array(T * 3);
+    let t = 0;
+    const tri = (a: number, b: number, d: number) => {
+      const za = Z[a], zb = Z[b], zd = Z[d];
+      const lo = Math.min(za, zb, zd), hi = Math.max(za, zb, zd);
+      const ok = hi - lo < 0.035 * lo + 0.04 ? 1 : 0;
+      for (const [n, v] of [a, b, d].entries()) {
+        pos.set(P.subarray(v * 3, v * 3 + 3), (t * 3 + n) * 3);
+        uv.set(UV.subarray(v * 2, v * 2 + 2), (t * 3 + n) * 2);
+        conf[t * 3 + n] = ok;
+      }
+      t++;
+    };
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+      const a = j * (GX + 1) + i, b = a + 1, c2 = a + GX + 1, d = c2 + 1;
+      tri(a, c2, b); tri(b, c2, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('conf', new THREE.BufferAttribute(conf, 1));
+    const mat = new THREE.ShaderMaterial({ vertexShader: PLATE_VS, fragmentShader: PLATE_FS, uniforms: { map: { value: this.tex } }, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(geo, mat);
+    m.frustumCulled = false;
+    return m;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ framed drawings
+
+const PIC_VS = /* glsl */`
+varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const PIC_FS = /* glsl */`
+uniform sampler2D map; uniform float uLift, uHas, uFade; uniform vec3 uPaper; varying vec2 vUv;
+void main(){
+  vec3 s = uHas > 0.5 ? texture2D(map, vUv).rgb / uPaper : vec3(1.0);
+  s = min(vec3(1.0), s * (1.0 + 0.07 * uLift));
+  s = mix(vec3(1.0), s, uFade);
+  gl_FragColor = vec4(s, 1.0);
+}`;
+
+/** The drawings in their frames, multiplied into the rendered paper so the gallery light falls on them. */
+export class Pictures {
+  group = new THREE.Group();
+  items = new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; def: FrameDef; lift: number; target: number }>();
+  constructor(frames: FrameDef[], viewerFor: (id: string) => number[]) {
+    for (const f of frames) {
+      const q = f.picture.map(b2t);
+      // a frame seen from behind its own winding would show its drawing mirrored: flip u for those
+      const n = q[1].clone().sub(q[0]).cross(q[3].clone().sub(q[0]));
+      const flip = n.dot(b2t(viewerFor(f.id)).sub(q[0])) < 0;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.flatMap((v) => [v.x, v.y, v.z])), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(flip ? [1, 0, 0, 0, 0, 1, 1, 1] : [0, 0, 1, 0, 1, 1, 0, 1]), 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: PIC_VS, fragmentShader: PIC_FS, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+        uniforms: { map: { value: null }, uLift: { value: 0 }, uHas: { value: 0 }, uFade: { value: 1 }, uPaper: { value: new THREE.Vector3(0.95, 0.94, 0.91) } },
+        blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+        blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      this.group.add(mesh);
+      this.items.set(f.id, { mesh, mat, def: f, lift: 0, target: 0 });
+    }
+  }
+  set(id: string, tex: THREE.Texture, paper?: [number, number, number]) {
+    const it = this.items.get(id);
+    if (!it) return;
+    it.mat.uniforms.map.value = tex;
+    it.mat.uniforms.uHas.value = 1;
+    if (paper) it.mat.uniforms.uPaper.value.set(...paper);
+  }
+  tick(dt: number) {
+    for (const it of this.items.values()) {
+      it.lift += (it.target - it.lift) * Math.min(1, dt * 8);
+      it.mat.uniforms.uLift.value = it.lift;
+    }
+  }
+  /** the picture rectangle on screen (CSS pixels) */
+  rect(id: string, cam: THREE.Camera, w: number, h: number) {
+    const it = this.items.get(id)!;
+    const pts = it.def.picture.map((p) => b2t(p).project(cam));
+    const xs = pts.map((p) => (p.x * 0.5 + 0.5) * w), ys = pts.map((p) => (0.5 - p.y * 0.5) * h);
+    const vis = pts.every((p) => p.z < 1 && p.z > -1);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), vis };
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ graphite lines in space
+
+const LINE_VS = /* glsl */`
+attribute vec3 aA; attribute vec3 aB; attribute vec4 aP;   // aP: side, end (0|1), t0, t1
+attribute float aW;
+uniform float uProg, uWidth, uNear; uniform vec2 uRes;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW;
+void main(){
+  float k = clamp((uProg - aP.z) / max(1e-4, aP.w - aP.z), 0.0, 1.0);
+  vec3 B = mix(aA, aB, k);
+  vec4 a = modelViewMatrix * vec4(aA, 1.0), b = modelViewMatrix * vec4(B, 1.0);
+  // clip the segment to the near plane in view space
+  float n = -uNear;
+  if (a.z > n && b.z > n) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (a.z > n) a = mix(a, b, (a.z - n) / (a.z - b.z));
+  if (b.z > n) b = mix(b, a, (b.z - n) / (b.z - a.z));
+  vec4 ca = projectionMatrix * a, cb = projectionMatrix * b;
+  vec2 sa = ca.xy / ca.w * uRes * 0.5, sb = cb.xy / cb.w * uRes * 0.5;
+  vec2 d = sb - sa; float L = length(d); d = L > 1e-3 ? d / L : vec2(1.0, 0.0);
+  vec2 nrm = vec2(-d.y, d.x);
+  float over = k > 0.999 ? 6.0 : 0.0;                         // an architect's overshoot at finished ends
+  float e = aP.y;
+  vec4 c = e < 0.5 ? ca : cb;
+  vec2 s = (e < 0.5 ? sa - d * over : sb + d * over) + nrm * aP.x * uWidth * aW;
+  gl_Position = vec4(s / (uRes * 0.5) * c.w, c.z, c.w);
+  vSide = aP.x; vAlong = e < 0.5 ? -over : L + over; vLen = L; vW = aW * (k > 0.0 ? 1.0 : 0.0);
+}`;
+const LINE_FS = /* glsl */`
+uniform float uAlpha; uniform vec3 uInk;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW;
+float h(float x){ return fract(sin(x * 12.9898) * 43758.5453); }
+void main(){
+  if (vW <= 0.0) discard;
+  float edge = 1.0 - smoothstep(0.35, 1.0, abs(vSide));
+  float grain = 0.72 + 0.28 * h(floor(vAlong * 0.7) + floor(vSide * 2.0) * 7.0);
+  gl_FragColor = vec4(uInk, edge * grain * uAlpha);
+}`;
+
+export class Lines {
+  mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
+  constructor(segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number }[]) {
+    const n = segs.length * 4;
+    const A = new Float32Array(n * 3), B = new Float32Array(n * 3), P = new Float32Array(n * 4), W = new Float32Array(n);
+    const idx: number[] = [];
+    segs.forEach((s, i) => {
+      for (let v = 0; v < 4; v++) {
+        const k = i * 4 + v;
+        A.set([s.a.x, s.a.y, s.a.z], k * 3); B.set([s.b.x, s.b.y, s.b.z], k * 3);
+        P.set([v % 2 ? 1 : -1, v < 2 ? 0 : 1, s.t0, s.t1], k * 4); W[k] = s.w;
+      }
+      const o = i * 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('aA', new THREE.BufferAttribute(A, 3)); g.setAttribute('aB', new THREE.BufferAttribute(B, 3));
+    g.setAttribute('aP', new THREE.BufferAttribute(P, 4)); g.setAttribute('aW', new THREE.BufferAttribute(W, 1));
+    g.setIndex(idx);
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthTest: false, depthWrite: false,
+      uniforms: { uProg: { value: 0 }, uWidth: { value: 1 }, uNear: { value: 0.05 }, uRes: { value: new THREE.Vector2(1, 1) },
+        uAlpha: { value: 1 }, uInk: { value: new THREE.Color(0x2b2825) } },
+    });
+    this.mesh = new THREE.Mesh(g, this.mat);
+    this.mesh.frustumCulled = false;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ composite
+
+const FS_QUAD_VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+/** Weighted blend of up to three plates, then the room materialising out of graphite on paper. */
+const COMP_FS = /* glsl */`
+uniform sampler2D t0, t1, t2; uniform vec3 w; uniform float uReveal, uColour, uTime; uniform vec3 uPaper; uniform vec2 uRes;
+varying vec2 vUv;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec4 plates(vec2 uv){
+  vec4 a = texture2D(t0, uv), b = texture2D(t1, uv), c = texture2D(t2, uv);
+  vec3 al = vec3(a.a, b.a, c.a);
+  vec3 has = step(vec3(0.25), al);
+  vec3 wa = w * has * max(vec3(0.03), (al - 0.5) * 2.0);
+  float s = wa.x + wa.y + wa.z;
+  float cover = smoothstep(0.2, 0.3, max(max(a.a * step(1e-4, w.x), b.a * step(1e-4, w.y)), c.a * step(1e-4, w.z)));
+  vec3 col = (a.rgb * wa.x + b.rgb * wa.y + c.rgb * wa.z) / max(1e-5, s);
+  return vec4(col, cover);
+}
+void main(){
+  vec4 p = plates(vUv);
+  if (uReveal >= 0.999 && uColour >= 0.999) { gl_FragColor = vec4(p.rgb, p.a); return; }
+  // graphite rendition: tone from luminance, edges from the luminance gradient, diagonal hatching in the shadows
+  vec2 px = 1.0 / uRes;
+  float l = lum(p.rgb);
+  float gx = lum(plates(vUv + vec2(px.x, 0.0)).rgb) - lum(plates(vUv - vec2(px.x, 0.0)).rgb);
+  float gy = lum(plates(vUv + vec2(0.0, px.y)).rgb) - lum(plates(vUv - vec2(0.0, px.y)).rgb);
+  float edge = smoothstep(0.03, 0.16, length(vec2(gx, gy)));
+  vec2 sp = vUv * uRes;
+  float hatch = smoothstep(0.45, 0.55, fract((sp.x + sp.y) / 5.0 + noise(sp * 0.05) * 0.4));
+  float tone = clamp(1.0 - l * 1.25, 0.0, 1.0);
+  float g = 1.0 - (edge * 0.75 + tone * 0.55 * hatch + tone * 0.18);
+  vec3 graphite = uPaper * (0.18 + 0.82 * g);
+  // reveal: an uneven wash rather than a cross-fade
+  float n = fbm(vUv * vec2(uRes.x / uRes.y, 1.0) * 3.0);
+  float rv = smoothstep(n - 0.12, n + 0.12, uReveal * 1.3 - 0.15);
+  float cv = smoothstep(n - 0.15, n + 0.15, uColour * 1.35 - 0.18);
+  vec3 col = mix(graphite, p.rgb, cv);
+  gl_FragColor = vec4(mix(uPaper, col, rv * p.a), max(rv * p.a, 0.0));
+}`;
+
+const VIEW_FS = /* glsl */`
+uniform sampler2D tScene, tSketch, tPhoto, tLines, tTone; uniform float uP, uHasPhoto, uShade, uOnPaper, uA;
+uniform vec4 uR0;  // where the picture was on screen at the start (uv rect of tScene: x, y, w, h)
+uniform vec3 uPaper; uniform vec2 uRes, uImg;
+varying vec2 vUv;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * noise(p); p *= 2.07; a *= 0.5; } return s; }
+float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+float stage(float p, float a, float b, float n){ return smoothstep(a, b, p + (n - 0.5) * 0.12); }
+void main(){
+  vec3 sk = texture2D(tSketch, vUv).rgb / uPaper;                        // 1 on paper
+  vec3 lit = texture2D(tScene, uR0.xy + vUv * uR0.zw).rgb;                // the gallery light on the paper
+  vec3 base = mix(lit, uPaper, uOnPaper);
+  if (uHasPhoto < 0.5) { gl_FragColor = vec4(base * min(sk, vec3(1.0)), uA); return; }
+  float n = fbm(vUv * vec2(uImg.x / uImg.y, 1.0) * 4.0);
+  float s1 = stage(uP, 0.00, 0.28, n);   // lines: construction lines fade, the true edges firm up
+  float s2 = stage(uP, 0.22, 0.52, n);   // shadows: the photograph's tonal masses as a graphite wash
+  float s3 = stage(uP, 0.48, 0.78, n);   // textures: the photograph's full detail in grey
+  float s4 = stage(uP, 0.72, 1.00, n);   // colour
+  vec4 L = texture2D(tLines, vUv), T = texture2D(tTone, vUv);
+  vec3 ph = texture2D(tPhoto, vUv).rgb;
+  vec3 phBlur = textureLod(tPhoto, vUv, 4.5).rgb;
+  float lineA = L.a * mix(0.85, 1.0, s1) * (1.0 - s4 * 0.95);
+  float toneA = T.a * (1.0 - s2 * 0.85);
+  float wash = mix(1.0, clamp(lum(phBlur) * 1.12, 0.0, 1.0), s2);
+  float detail = mix(wash, lum(ph), s3);
+  vec3 grey = vec3(detail);
+  vec3 paperTone = mix(uPaper, vec3(1.0), s3);
+  vec3 g = paperTone * mix(vec3(1.0), grey, max(s2, s3));
+  g *= 1.0 - toneA * 0.75;
+  g = mix(g, L.rgb, lineA * 0.9);
+  vec3 col = mix(g, ph, s4);
+  vec3 sketchOnly = sk;      // the full composite drawing, before anything changes
+  vec3 outc = mix(base * min(sketchOnly, vec3(1.0)), col, smoothstep(0.0, 0.06, uP));
+  gl_FragColor = vec4(outc, uA);
+}`;
+
+export function quad(frag: string, uniforms: Record<string, THREE.IUniform>) {
+  const m = new THREE.ShaderMaterial({ vertexShader: FS_QUAD_VS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, transparent: true });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export const SHADERS = { COMP_FS, VIEW_FS, FS_QUAD_VS };
