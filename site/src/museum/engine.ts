@@ -329,18 +329,20 @@ void main(){
   float s2 = stage(uP, 0.22, 0.52, n);   // shadows: the photograph's tonal masses as a graphite wash
   float s3 = stage(uP, 0.48, 0.78, n);   // textures: the photograph's full detail in grey
   float s4 = stage(uP, 0.72, 1.00, n);   // colour
-  vec4 L = texture2D(tLines, vUv), T = texture2D(tTone, vUv);
+  vec4 LT = texture2D(tLines, vUv);                       // packed layers: r = lines, g = tone
+  float La = LT.r, Ta = LT.g;
+  vec3 ink = vec3(0.243, 0.243, 0.263);
   vec3 ph = texture2D(tPhoto, vUv).rgb;
   vec3 phBlur = textureLod(tPhoto, vUv, 4.5).rgb;
-  float lineA = L.a * mix(0.85, 1.0, s1) * (1.0 - s4 * 0.95);
-  float toneA = T.a * (1.0 - s2 * 0.85);
+  float lineA = La * mix(0.85, 1.0, s1) * (1.0 - s4 * 0.95);
+  float toneA = Ta * (1.0 - s2 * 0.85);
   float wash = mix(1.0, clamp(lum(phBlur) * 1.12, 0.0, 1.0), s2);
   float detail = mix(wash, lum(ph), s3);
   vec3 grey = vec3(detail);
   vec3 paperTone = mix(uPaper, vec3(1.0), s3);
   vec3 g = paperTone * mix(vec3(1.0), grey, max(s2, s3));
   g *= 1.0 - toneA * 0.75;
-  g = mix(g, L.rgb, lineA * 0.9);
+  g = mix(g, ink, lineA * 0.9);
   vec3 col = mix(g, ph, s4);
   vec3 sketchOnly = sk;      // the full composite drawing, before anything changes
   vec3 outc = mix(base * min(sketchOnly, vec3(1.0)), col, smoothstep(0.0, 0.06, uP));

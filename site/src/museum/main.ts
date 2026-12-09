@@ -399,7 +399,8 @@ function study(p: Project) {
   if (!s) {
     s = (async () => {
       try {
-        const [sketch, ln, tone, photo] = await Promise.all(['sketch.png', 'lines.png', 'tone.png', 'photo.jpg'].map((f) => loadTexture(BASE + p.sketch + f)));
+        const [sketch, layers, photo] = await Promise.all(['sketch.jpg', 'layers.png', 'photo.jpg'].map((f) => loadTexture(BASE + p.sketch + f)));
+        const ln = layers, tone = layers;          // red: line coverage, green: tone (tools/museum/pack_study.py)
         const img = sketch.image as unknown as ImageBitmap;
         // the paper's colour, from the drawing's corner, so the paper reads as the wall's own light
         const c = document.createElement('canvas'); c.width = 24; c.height = 24;
