@@ -1,0 +1,633 @@
+{
+ "scenes": [
+  {
+   "id": "arrival",
+   "chapter": "",
+   "kind": "full",
+   "image": "../film/handoff.jpg",
+   "depth": "scenes/handoff_d.png",
+   "kicker": "PARALLAX",
+   "title": "The arrival",
+   "text": "Walk on. Scroll, swipe, or use the arrow keys.",
+   "light": "sunset"
+  },
+  {
+   "id": "city",
+   "chapter": "I",
+   "kind": "full",
+   "image": "scenes/film_aerial.jpg",
+   "depth": "scenes/film_aerial_d.png",
+   "kicker": "I · The city",
+   "title": "A city on the shelf between the ocean and the mountains",
+   "notes": [
+    [
+     "ocean, to the west",
+     0.16,
+     0.62
+    ],
+    [
+     "the mountains",
+     0.78,
+     0.34
+    ],
+    [
+     "the spire",
+     0.48,
+     0.12
+    ]
+   ],
+   "lines": "skyline",
+   "light": "sunset"
+  },
+  {
+   "id": "residences",
+   "chapter": "I",
+   "kind": "full",
+   "image": "scenes/film_residences.jpg",
+   "depth": "scenes/film_residences_d.png",
+   "kicker": "I · The city",
+   "title": "Houses held in the cliff",
+   "notes": [
+    [
+     "terraces, pools, the slope",
+     0.7,
+     0.78
+    ]
+   ],
+   "light": "sunset"
+  },
+  {
+   "id": "fins",
+   "chapter": "I",
+   "kind": "full",
+   "image": "scenes/film_fins.jpg",
+   "depth": "scenes/film_fins_d.png",
+   "kicker": "I · The city",
+   "title": "Glass that catches the last sun",
+   "light": "sunset"
+  },
+  {
+   "id": "dusk",
+   "chapter": "I",
+   "kind": "full",
+   "image": "scenes/r_plate_dusk.jpg",
+   "depth": "scenes/r_plate_dusk_d.png",
+   "kicker": "I · The city",
+   "title": "Dusk",
+   "text": "The light goes down as you walk.",
+   "light": "dusk"
+  },
+  {
+   "id": "skyline",
+   "chapter": "I",
+   "kind": "full",
+   "image": "scenes/r_skyline_blue.jpg",
+   "depth": "scenes/r_skyline_blue_d.png",
+   "kicker": "I · The city",
+   "title": "Blue hour",
+   "notes": [
+    [
+     "the towers, 90–240 m",
+     0.36,
+     0.22
+    ]
+   ],
+   "lines": "skyline",
+   "light": "blue"
+  },
+  {
+   "id": "meridian",
+   "chapter": "I",
+   "kind": "full",
+   "image": "scenes/r_meridian_blue.jpg",
+   "depth": "scenes/r_meridian_blue_d.png",
+   "kicker": "I · The city",
+   "title": "The Meridian",
+   "text": "Nine glass fins, a split crown.",
+   "light": "blue"
+  },
+  {
+   "id": "works",
+   "chapter": "II",
+   "kind": "index",
+   "kicker": "II · Works",
+   "title": "Works",
+   "text": "Twenty projects from the portfolio. Seven can be visited; the others are recorded here.",
+   "index": [
+    {
+     "id": "javits",
+     "name": "Jacob K. Javits Convention Center Expansion",
+     "location": "New York, NY (Hudson Yards, Manhattan)",
+     "visit": true
+    },
+    {
+     "id": "lvcc-west-hall",
+     "name": "Las Vegas Convention Center – West Hall Expansion",
+     "location": "Las Vegas, NV",
+     "visit": false
+    },
+    {
+     "id": "mercedes-benz-stadium",
+     "name": "Mercedes-Benz Stadium – Premium Spaces",
+     "location": "Atlanta, GA",
+     "visit": true
+    },
+    {
+     "id": "beverly-hills-high-school",
+     "name": "Beverly Hills High School",
+     "location": "Beverly Hills, CA",
+     "visit": true
+    },
+    {
+     "id": "amador",
+     "name": "Amador Convention Center (Panama Convention Center)",
+     "location": "Panama City, Panama",
+     "visit": true
+    },
+    {
+     "id": "zhumadian",
+     "name": "Zhumadian International Convention and Exhibition Center",
+     "location": "Zhumadian, China",
+     "visit": true
+    },
+    {
+     "id": "charlotte-cc",
+     "name": "Charlotte Convention Center Expansion",
+     "location": "Charlotte, NC",
+     "visit": false
+    },
+    {
+     "id": "charleston-coliseum",
+     "name": "Charleston Coliseum & Convention Center",
+     "location": "Charleston, WV",
+     "visit": false
+    },
+    {
+     "id": "governors-lake",
+     "name": "Governors Lake Arena, Practice Facility and Mixed-Use District",
+     "location": "Peachtree Corners, GA",
+     "visit": false
+    },
+    {
+     "id": "st-anthony",
+     "name": "St. Anthony Athletic Complex",
+     "location": "Long Beach, CA",
+     "visit": false
+    },
+    {
+     "id": "atlanta-united-training",
+     "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
+     "location": "Marietta, GA",
+     "visit": false
+    },
+    {
+     "id": "tysons-galleria",
+     "name": "Tysons Galleria – Anchor Store Redevelopment",
+     "location": "McLean, VA",
+     "visit": false
+    },
+    {
+     "id": "marriott-marquis-dc",
+     "name": "Marriott Marquis Washington, DC",
+     "location": "Washington, DC",
+     "visit": false
+    },
+    {
+     "id": "courtyard-residence-inn-dc",
+     "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
+     "location": "Washington, DC",
+     "visit": false
+    },
+    {
+     "id": "benton-cc",
+     "name": "Benton Convention Center – Renovation and Expansion",
+     "location": "Winston-Salem, NC",
+     "visit": false
+    },
+    {
+     "id": "1200-peachtree",
+     "name": "1200 Peachtree Street – Promenade Central",
+     "location": "Atlanta, GA",
+     "visit": false
+    },
+    {
+     "id": "foothill-recovery",
+     "name": "Foothill Recovery Outpatient Center",
+     "location": "Location not stated (site at Foothill Blvd. and Vinedo Ave.)",
+     "visit": false
+    },
+    {
+     "id": "penn-street-recovery",
+     "name": "Penn Street Withdrawal and Recovery Center",
+     "location": "Location not stated (site at Penn St. and Fair Oaks Ave.)",
+     "visit": false
+    },
+    {
+     "id": "longgang",
+     "name": "Longgang International Arts Center",
+     "location": "Shenzhen, China",
+     "visit": true
+    },
+    {
+     "id": "guangzhou",
+     "name": "Guangzhou Convention Center",
+     "location": "Guangzhou, China",
+     "visit": true
+    }
+   ],
+   "light": "night"
+  },
+  {
+   "id": "beverly-hills-high-school",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "beverly-hills-high-school",
+   "mood": "intimate",
+   "number": "01",
+   "image": "private/bhhs_campus.jpg",
+   "depth": "private/bhhs_campus_d.png",
+   "kicker": "II · Works · 01",
+   "title": "Beverly Hills High School",
+   "meta": [
+    "Beverly Hills, CA",
+    "Education (portfolio: Higher Education)",
+    "510,000 SF"
+   ],
+   "notes": [
+    "the 1928 building, kept",
+    "a school open throughout the works"
+   ],
+   "role": "",
+   "text": "Respects the original 1928 historic building and lawn while adding next-generation academic and athletic facilities, phased so the school stays operational.",
+   "light": "night"
+  },
+  {
+   "id": "beverly-hills-high-school-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "beverly-hills-high-school",
+   "mood": "intimate",
+   "images": [],
+   "drawing": "private/bhhs_elevation.png",
+   "kicker": "II · Works · 01",
+   "title": "Beverly Hills",
+   "responsibilities": [
+    "Managed construction administration for contractor and construction schedule",
+    "Managed structural and concrete coordination",
+    "Supervised and oversaw 80+ contractors",
+    "Oversaw steel and concrete elements for fabrication",
+    "Managed RFIs, submittals and shop-drawing review"
+   ],
+   "credits": [],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "javits",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "javits",
+   "mood": "monumental",
+   "number": "02",
+   "image": "private/javits_corner.jpg",
+   "depth": "private/javits_corner_d.png",
+   "drawing": "private/javits_section.png",
+   "kicker": "II · Works · 02",
+   "title": "Jacob K. Javits Convention Center Expansion",
+   "meta": [
+    "New York, NY (Hudson Yards, Manhattan)",
+    "Convention and exhibition center",
+    "1,200,000 SF",
+    "Completed 2021"
+   ],
+   "notes": [
+    "~500,000 SF contiguous hall",
+    "one-acre rooftop farm",
+    "glass pavilion for 1,500"
+   ],
+   "role": "",
+   "text": "Northward expansion of the Javits Center between West 38th and West 40th Streets, 11th to 12th Avenues: about 90,000 SF of new exhibition space creating a roughly 500,000 SF contiguous exhibition hall, 45,000 SF of meeting rooms, a 55,000 SF ballroom (portfolio), a green roof terrace and pavilion for 1,500 people, a one-acre rooftop farm and a four-level truck marshalling building.",
+   "light": "night"
+  },
+  {
+   "id": "javits-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "javits",
+   "mood": "monumental",
+   "images": [
+    "private/javits_11th.jpg",
+    "private/javits_ballroom.jpg",
+    "private/javits_atrium.jpg"
+   ],
+   "drawing": "private/javits_skin.png",
+   "kicker": "II · Works · 02",
+   "title": "Javits",
+   "responsibilities": [
+    "Involved in all phases of design from Schematic Design to Construction Administration",
+    "Created and updated permit sets",
+    "Team lead for design strategies, consultant management and structural coordination",
+    "Managed RFIs, submittals and shop drawings",
+    "Coordinated with contractors and respective trades"
+   ],
+   "credits": [
+    "TVS Design (architect)",
+    "Moody Nolan (architect)",
+    "WXY (rooftop pavilion and landscape design)",
+    "Stantec (landscape architect of record)",
+    "Brooklyn Grange (farm consultant)",
+    "Lendlease / Turner JV (design-builder)"
+   ],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "mercedes-benz-stadium",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "mercedes-benz-stadium",
+   "mood": "monumental",
+   "number": "03",
+   "image": "private/mbs_skyline.jpg",
+   "depth": "private/mbs_skyline_d.png",
+   "drawing": "private/mbs_elevation.png",
+   "kicker": "II · Works · 03",
+   "title": "Mercedes-Benz Stadium – Premium Spaces",
+   "meta": [
+    "Atlanta, GA",
+    "Stadium",
+    "1,800,000 SF"
+   ],
+   "notes": [
+    "eight triangular roof petals",
+    "1,800,000 SF"
+   ],
+   "role": "",
+   "text": "Roof inspired by a falcon's wing: eight triangular panels on individual tracks open like a camera aperture; eight 220-foot petals; angular façade of alternating insulated metal and ETFE panels.",
+   "light": "night"
+  },
+  {
+   "id": "mercedes-benz-stadium-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "mercedes-benz-stadium",
+   "mood": "monumental",
+   "images": [
+    "private/mbs_aerial.jpg",
+    "private/mbs_suites.jpg"
+   ],
+   "kicker": "II · Works · 03",
+   "title": "Mercedes-Benz",
+   "responsibilities": [
+    "Involved in Construction Administration",
+    "Reviewed shop drawings and managed Tekla models",
+    "Managed RFIs and submittals",
+    "Coordinated with MEP, structural and lighting engineers",
+    "Coordinated with contractors and trades for interior design"
+   ],
+   "credits": [],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "zhumadian",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "zhumadian",
+   "mood": "cultural",
+   "number": "04",
+   "image": "private/zmd_entrance.jpg",
+   "depth": "private/zmd_entrance_d.png",
+   "drawing": "private/zmd_elevation.png",
+   "kicker": "II · Works · 04",
+   "title": "Zhumadian International Convention and Exhibition Center",
+   "meta": [
+    "Zhumadian, China",
+    "Exhibition center",
+    "120,000 m² total space"
+   ],
+   "notes": [
+    "a rounded triangular seed",
+    "earth · heaven · people"
+   ],
+   "role": "",
+   "text": "First of three cultural buildings in an agricultural park; the rounded triangular seed form expresses growth; earth, heaven and people.",
+   "light": "night"
+  },
+  {
+   "id": "zhumadian-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "zhumadian",
+   "mood": "cultural",
+   "images": [
+    "private/zmd_courtyard.jpg",
+    "private/zmd_hall.jpg"
+   ],
+   "drawing": "private/zmd_plan.png",
+   "kicker": "II · Works · 04",
+   "title": "Zhumadian",
+   "responsibilities": [
+    "Collaborated with design team on concepts",
+    "Led coordination with structural and MEP teams",
+    "Created Schematic Design and Design Development packages",
+    "Led coordination with consultants on the construction of the skin"
+   ],
+   "credits": [],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "amador",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "amador",
+   "mood": "monumental",
+   "number": "05",
+   "image": "private/amador_aerial.jpg",
+   "depth": "private/amador_aerial_d.png",
+   "drawing": "private/amador_massing.png",
+   "kicker": "II · Works · 05",
+   "title": "Amador Convention Center (Panama Convention Center)",
+   "meta": [
+    "Panama City, Panama",
+    "Convention center",
+    "58,000 m²"
+   ],
+   "notes": [
+    "between the Canal and the old city",
+    "an undulating glass facade"
+   ],
+   "role": "",
+   "text": "Beside the Panama Canal and the old city; simple curves connect the program; an undulating glass façade and roof tie the exhibit hall and ballroom together around a daylit grand lobby.",
+   "light": "night"
+  },
+  {
+   "id": "amador-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "amador",
+   "mood": "monumental",
+   "images": [
+    "private/amador_facade.jpg",
+    "private/amador_concourse.jpg"
+   ],
+   "drawing": "private/amador_plan.png",
+   "kicker": "II · Works · 05",
+   "title": "Amador",
+   "responsibilities": [
+    "Led communication with clients and stakeholders",
+    "Designer for Panama Convention Center",
+    "Collaborated on conceptual modelling in Grasshopper, Rhino and Revit",
+    "Created Schematic Design and Design Development packages with a local Panama firm",
+    "Led coordination of structure, MEP and interiors"
+   ],
+   "credits": [],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "longgang",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "longgang",
+   "mood": "cultural",
+   "number": "06",
+   "image": "private/longgang_entrance.jpg",
+   "depth": "private/longgang_entrance_d.png",
+   "kicker": "II · Works · 06",
+   "title": "Longgang International Arts Center",
+   "meta": [
+    "Shenzhen, China",
+    "Arts center",
+    "3,000,000 SF",
+    "Competition entry"
+   ],
+   "notes": [
+    "the pipa and the violin",
+    "light through the sound holes"
+   ],
+   "role": "",
+   "text": "Expresses the lyrical beauty of traditional instruments such as the pipa and violin; visitors imaginatively enter the instruments through hidden interiors and light entering through diverse sound holes.",
+   "light": "night"
+  },
+  {
+   "id": "longgang-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "longgang",
+   "mood": "cultural",
+   "images": [
+    "private/longgang_forms.jpg",
+    "private/longgang_site.jpg"
+   ],
+   "drawing": "private/longgang_diagrams.png",
+   "kicker": "II · Works · 06",
+   "title": "Longgang",
+   "responsibilities": [
+    "Communicated with clients, local firms and stakeholders",
+    "Created Schematic Design and Design Development package",
+    "Managed a design team of 6",
+    "Designed concepts for competition",
+    "Collaborated on conceptual modelling in Grasshopper, Rhino and Adobe"
+   ],
+   "credits": [],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "guangzhou",
+   "chapter": "II",
+   "kind": "plate",
+   "project": "guangzhou",
+   "mood": "monumental",
+   "number": "07",
+   "image": "private/gz_bridge.jpg",
+   "depth": "private/gz_bridge_d.png",
+   "kicker": "II · Works · 07",
+   "title": "Guangzhou Convention Center",
+   "meta": [
+    "Guangzhou, China",
+    "Convention center",
+    "15,000,000 SF",
+    "Competition entry"
+   ],
+   "notes": [
+    "15,000,000 SF",
+    "beside the airport"
+   ],
+   "role": "",
+   "text": "Central hub of a master plan beside the airport, with 100,000 SF of exhibit halls for aircraft exhibitions; hosts conferences, concerts and sporting events.",
+   "light": "night"
+  },
+  {
+   "id": "guangzhou-2",
+   "chapter": "II",
+   "kind": "gallery",
+   "project": "guangzhou",
+   "mood": "monumental",
+   "images": [
+    "private/gz_canopy.jpg",
+    "private/gz_masterplan.jpg"
+   ],
+   "drawing": "private/gz_phasing.png",
+   "kicker": "II · Works · 07",
+   "title": "Guangzhou",
+   "responsibilities": [
+    "Coordinated with design team for competition entry",
+    "Created Schematic Design and Design Development package with local Chinese firm",
+    "Managed design team and provided conceptual sketches",
+    "Managed presentations and deliverables"
+   ],
+   "credits": [],
+   "light": "night",
+   "source": "Images and drawings: the owner's portfolio (renderings and photographs by the project teams)."
+  },
+  {
+   "id": "museum",
+   "chapter": "III",
+   "kind": "full",
+   "image": "scenes/r_museum_blue.jpg",
+   "depth": "scenes/r_museum_blue_d.png",
+   "kicker": "III · The museum",
+   "title": "The museum",
+   "text": "Glass rooms over still water; inside, art and the Cube. (The canvases shown are placeholders.)",
+   "light": "blue"
+  },
+  {
+   "id": "cube",
+   "chapter": "III",
+   "kind": "full",
+   "image": "scenes/cube_entrance.jpg",
+   "depth": "scenes/cube_entrance_d.png",
+   "kicker": "III · The museum",
+   "title": "The Cube",
+   "text": "Forty feet of concrete on every side. A path across still water to a single chair, a light from above, and the city's lines passing along the walls like a memory.",
+   "light": "night"
+  },
+  {
+   "id": "cube-water",
+   "chapter": "III",
+   "kind": "full",
+   "image": "scenes/cube_water.jpg",
+   "depth": "scenes/cube_water_d.png",
+   "kicker": "III · The museum",
+   "title": "Water, light, memory",
+   "text": "An installation in development. The projection will one day be personal; here it is the architect's.",
+   "light": "night"
+  },
+  {
+   "id": "gallery",
+   "chapter": "III",
+   "kind": "full",
+   "image": "scenes/r_gallery_blue.jpg",
+   "depth": "scenes/r_gallery_blue_d.png",
+   "kicker": "III · The museum",
+   "title": "The gallery",
+   "text": "Step inside and walk. The canvases and sculptures are placeholders until the collection is chosen.",
+   "action": "walk-gallery",
+   "light": "night"
+  }
+ ],
+ "note": "Generated by tools/journey/build_journey.py; facts from portfolio.json."
+}

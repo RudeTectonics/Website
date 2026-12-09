@@ -190,3 +190,123 @@ body:has(#panel:not([hidden])) #stations, body:has(#panel:not([hidden])) #hint {
 #skip { z-index: 26; color: var(--ink-faint); font-size: 11px; letter-spacing: 0.16em; }
 @media (prefers-reduced-motion: reduce) { #film, #gate, #film-quote, #arrive-quote, #film-title { transition-duration: 0.01s; }
   #gate h1, .gate-actions { animation: none; opacity: 1; } }
+
+/* ---------------------------------------------------------------- the journey (journey.ts) */
+#journey { position: fixed; inset: 0; z-index: 18; background: #0b0b0c; opacity: 0; transition: opacity 1.1s ease; overflow: hidden;
+  --hand: 'Architects Daughter', 'Bradley Hand', cursive; }
+#journey.on { opacity: 1; }
+#journey.dip .j-gl, #journey.dip .j-stage { opacity: 0; }
+.j-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 0.4s ease; }
+.j-stage { position: absolute; inset: 0; transition: opacity 0.4s ease; }
+.j-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
+  padding: var(--pad); z-index: 3; }
+.j-nav { display: flex; gap: clamp(14px, 2.4vw, 32px); }
+.j-nav button { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim); text-shadow: 0 1px 10px #000; }
+.j-nav button:hover { color: var(--ink); }
+.j-progress { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(var(--pad) * 0.8); height: 1px;
+  background: rgba(236, 228, 214, 0.12); z-index: 3; }
+.j-progress span { display: block; height: 100%; width: 0; background: rgba(236, 228, 214, 0.55); }
+.j-progress i { position: absolute; top: -16px; transform: translateX(-50%); font: normal 10px/1 var(--sans);
+  letter-spacing: 0.2em; color: var(--ink-faint); }
+.j-hint { position: absolute; left: 50%; bottom: calc(var(--pad) + 18px); transform: translateX(-50%); margin: 0; font-size: 11px;
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim); transition: opacity 1s ease; z-index: 3;
+  animation: breathe 3.2s ease-in-out infinite; }
+.j-hint.off { opacity: 0; animation: none; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+.j-scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; --draw: 0; --leave: 0; }
+.j-words { position: absolute; left: var(--pad); bottom: 14vh; max-width: min(46ch, 86vw); text-shadow: 0 1px 22px rgba(0, 0, 0, 0.7);
+  transform: translateY(calc((1 - var(--draw)) * 14px)); }
+.j-kicker { margin: 0 0 12px; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-dim); }
+.j-title { margin: 0; font: 300 clamp(26px, 3.4vw, 50px)/1.08 var(--serif); letter-spacing: 0.01em; text-wrap: balance; }
+.j-text { margin: 14px 0 0; font: italic 300 clamp(16px, 1.35vw, 20px)/1.45 var(--serif); color: var(--ink); max-width: 44ch; }
+.j-meta { list-style: none; margin: 16px 0 0; padding: 0; font-size: 12px; letter-spacing: 0.06em; color: var(--ink-dim); }
+.j-meta li { padding: 3px 0; border-top: 1px solid rgba(236, 228, 214, 0.1); }
+.j-role { margin: 12px 0 0; font-size: 12px; color: var(--warm); letter-spacing: 0.04em; }
+.j-sub { margin: 18px 0 6px; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-faint); }
+.j-list { margin: 0; padding-left: 1.1em; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.j-credits { font-size: 12px; }
+.j-source { margin: 14px 0 0; font-size: 11px; color: var(--ink-faint); }
+.j-number { font: 200 clamp(70px, 9vw, 140px)/0.8 var(--sans); color: rgba(236, 228, 214, 0.16); margin-bottom: 10px; letter-spacing: -0.02em; }
+.j-cta { margin: 22px 18px 0 0; padding: 10px 2px; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink);
+  border-bottom: 1px solid rgba(236, 228, 214, 0.5); }
+.j-cta-quiet { color: var(--ink-dim); border-bottom-color: rgba(236, 228, 214, 0.18); }
+
+/* plates: the words on the right of the print */
+.j-k-plate .j-words, .j-k-gallery .j-words { left: auto; right: var(--pad); bottom: auto; top: 50%; transform: translateY(-50%);
+  width: min(36vw, 44ch); text-shadow: none; }
+.j-k-plate .j-text { font-size: clamp(14px, 1.05vw, 16px); font-style: normal; font-family: var(--sans); color: var(--ink-dim); line-height: 1.6; }
+.j-k-gallery .j-words { top: 52%; max-height: 76vh; overflow: hidden; }
+/* the drawing constructs itself: revealed along its length by a soft, ragged front */
+.j-drawing { position: absolute; pointer-events: none; opacity: 0.85; filter: drop-shadow(0 0 6px rgba(255, 240, 220, 0.25)); }
+.j-drawing img { display: block; width: 100%; height: 100%; object-fit: contain;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--draw) * 120% - 20%), transparent calc(var(--draw) * 120%));
+  mask-image: linear-gradient(90deg, #000 calc(var(--draw) * 120% - 20%), transparent calc(var(--draw) * 120%)); }
+.j-k-plate.tall .j-drawing { left: calc(var(--pr) + 3vw); width: calc(60vw - var(--pr) - 6vw); top: 22vh; height: 46vh; opacity: 0.6; }
+.j-k-plate .j-drawing { left: calc(var(--pl) - 2vw); width: calc(var(--pr) - var(--pl) + 4vw); top: calc(var(--pb) + 46px);
+  height: calc(100vh - var(--pb) - 70px); opacity: 0.55; }
+.j-k-gallery .j-drawing { left: var(--pad); width: 54vw; top: 9vh; height: 26vh; opacity: 0.7; }
+.j-k-gallery.tall-drawing .j-drawing { top: 10vh; height: 78vh; width: 19vw; opacity: 0.75; }
+.j-k-gallery.tall-drawing .j-prints { left: calc(var(--pad) + 22vw); width: 38vw; top: 24vh; flex-wrap: wrap; }
+.j-k-gallery.tall-drawing .j-print { flex: 1 1 45%; }
+.j-k-gallery.noprints .j-drawing { top: 8vh; height: 84vh; width: 50vw; }
+.j-k-full .j-drawing { display: none; }
+/* regulating lines: drawn in order, overshooting their corners */
+.j-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.j-lines path { fill: none; stroke: rgba(236, 228, 214, 0.42); stroke-width: 0.8; stroke-dasharray: 1; vector-effect: non-scaling-stroke;
+  stroke-dashoffset: calc(1 - min(1, max(0, var(--draw) * 1.9 - var(--k) * 0.09))); }
+.j-k-full .j-lines path { stroke: rgba(236, 228, 214, 0.28); }
+/* notes in the architect's hand */
+.j-note { position: absolute; margin: 0; font: 15px/1.2 var(--hand); color: rgba(236, 228, 214, 0.82); white-space: nowrap;
+  transform: rotate(-2deg); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+  clip-path: inset(0 calc((1 - min(1, max(0, var(--draw) * 1.6 - 0.4))) * 100%) 0 0); }
+.j-k-full .j-note { font-size: clamp(14px, 1.2vw, 18px); }
+/* gallery prints: bled edges, a slight lift */
+.j-prints { position: absolute; left: var(--pad); top: 40vh; width: 56vw; display: flex; gap: 2.2vw; align-items: flex-start; }
+.j-print { margin: 0; flex: 1 1 0; min-width: 0; transform: translateY(calc((1 - var(--draw)) * 24px)); transition: transform 0.2s;
+  opacity: min(1, max(0, var(--draw) * 1.6 - 0.2)); }
+.j-print img { display: block; width: 100%; max-height: 46vh; object-fit: cover;
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%); filter: saturate(0.92) contrast(1.03); }
+/* the index of works */
+.j-worklist { position: absolute; right: var(--pad); top: 12vh; bottom: 12vh; width: min(52vw, 760px); margin: 0; padding: 0; list-style: none;
+  columns: 2; column-gap: 3vw; overflow-y: auto; }
+.j-worklist li { break-inside: avoid; padding: 7px 0 9px; border-top: 1px solid rgba(236, 228, 214, 0.08); color: var(--ink-faint); }
+.j-worklist .n { display: block; font: 300 16px/1.3 var(--serif); color: var(--ink-dim); }
+.j-worklist .l { display: block; font-size: 11px; letter-spacing: 0.04em; }
+.j-worklist li.visit { cursor: pointer; }
+.j-worklist li.visit .n { color: var(--ink); }
+.j-worklist li.visit .n::after { content: ' →'; color: var(--warm); font-family: var(--sans); font-size: 12px; }
+.j-worklist li.visit:hover .n, .j-worklist li.visit:focus-visible .n { color: var(--warm); }
+.j-index-words, .j-k-index .j-words { max-width: 30ch; }
+/* the atlas */
+.j-atlas { position: absolute; inset: 0; z-index: 5; background: rgba(9, 9, 10, 0.94); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center; gap: 4vw; padding: 10vh 6vw; }
+.j-map { width: 100%; max-height: 70vh; }
+.j-map path, .j-map circle { fill: none; stroke: rgba(236, 228, 214, 0.5); stroke-width: 1; stroke-linecap: round; }
+.j-atlas-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 3vh 3vw; }
+.j-atlas-col h3 { margin: 0 0 10px; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-faint); font-weight: 400; }
+.j-atlas-col button { display: block; text-align: left; padding: 5px 0; font: 300 17px/1.3 var(--serif); color: var(--ink-dim); }
+.j-atlas-col button:hover { color: var(--warm); }
+.j-atlas-close { position: absolute; right: var(--pad); top: var(--pad); font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-dim); }
+@media (max-width: 760px), (orientation: portrait) {
+  .j-top { padding: 14px 16px; }
+  .j-top .wordmark { letter-spacing: 0.4em; font-size: 11px; }
+  .j-nav { gap: 14px; }
+  .j-nav button { font-size: 10px; letter-spacing: 0.12em; }
+  .j-k-plate .j-note { display: none; }
+  .j-k-gallery.tall-drawing .j-prints, .j-k-gallery .j-prints { left: var(--pad); width: calc(100vw - 2 * var(--pad)); top: 11vh; flex-wrap: nowrap; }
+  .j-k-gallery.tall-drawing .j-print { flex: 1 1 0; }
+  .j-k-gallery.noprints .j-drawing { display: block; top: 10vh; height: 34vh; width: calc(100vw - 2 * var(--pad)); }
+  .j-k-index .j-words { top: 11vh; bottom: auto; }
+  .j-worklist { top: 30vh !important; bottom: 7vh !important; }
+  .j-k-plate .j-words, .j-k-gallery .j-words { left: var(--pad); right: var(--pad); top: auto; bottom: 7vh; transform: none; width: auto; max-height: 46vh; overflow-y: auto; }
+  .j-k-plate .j-drawing { display: none; }
+  .j-prints { top: 12vh; width: calc(100vw - 2 * var(--pad)); }
+  .j-k-gallery .j-drawing { display: none; }
+  .j-worklist { left: var(--pad); right: var(--pad); width: auto; top: 34vh; columns: 1; }
+  .j-atlas { grid-template-columns: 1fr; padding-top: 14vh; overflow-y: auto; }
+  .j-map { max-height: 22vh; }
+  .j-number { font-size: 64px; }
+}
+@media (prefers-reduced-motion: reduce) { #journey, .j-gl, .j-stage { transition-duration: 0.01s; } .j-hint { animation: none; } }

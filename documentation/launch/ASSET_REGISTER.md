@@ -46,6 +46,15 @@ publish all their assets under CC0 1.0). Recheck the provider pages before the p
 | The soundscape and the garden loop | `tools/film/sound/` | synthesised here, with sounds taken from the three source films (see `documentation/parallax_film/SOUND_NOTES.md`); no music library |
 | The Gateway (canopy, walls, paving, pool, lights, the PARALLAX inscription) | `site/src/gateway.ts` | modelled here after the film's last shot; CC0 textures already listed above |
 
+## The journey (9 December 2026)
+
+| Item | Source | Licence | In the public site? |
+|---|---|---|---|
+| Plates and drawings of seven works | the owner's portfolio PDF (pages 2–15) | the owner's material (images by the project teams) | **not committed**; private preview only, until the owner approves (`documentation/parallax_journey/README.md`) |
+| MiDaS v2.1 small (depth estimation, run at build time) | github.com/isl-org/MiDaS | MIT | no (only its depth maps) |
+| Architects Daughter (handwriting) | Kimberly Geswein | SIL Open Font License 1.1 | yes, with its licence file |
+| The Cube render | `tools/journey/cube.py` | made here | yes |
+
 ## Made here (not third-party)
 
 | Item | Status |

@@ -18,6 +18,8 @@ untouched. Nothing is published until you approve the release.
 | 9 | **The city in the browser** | done on 8 Dec: the far field is rendered from the production city | — |
 | 10 | **Release** | not published | your final approval |
 | 11 | **The opening film** (40 s, from your three films) and its soundscape | in the preview | your review; the source footage's licence terms (AI service) are yours to confirm |
+| 13 | **Portfolio images in the journey** (seven works, from your PDF) | in the private preview only, not in git | approve their publication (and the project teams' credit lines) before release |
+| 14 | **Online project photographs** (Wikimedia Commons) | not possible: the hosts are blocked here | allow commons.wikimedia.org and upload.wikimedia.org in this environment's network settings if you want them |
 | 12 | **The name** PARALLAX everywhere (it was RudeTectonics) | done 8 Dec | `site/src/config.ts` → `BRAND.wordmark` |
 
 ## B. Device tests (you run these; about 15 minutes)

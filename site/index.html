@@ -44,13 +44,16 @@
   </div>
   <p id="arrive-quote" class="quote" aria-hidden="true"></p>
 
+  <!-- the journey: the city, the works and the museum, beyond the arrival (journey.ts) -->
+  <div id="journey" hidden></div>
+
   <!-- chrome -->
   <header id="chrome" hidden>
     <button class="wordmark small" data-brand id="home" aria-label="Back to the arrival"></button>
     <nav aria-label="Sections">
-      <button data-open="work">Selected Work</button>
-      <button data-open="art">Art &amp; Objects</button>
-      <button data-open="about">About</button>
+      <button data-journey="city">The city</button>
+      <button data-journey="works">Works</button>
+      <button data-journey="museum">The museum</button>
       <button id="sound" aria-pressed="false" title="Sound is off until you turn it on">Sound off</button>
       <button id="textmode">Text version</button>
     </nav>
@@ -62,7 +65,7 @@
     <button id="next" aria-label="Next place">›</button>
     <p id="caption"></p>
   </footer>
-  <p id="hint" hidden>Drag to look · W A S D to walk · 1–7 or ‹ › to move between places</p>
+  <p id="hint" hidden>Scroll to walk into the city · drag to look · W A S D to walk here</p>
   <button id="perflink" class="ghost" hidden>Performance</button>
   <div id="stick" hidden aria-label="Walk: drag the dot" role="application"><span></span></div>
 

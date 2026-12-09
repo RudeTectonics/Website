@@ -14,3 +14,6 @@ lab/p3/assets/*.hdr
 lab/p3/assets/*.bin
 lab/p3/assets/protos/
 lab/p3/assets/tex/
+
+# PARALLAX journey: the owner's portfolio plates and drawings stay out of the repository (private preview only)
+site/public/journey/private/

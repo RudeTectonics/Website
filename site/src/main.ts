@@ -6,7 +6,7 @@
  *
  * Query: ?tier=high|low  ?intro=0 (skip the opening)  ?station=ID  ?bench=N (measure N frames into window.__launch)
  *        ?perf (performance panel; also the Performance link)  ?film=0 (the older camera-glide opening)
- *        ?hud=0 (no interface: screenshots)  ?exposure=  ?pr= (pixel ratio)  ?brand=  ?loop=0 (one frame, then stop)
+ *        ?journey=ID|N (open the journey at a scene)  ?hud=0 (no interface: screenshots)  ?exposure=  ?pr= (pixel ratio)  ?brand=  ?loop=0 (one frame, then stop)
  */
 import './style.css';
 import * as THREE from 'three';
@@ -19,6 +19,7 @@ import { loadArt, hangArt, type ArtConfig } from './art';
 import { SketchLayer } from './sketch';
 import { Handoff } from './handoff';
 import { GATEWAY } from './gateway';
+import { Journey } from './journey';
 
 declare global { interface Window { __launch?: Record<string, unknown> } }
 window.__launch = { state: 'loading' };
@@ -427,6 +428,41 @@ async function boot() {
     later(18500, () => titles.quote.classList.remove('on'));
   }
 
+  /* ---------------------------------------------------------------- the journey (the city, the works, the museum) */
+  const journey = new Journey({
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    onSound: () => sound.click(),
+    soundLabel: () => (sound.getAttribute('aria-pressed') === 'true' ? 'Sound on' : 'Sound off'),
+    onExit: (to) => {
+      journey.hide();
+      const id = to === 'gallery' ? 'gallery' : 'gateway';
+      rig.place(info.stations[id] ?? gwSt);
+      here = Math.max(0, STATIONS.findIndex((s) => s.id === id));
+      mark(here);
+      $('chrome').hidden = !hud;
+      $('stations').hidden = !hud;
+    },
+  });
+  const journeyReady = journey.load().catch((e) => console.warn('[journey]', e));
+  const openJourney = async (at: number | string = 0) => {
+    await journeyReady;
+    if (!journey.scenes.length) return;
+    const i = typeof at === 'number' ? at : Math.max(0, journey.scenes.findIndex((s) => s.id === at));
+    $('stations').hidden = true;
+    $('chrome').hidden = true;
+    journey.show(i);
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-journey]').forEach((b) => {
+    b.onclick = () => openJourney(b.dataset.journey === 'city' ? 'city' : b.dataset.journey === 'works' ? 'works' : 'museum');
+  });
+  // at the arrival, scrolling forward walks on into the city (the film's camera keeps going)
+  renderer.domElement.addEventListener('wheel', (e) => {
+    if (!introDone || journey.open || e.deltaY <= 0 || panels.current) return;
+    if (here === 0 || rig.pos.distanceTo(new THREE.Vector3().fromArray(gwSt.position)) < 25) openJourney(0);
+  }, { passive: true });
+  (window as unknown as { __journey: Journey }).__journey = journey;
+  if (q.get('journey') !== null) openJourney(/^\d+$/.test(q.get('journey')!) ? Number(q.get('journey')) : q.get('journey')!);
+
   /* ---------------------------------------------------------------- loop */
   const timer = new THREE.Timer();
   let frames = 0, acc = 0, slow = 0;
@@ -446,7 +482,8 @@ async function boot() {
     rig.update(dt);
     world.update(timer.getElapsed(), camera.position);
     sketch.update(performance.now(), camera.position);
-    if (handoff.active) handoff.render(world.scene, camera);
+    if (journey.open) journey.frame(dt);
+    else if (handoff.active) handoff.render(world.scene, camera);
     else if (!film || film.done || $('film').hidden) renderFrame();
     perf?.frame(performance.now());
     // adaptive resolution: hold at least ~30 fps by lowering the pixel ratio (never raising it above the start)
