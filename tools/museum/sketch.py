@@ -15,7 +15,17 @@ Deterministic, classical image analysis only (no generative models, no network):
   6. raster: every stroke is a tapered, wobbling vector polyline rendered at 2x with
      coverage x paper-tooth grain response (graphite catches the tooth)
 
-Outputs (in --out): photo.jpg sketch.png lines.png tone.png paper.png strokes.json check.jpg
+Outputs (in --out), all at 2x the trimmed source, pixel-registered to each other:
+  photo.jpg     trimmed photo, Lanczos 2x (the frame everything aligns to)
+  sketch.png    RGB composite: paper, then tone, then lines (straight-alpha "over")
+  lines.png     RGBA graphite lines (alpha = graphite coverage incl. paper-tooth grain)
+  tone.png      RGBA hatching / shading only
+  paper.png     1024^2 seamless paper tile, used 1:1 in sketch pixels, tiled from (0,0)
+                (also copied once to the parent folder as a shared file)
+  strokes.json  {w,h,strokes:[{pts (0..1), width (px at w x h), kind, order, pressure}]} in drawing
+                order: construction -> profile -> primary -> detail -> hatch (light layers first)
+  check.jpg     photo | sketch | 50% overlay
+The log prints registration checks (see alignment_report).
 
     python3 sketch.py --in PHOTO --depth DEPTH --out DIR [--trim auto|none|L,T,R,B]
 """
@@ -874,6 +884,7 @@ def build_contours(S, line_mask, rng, budget=6.0):
     total = 0.0
     mg = 4
     gmax = cv2.dilate(S.gmag, np.ones((7, 7), np.uint8))
+    why = {k: 0 for k in ('short', 'jagged', 'drawn', 'noedge', 'border')}
     for edge, kind, w, p, minlen in sources:
         cnts, _ = cv2.findContours(edge, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
         cnts = sorted(cnts, key=len, reverse=True)
@@ -892,18 +903,23 @@ def build_contours(S, line_mask, rng, budget=6.0):
                     continue
                 chord = np.linalg.norm(q[-1] - q[0])
                 if chord < 0.6 * minlen and chord < 60:
+                    why['short'] += 1
                     continue
                 tort = np.hypot(*np.diff(raw[::4], axis=0).T).sum() / max(chord, 1)
                 if tort > 1.3:
+                    why['jagged'] += 1
                     continue
                 xi = np.clip(q[:, 0].astype(int), 0, W - 1)
                 yi = np.clip(q[:, 1].astype(int), 0, H - 1)
                 if drawn[yi, xi].mean() > 0.35 or S.clutter[yi, xi].mean() > 0.2:
+                    why['drawn'] += 1
                     continue
-                if gmax[yi, xi].mean() < 0.03:  # a mask boundary with no visible edge (sky gradient)
+                if gmax[yi, xi].mean() < (0.025 if kind == 'profile' else 0.012):  # a mask boundary with no visible edge (sky gradient)
+                    why['noedge'] += 1
                     continue
                 inb = (q[:, 0] > mg) & (q[:, 0] < W - 1 - mg) & (q[:, 1] > mg) & (q[:, 1] < H - 1 - mg)
                 if inb.mean() < 0.8:
+                    why['border'] += 1
                     continue
                 q = q[inb]
                 P = cv2.approxPolyDP(q.astype(np.float32).reshape(-1, 1, 2), 1.0, False)[:, 0, :]
@@ -919,7 +935,7 @@ def build_contours(S, line_mask, rng, budget=6.0):
                     break
             if total > budget * S.diag:
                 break
-    log(f"curves: {len(strokes)} strokes, {total / S.diag:.1f} diag")
+    log(f"curves: {len(strokes)} strokes, {total / S.diag:.1f} diag; rejected {why}")
     return strokes
 
 
@@ -1264,7 +1280,11 @@ def write_outputs(out, bgr2, S, paper_tile, tooth, lines, cons, tone, a_lines, a
         rgba[..., :3] = GRAPHITE[::-1].astype(np.uint8)  # BGR order for cv2
         rgba[..., 3] = np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)
         cv2.imwrite(os.path.join(out, name), rgba)
-    cv2.imwrite(os.path.join(out, 'paper.png'), np.clip(paper_tile, 0, 255).astype(np.uint8)[..., ::-1])
+    paper8 = np.clip(paper_tile, 0, 255).astype(np.uint8)[..., ::-1]
+    cv2.imwrite(os.path.join(out, 'paper.png'), paper8)
+    shared = os.path.join(os.path.dirname(os.path.abspath(out)), 'paper.png')
+    if not os.path.exists(shared):
+        cv2.imwrite(shared, paper8)
     # strokes.json
     ordered = stroke_order(lines, cons, tone)
     js = []
