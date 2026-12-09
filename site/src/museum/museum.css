@@ -1,4 +1,5 @@
 /* PARALLAX — the museum. One language: paper, graphite, concrete, charcoal; a serif for names, a light sans for everything else. */
+[hidden] { display: none !important; }
 :root {
   --paper: #f1eee8;
   --ink: #2b2825;
@@ -92,21 +93,21 @@ body.in-project .t-brand { color: var(--bone); }
 #compass.moving .c-dot { opacity: 0.5; }
 .c-here { position: absolute; left: 0; right: 0; bottom: -6px; margin: 0; text-align: center; font: italic 300 13px/1 var(--serif); color: var(--ink-2); }
 #hint { position: fixed; left: 26px; bottom: 22px; z-index: 19; margin: 0; font-size: 10.5px; letter-spacing: 0.14em; color: var(--ink-3); animation: fade-in 2s 1s both; }
-body.in-project #compass, body.in-project #hint { opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+body.in-project #compass, body.in-project #hint, body.in-project .m-textlink { animation: none; opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* a project: the photograph in WebGL, its text in a charcoal panel */
 #info { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 34vw); z-index: 25; background: var(--char); color: var(--bone);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transform: translateX(100%); transition: transform 0.8s var(--ease);
   padding: 70px 38px 40px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-#info.on { transform: none; }
+#info.on { transform: translateX(0); }   /* keep a transform: it anchors the pinned buttons to the panel */
 #info.folded { transform: translateX(calc(100% - 46px)); overflow: hidden; }
 #info.folded #info-body { opacity: 0; }
-.i-close { position: absolute; top: 22px; left: 38px; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bone-2); }
+.i-close { position: fixed; top: 22px; left: 38px; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bone-2); }
 .i-close::before { content: '← '; }
-.i-fold { position: absolute; top: 22px; right: 22px; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bone-2); }
+.i-fold { position: fixed; top: 22px; right: 22px; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bone-2); }
 .i-close:hover, .i-fold:hover { color: var(--bone); }
 #info.folded .i-close { display: none; }
-#info.folded .i-fold { writing-mode: vertical-rl; right: 14px; top: 90px; }
+#info.folded .i-fold { writing-mode: vertical-rl; left: 14px; right: auto; top: 90px; }
 #info-body { transition: opacity 0.4s; }
 .i-kicker { margin: 18px 0 8px; font-size: 10.5px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--bone-2); }
 #info h2 { margin: 0 0 12px; font: 300 clamp(26px, 2.2vw, 34px)/1.12 var(--serif); }
@@ -171,9 +172,9 @@ body.textmode { overflow: auto; }
   #hint { display: none; }
   .m-textlink { right: 14px; bottom: 12px; }
   #info { top: auto; left: 0; width: auto; height: 46vh; padding: 52px 22px 28px; transform: translateY(100%); }
-  #info.on { transform: none; }
+  #info.on { transform: translateY(0); }
   #info.folded { transform: translateY(calc(100% - 44px)); }
-  #info.folded .i-fold { writing-mode: horizontal-tb; top: 14px; right: 18px; }
+  #info.folded .i-fold { writing-mode: horizontal-tb; top: 14px; right: 18px; left: auto; }
   .i-close { top: 16px; left: 22px; }
   .i-fold { top: 16px; }
   .i-facts div { grid-template-columns: 1fr; gap: 2px; }
@@ -183,3 +184,13 @@ body.textmode { overflow: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* legibility over the bright room: a breath of paper behind the interface */
+#top::before { content: ''; position: absolute; inset: 0 0 -30px 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(rgba(241, 238, 232, 0.72), rgba(241, 238, 232, 0)); }
+#compass::before { content: ''; position: absolute; inset: -18px -50px -14px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(241, 238, 232, 0.78), rgba(241, 238, 232, 0)); }
+#top nav button, .t-name { color: var(--ink); }
+#compass button { color: var(--ink-2); }
+.sign { color: rgba(38, 35, 31, 0.9); text-shadow: 0 0 10px rgba(241, 238, 232, 0.8); }
+body.in-project #top::before { opacity: 0; }

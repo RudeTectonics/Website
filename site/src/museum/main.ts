@@ -18,7 +18,7 @@ import '@fontsource/jost/300.css';
 import '@fontsource/jost/400.css';
 import './museum.css';
 import * as THREE from 'three';
-import { b2t, loadTexture, Lines, PAPER, Pictures, Plate, quad, SHADERS, type MuseumDef, type Pose } from './engine';
+import { b2t, loadTexture, Lines, PAPER, Pictures, Plate, poseOf as importPose, quad, SHADERS, type MuseumDef, type Pose } from './engine';
 
 declare global { interface Window { __museum?: Record<string, unknown>; __museumDebug?: Record<string, unknown> } }
 const Q = new URLSearchParams(location.search);
@@ -26,7 +26,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const BASE = new URL('./museum/', location.href).href;
 const FILM = new URL('./film2/', location.href).href;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = Math.min(screen.width, screen.height) < 820 || Q.get('tier') === 'low';
+// the half-size renders only where the screen itself is small in device pixels (phones), or on request
+const small = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) < 1400);
 const HUD = Q.get('hud') !== '0';
 window.__museum = { state: 'loading' };
 
@@ -98,8 +99,11 @@ const viewerScene = new THREE.Scene(); viewerScene.add(viewerMesh);
 // a plain photograph or drawing, for the further images (stage F)
 const flatMat = new THREE.ShaderMaterial({
   vertexShader: viewerMat.vertexShader,
+  // drawings from the portfolio are stored as line coverage in alpha: shown as graphite on paper
   fragmentShader: /* glsl */`uniform sampler2D t; uniform float uA; uniform float uPaperBg; varying vec2 vUv;
-    void main(){ vec3 c = texture2D(t, vUv).rgb; gl_FragColor = vec4(c, uA); }`,
+    void main(){ vec4 s = texture2D(t, vUv);
+      vec3 c = uPaperBg > 0.5 ? mix(vec3(0.95, 0.94, 0.91), vec3(0.16, 0.15, 0.14), s.a) : s.rgb;
+      gl_FragColor = vec4(c, uA); }`,
   uniforms: { uRect: { value: new THREE.Vector4() }, t: { value: null }, uA: { value: 0 }, uPaperBg: { value: 0 } },
   depthTest: false, depthWrite: false, transparent: true,
 });
@@ -138,8 +142,10 @@ function plate(name: string) {
 }
 
 type Place = 'pavilion' | 'architecture' | 'art' | 'vision' | `close:${string}`;
-const PLATE_OF = (p: Place) => (p === 'pavilion' ? 'hero' : p === 'architecture' ? 'arch' : p.startsWith('close:') ? 'close_' + p.slice(6) : p);
-const poseOf = (p: Place): Pose => plate(PLATE_OF(p)).pose;
+const CAM_OF = (p: Place) => (p === 'pavilion' ? 'hero' : p === 'architecture' ? 'arch' : p.startsWith('close:') ? 'close_' + p.slice(6) : p);
+/** the plate a place is seen in: its own render, or its room's while that is not there */
+const PLATE_OF = (p: Place) => (def.plates[CAM_OF(p)] ? CAM_OF(p) : p.startsWith('close:') ? 'arch' : CAM_OF(p));
+const poseOf = (p: Place): Pose => importPose(def.cameras[CAM_OF(p)]);
 const ARCH_ORDER: string[] = [];          // frame ids along the wall, left to right
 
 /** a pose from Blender coordinates */
@@ -213,6 +219,7 @@ async function travel(to: Place) {
   busy = true;
   const from = place;
   const pa = PLATE_OF(from), pb = PLATE_OF(to);
+  if (!def.plates[pb]) { busy = false; return; }          // that room has not been rendered
   await plate(pb).ready.catch(() => undefined);
   setPlace(to, true);
   const lateral = from.startsWith('close:') && to.startsWith('close:');
@@ -223,7 +230,7 @@ async function travel(to: Place) {
 }
 
 function prefetch() {
-  const next: string[] = place === 'pavilion' ? ['arch', 'art', 'vision'] : place === 'architecture' ? ARCH_ORDER.map((f) => 'close_' + f) : [];
+  const next: string[] = (place === 'pavilion' ? ['arch', 'art', 'vision'] : place === 'architecture' ? ARCH_ORDER.map((f) => 'close_' + f) : []).filter((n) => def.plates[n]);
   next.forEach((n, i) => setTimeout(() => plate(n).ready.catch(() => undefined), 300 * i));
 }
 
@@ -281,8 +288,8 @@ function placeOverlays() {
   for (const [id, el] of labelEls) {
     const it = pictures.items.get(id)!;
     const wing = id.startsWith('art') ? 'art' : id.startsWith('vision') ? 'vision' : 'architecture';
-    const c = it.def.picture;
-    const anchor = b2t([c[1][0], c[1][1], c[1][2]]);      // bottom right of the picture
+    const c = it.def.outer;
+    const anchor = b2t([c[1][0], c[1][1], c[1][2]]);      // beside the frame, at its bottom right
     const v = anchor.project(camera);
     const near = place === `close:${id}` || (hoverId === id && !move);
     el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W + 14}px, ${(0.5 - v.y * 0.5) * H}px) translate(0, -100%)`;
@@ -510,6 +517,7 @@ async function showImage(k: number) {
     if (tex) {
       const im = tex.image as unknown as ImageBitmap;
       flatMat.uniforms.t.value = tex;
+      flatMat.uniforms.uPaperBg.value = all[k].kind === 'drawing' ? 1 : 0;
       project.flat?.dispose();
       project.flat = tex;
       viewer.rect = fit(im.width / im.height, true);
@@ -687,7 +695,7 @@ const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
 
 /** where the film's last line lies on screen (opening_last.png: from 47.8% of the height at the left edge to 53.7% at
  *  the right) is where the first line in space starts: the base of the pavilion's north wall, seen from just above it */
-const C0 = P([0, 6.6, 0.62], [0, 9.0, 0.02], 52, -1.7);
+const C0 = P([0, 6.6, 0.62], [0, 9.0, 0.02], 52, 1.7);
 const C1 = P([2.2, 0.5, 2.6], [0, 9.0, 2.4], 54, 0);
 
 function lineSegments() {
@@ -745,6 +753,7 @@ function applyCamera(p: Pose & { roll?: number }) {
 }
 
 let last = 0, frames = 0;
+let freezeP: number | undefined;          // tests: hold the sketch-to-photograph transformation at one moment
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
@@ -798,6 +807,7 @@ function frame() {
   blit.material.uniforms.t.value = compRT.texture;
   renderer.render(blitScene, ortho);
   if (viewer.on) {
+    if (freezeP !== undefined) viewerMat.uniforms.uP.value = freezeP;
     const r = viewer.rect;
     const nd = new THREE.Vector4((r.x / W) * 2 - 1, 1 - ((r.y + r.h) / H) * 2, ((r.x + r.w) / W) * 2 - 1, 1 - (r.y / H) * 2);
     viewerMat.uniforms.uRect.value.copy(nd);
@@ -812,6 +822,7 @@ function frame() {
 // ------------------------------------------------------------------------------------------------ boot
 
 function arrive() {
+  const asked = location.hash;          // read before setPlace rewrites the address
   phase = 'museum';
   lineT = -1;
   comp.material.uniforms.uReveal.value = 1;
@@ -825,12 +836,12 @@ function arrive() {
   prefetch();
   if (audio.on) audio.startLoop(0);
   window.__museum = { ...window.__museum, state: 'ready' };
-  route0();
+  route0(asked);
 }
 
 /** follow the address: a shared link opens its place or project */
-function route0() {
-  const h = location.hash.replace(/^#\/?/, '');
+function route0(hash = location.hash) {
+  const h = hash.replace(/^#\/?/, '');
   const [a, b] = h.split('/');
   if (a === 'architecture' && b) travel(`close:${b}` as Place);
   else if (a === 'architecture' || a === 'art' || a === 'vision') travel(a);
@@ -914,7 +925,7 @@ async function boot() {
   for (const p of content.projects) study(p).then((s) => { if (s) pictures.set(p.frame, s.sketch, s.paper); else labelEls.get(p.frame)?.classList.add('pending'); });
   for (const w of content.vision) if (w.image) loadTexture(BASE + w.image).then((t) => pictures.set(w.id, t, [1, 1, 1])).catch(() => undefined);
 
-  window.__museumDebug = { rect: (id: string) => pictures.rect(id, camera, W, H), travel, openProject, closeProject, place: () => place };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openProject, closeProject, place: () => place };
   const hero = plate('hero');
   const bar = $('gate-bar');
   let loaded = 0;
@@ -939,7 +950,8 @@ async function boot() {
   const intro = Q.get('intro') !== '0' && !(deep && deep !== 'text');
   if (frozenT !== undefined) {               // a still of the line sequence
     phase = 'line'; lineT = frozenT;
-    if (frozenT < 1.3) { $('film').hidden = false; $('gate').classList.add('gone'); v.addEventListener('loadeddata', () => { v.currentTime = 10.6; }, { once: true }); }
+    $('gate').classList.add('gone');
+    if (frozenT < 1.3) { $('film').hidden = false; v.addEventListener('loadeddata', () => { v.currentTime = 10.6; }, { once: true }); }
     window.__museum = { ...window.__museum, state: 'ready' };
     return;
   }

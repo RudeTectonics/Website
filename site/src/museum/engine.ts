@@ -24,21 +24,22 @@ export const lerpPose = (a: Pose, b: Pose, t: number): Pose => ({
   pos: a.pos.clone().lerp(b.pos, t), target: a.target.clone().lerp(b.target, t), vfov: a.vfov + (b.vfov - a.vfov) * t,
 });
 
-async function bitmap(url: string) {
+/** flip: rows bottom-up, as WebGL textures expect (three.js cannot flip an ImageBitmap itself) */
+async function bitmap(url: string, flip = false) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flip ? 'flipY' : 'from-image' });
 }
 
 export async function loadTexture(url: string, mips = true) {
-  const bm = await bitmap(url);
+  const bm = await bitmap(url, true);
   const t = new THREE.Texture(bm as unknown as HTMLImageElement);
   t.colorSpace = THREE.NoColorSpace;      // everything stays in display (sRGB) values, written to the canvas as is
   t.generateMipmaps = mips;
   t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.anisotropy = 4;
-  t.flipY = true;
+  t.flipY = false;
   t.needsUpdate = true;
   return t;
 }
@@ -208,14 +209,17 @@ void main(){
   if (b.z > n) b = mix(b, a, (b.z - n) / (b.z - a.z));
   vec4 ca = projectionMatrix * a, cb = projectionMatrix * b;
   vec2 sa = ca.xy / ca.w * uRes * 0.5, sb = cb.xy / cb.w * uRes * 0.5;
-  vec2 d = sb - sa; float L = length(d); d = L > 1e-3 ? d / L : vec2(1.0, 0.0);
-  vec2 nrm = vec2(-d.y, d.x);
+  vec2 dir = sb - sa;
+  float len = length(dir);
+  vec2 un = len > 0.001 ? dir / len : vec2(1.0, 0.0);
+  vec2 side = vec2(-un.y, un.x);
   float over = k > 0.999 ? 6.0 : 0.0;                         // an architect's overshoot at finished ends
-  float e = aP.y;
-  vec4 c = e < 0.5 ? ca : cb;
-  vec2 s = (e < 0.5 ? sa - d * over : sb + d * over) + nrm * aP.x * uWidth * aW;
-  gl_Position = vec4(s / (uRes * 0.5) * c.w, c.z, c.w);
-  vSide = aP.x; vAlong = e < 0.5 ? -over : L + over; vLen = L; vW = aW * (k > 0.0 ? 1.0 : 0.0);
+  bool atEnd = aP.y > 0.5;
+  vec4 cc = atEnd ? cb : ca;
+  vec2 sp = atEnd ? sb + un * over : sa - un * over;
+  sp += side * (aP.x * uWidth * aW);
+  gl_Position = vec4(sp / (uRes * 0.5) * cc.w, cc.z, cc.w);
+  vSide = aP.x; vAlong = atEnd ? len + over : -over; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0);
 }`;
 const LINE_FS = /* glsl */`
 uniform float uAlpha; uniform vec3 uInk;
@@ -250,6 +254,7 @@ export class Lines {
     g.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthTest: false, depthWrite: false,
+      side: THREE.DoubleSide,        // a ribbon's winding flips with the line's screen direction
       uniforms: { uProg: { value: 0 }, uWidth: { value: 1 }, uNear: { value: 0.05 }, uRes: { value: new THREE.Vector2(1, 1) },
         uAlpha: { value: 1 }, uInk: { value: new THREE.Color(0x2b2825) } },
     });
