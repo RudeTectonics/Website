@@ -7,7 +7,9 @@
  * Architecture wing each project hangs as a graphite study made from its photograph; opening it (stages A-G) carries the
  * drawing into the photograph and the project's text, and back to the same place on the wall.
  *
- * Routes (shareable): #/  #/architecture  #/art  #/vision  #/works/ID  #/about  #/services  #/contact  #/text
+ * Routes (shareable; plain names so they also survive hosts that pass only #name): #pavilion  #architecture
+ *   #architecture-ID (at a frame)  #art  #vision  #works-ID (a project, open)  #about  #services  #contact  #text.
+ *   The older #/architecture, #/works/ID forms are still read.
  * Query: ?intro=0 (no film or line)  ?hud=0 (no interface)  ?tier=low|high  ?pr=N (pixel ratio)  ?t=SECONDS (freeze the
  *        line sequence at a time, for screenshots)
  */
@@ -251,7 +253,7 @@ function setPlace(p: Place, moving: boolean) {
   here.textContent = label;
   for (const b of compass.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-current', String(b.dataset.go === wing));
   if (!moving) {
-    const h = p === 'pavilion' ? '#/' : p.startsWith('close:') ? `#/architecture/${p.slice(6)}` : `#/${p}`;
+    const h = p === 'pavilion' ? '#pavilion' : p.startsWith('close:') ? `#architecture-${p.slice(6)}` : `#${p}`;
     if (location.hash !== h && !project) history.replaceState(null, '', h);
     hint();
   }
@@ -452,7 +454,7 @@ async function openProject(id: string) {
   if (place !== `close:${p.frame}`) { busy = false; await travel(`close:${p.frame}`); busy = true; }
   if (hoverId) { pictures.items.get(hoverId)!.target = 0; hoverId = undefined; }
   sfx('open');
-  history.pushState({ project: p.id }, '', `#/works/${p.id}`);
+  history.pushState({ project: p.id }, '', `#works-${p.id}`);
   const r0 = pictures.rect(p.frame, camera, W, H);
   project = { p, s, from, r0, img: 0 };
   document.body.classList.add('in-project');
@@ -551,7 +553,7 @@ async function closeProject() {
   project = undefined;
   document.body.classList.remove('in-project');
   busy = false;
-  if (location.hash.startsWith('#/works/')) history.replaceState(null, '', `#/architecture/${p.frame}`);
+  if (isWork(location.hash)) history.replaceState(null, '', `#architecture-${p.frame}`);
   if (from !== place) await travel(from);
 }
 $('info-close').onclick = () => closeProject();
@@ -594,7 +596,7 @@ function openSheet(kind: string) {
   sheet.hidden = false;
   sheetOpen = true;
   requestAnimationFrame(() => sheet.classList.add('on'));
-  history.replaceState(null, '', `#/${kind}`);
+  history.replaceState(null, '', `#${kind}`);
   $('sheet-close').focus({ preventScroll: true });
 }
 function closeSheet() {
@@ -610,7 +612,7 @@ function renderText(reason?: string) {
   const c = content;
   const t = $('text');
   t.innerHTML = `${reason ? `<p class="x-note">${esc(reason)}</p>` : ''}
-    <p><a href="#/" id="x-back">Return to the museum</a></p>
+    ${reason ? '' : '<p><a href="#pavilion" id="x-back">Return to the museum</a></p>'}
     <h1>PARALLAX — ${esc(c.person)}</h1>
     <h2>Selected Works</h2>
     ${c.projects.map((p) => `<article><h3>${esc(p.name)}</h3><p>${esc(p.location)} · ${esc(p.type)}${p.status ? ' · ' + esc(p.status) : ''}</p>
@@ -841,9 +843,16 @@ function arrive() {
 }
 
 /** follow the address: a shared link opens its place or project */
-function route0(hash = location.hash) {
+/** '#works-javits', '#architecture-javits', '#/works/javits' -> ['works', 'javits'] */
+function parseHash(hash: string): [string, string | undefined] {
   const h = hash.replace(/^#\/?/, '');
-  const [a, b] = h.split('/');
+  if (h.includes('/')) { const [a, b] = h.split('/'); return [a, b]; }
+  const m = /^(works|architecture)-(.+)$/.exec(h);
+  return m ? [m[1], m[2]] : [h, undefined];
+}
+const isWork = (hash: string) => parseHash(hash)[0] === 'works';
+function route0(hash = location.hash) {
+  const [a, b] = parseHash(hash);
   if (a === 'architecture' && b) travel(`close:${b}` as Place);
   else if (a === 'architecture' || a === 'art' || a === 'vision') travel(a);
   else if (a === 'works' && b) { const p = content.projects.find((q) => q.id === b); if (p) openProject(p.frame); }
@@ -853,12 +862,12 @@ function route0(hash = location.hash) {
 addEventListener('hashchange', () => {
   if (phase !== 'museum') return;
   const h = location.hash;
-  if (h === '#/text') { renderText(); return; }
+  if (parseHash(h)[0] === 'text') { renderText(); return; }
   if (document.body.classList.contains('textmode')) { $('text').hidden = true; document.body.classList.remove('textmode'); }
-  if (project && !h.startsWith('#/works/')) { closeProject(); return; }
+  if (project && !isWork(h)) { closeProject(); return; }
   route0();
 });
-addEventListener('popstate', () => { if (project && !location.hash.startsWith('#/works/')) closeProject(); });
+addEventListener('popstate', () => { if (project && !isWork(location.hash)) closeProject(); });
 
 function playFilm(sound: boolean) {
   const f = $('film'), v = $<HTMLVideoElement>('filmv');
@@ -947,8 +956,8 @@ async function boot() {
   resize();
   requestAnimationFrame(frame);
 
-  const deep = location.hash.replace(/^#\/?/, '');
-  const intro = Q.get('intro') !== '0' && !(deep && deep !== 'text');
+  const deep = parseHash(location.hash)[0];
+  const intro = Q.get('intro') !== '0' && !(deep && deep !== 'text' && deep !== 'pavilion');
   if (frozenT !== undefined) {               // a still of the line sequence
     phase = 'line'; lineT = frozenT;
     $('gate').classList.add('gone');

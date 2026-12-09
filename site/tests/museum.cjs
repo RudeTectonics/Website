@@ -85,7 +85,7 @@ async function settled(p, place, timeout = 60000) {
     await p.mouse.wheel(0, 240);
     await settled(p, 'architecture');
     await shot(p, '06_architecture_wall');
-    check('hash follows the place', (await p.evaluate(() => location.hash)) === '#/architecture');
+    check('hash follows the place', (await p.evaluate(() => location.hash)) === '#architecture');
 
     // stage A: hover on the Javits frame
     const r = await p.evaluate(() => {
@@ -113,7 +113,7 @@ async function settled(p, place, timeout = 60000) {
     }
     await p.evaluate(() => window.__museumDebug.freezeP(undefined));
     await p.click('#info-fold'); await wait(1000);
-    check('project URL is shareable', (await p.evaluate(() => location.hash)) === '#/works/javits');
+    check('project URL is shareable', (await p.evaluate(() => location.hash)) === '#works-javits');
     check('panel names the role', await p.evaluate(() => /Construction Administration/.test(document.getElementById('info').textContent)));
     check('panel credits the architects', await p.evaluate(() => /TVS Design/.test(document.getElementById('info').textContent)));
     // stage F: a further image, and a drawing
@@ -131,7 +131,7 @@ async function settled(p, place, timeout = 60000) {
 
     // along the wall
     await p.keyboard.press('ArrowUp');
-    await p.waitForFunction(() => /architecture\/javits/.test(location.hash), null, { timeout: 30000 });
+    await p.waitForFunction(() => /architecture-javits/.test(location.hash), null, { timeout: 30000 });
     await wait(1500); await shot(p, '16_close_javits');
     await p.keyboard.press('ArrowRight');
     await wait(2600); await shot(p, '17_close_next');
@@ -148,7 +148,7 @@ async function settled(p, place, timeout = 60000) {
 
   // 4. a shared project link opens the project directly
   {
-    const p = await page({ width: 1440, height: 900 }, '?pr=1#/works/javits', 'deep');
+    const p = await page({ width: 1440, height: 900 }, '?pr=1#works-javits', 'deep');
     await ready(p);
     await p.waitForFunction(() => document.getElementById('info').classList.contains('on'), null, { timeout: 90000 });
     await wait(1200);
@@ -163,16 +163,25 @@ async function settled(p, place, timeout = 60000) {
     await ready(p);
     await settled(p, 'pavilion'); await wait(1200);
     await shot(p, '20_phone_pavilion');
-    await p.evaluate(() => { location.hash = '#/works/javits'; });
+    await p.evaluate(() => { location.hash = '#works-javits'; });
     await p.waitForFunction(() => document.getElementById('info').classList.contains('on'), null, { timeout: 90000 });
     await wait(1200);
     await shot(p, '21_phone_project');
     await p.close();
   }
 
+  // 5b. the older address form still opens a project
+  {
+    const p = await page({ width: 1280, height: 720 }, '?pr=1#/works/javits', 'old-link');
+    await ready(p);
+    await p.waitForFunction(() => document.getElementById('info').classList.contains('on'), null, { timeout: 90000 });
+    check('older #/works/ID link still opens the project', true);
+    await p.close();
+  }
+
   // 6. text version
   {
-    const p = await page({ width: 1280, height: 720 }, '?intro=0&pr=1#/text', 'text');
+    const p = await page({ width: 1280, height: 720 }, '?intro=0&pr=1#text', 'text');
     await ready(p); await wait(800);
     check('text version lists Javits', await p.evaluate(() => /Javits/.test(document.getElementById('text').textContent)));
     await shot(p, '22_text');

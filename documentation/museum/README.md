@@ -59,8 +59,9 @@ The site's main flow, from 9 December 2026. It replaces the city and journey (`s
 - **Signs:** clickable.
 - **Top bar:** Selected Works (the project index), About, Services, Contact, Sound.
 - **Text version:** `#/text`, which is also the fallback without WebGL.
-- **Routes (shareable):** `#/`, `#/architecture`, `#/architecture/ID` (at a frame), `#/art`, `#/vision`,
-  `#/works/ID` (a project, open), `#/about`, `#/services`, `#/contact`, `#/text`.
+- **Routes (shareable, plain names so they survive hosts that pass only `#name`):** `#pavilion`, `#architecture`,
+  `#architecture-ID` (at a frame), `#art`, `#vision`, `#works-ID` (a project, open), `#about`, `#services`, `#contact`,
+  `#text`. The older `#/works/ID` form is still read.
 
 ## A project (stages A–G, one system for every project)
 
@@ -103,3 +104,27 @@ The project data is `site/public/museum/projects.json`.
 - Portfolio photographs, drawings and the studies made from them live in `site/public/museum/private/`. It is
   git-ignored and goes only into the private preview.
 - Contact details are not in the site. The Contact sheet says they will be added by the owner before publication.
+
+## Tests
+
+`node site/tests/museum.cjs http://localhost:5190/ OUT` (software WebGL): 19 checks, all passing on 9 December 2026.
+- The line sequence held at seven moments.
+- The pavilion and both wings; the Architecture wall.
+- Stages A–G, with stage C held at six moments, plus image and drawing (F), panel folding, and the return (G).
+- Moving along the wall; the four sheets.
+- Deep links in the new and old forms; a phone; the text version; no page errors.
+
+The earlier city's suite (`site/tests/functional.cjs`) now runs against `city.html`.
+
+Screenshots: `documentation/screenshots/museum/`. Views that show the owner's portfolio photographs are kept out of git.
+
+## Known limits
+
+- Portfolio images are low resolution (about 75 dpi originals). The studies are drawn at 2× from them.
+- The studies of Mercedes-Benz Stadium and Beverly Hills High School read as blotchy tone, and the interiors as scratchy.
+  The Javits corner study is the reference standard; the others are to be refined before they are called finished.
+- Depth is quantised to about 2.4 cm at 12 m. That is invisible at the small parallax used, but it would show in
+  larger free moves.
+- Art: three frames reserved for the owner's artwork. Vision: The Cube (rendered for this site) and two reserved frames.
+- Contact details are not included.
+- Not yet tested on real phones or GPUs; the frame rate measured here is that of a CPU rasteriser.
