@@ -15,7 +15,9 @@
     "lab:p3": "vite --config vite.p3.config.ts --host",
     "site:dev": "vite --config vite.site.config.ts --host",
     "site:build": "tsc --noEmit -p site/tsconfig.json && vite build --config vite.site.config.ts",
-    "site:preview": "vite preview --config vite.site.config.ts --host"
+    "site:preview": "vite preview --config vite.site.config.ts --host",
+    "city:dev": "vite --config vite.city.config.ts --host",
+    "city:build": "vite build --config vite.city.config.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",

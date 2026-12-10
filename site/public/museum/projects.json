@@ -145,8 +145,8 @@
   {"id": "art_3", "title": "Reserved", "note": "Artwork to be supplied by the owner."}
  ],
  "vision": [
-  {"id": "vision_1", "title": "Reserved", "note": "Conceptual, residential and experimental work to be supplied by the owner."},
+  {"id": "vision_1", "title": "Reserved", "note": "Concepts and houses: work to be supplied by the owner."},
   {"id": "vision_2", "title": "The Cube", "note": "An installation concept: a 40-foot exposed-concrete cube with a reflecting pool and a continuous ribbon of projection. Rendered for this site.", "image": "cube.jpg"},
-  {"id": "vision_3", "title": "Reserved", "note": "Conceptual, residential and experimental work to be supplied by the owner."}
+  {"id": "vision_3", "title": "Reserved", "note": "Concepts and houses: work to be supplied by the owner."}
  ]
 }

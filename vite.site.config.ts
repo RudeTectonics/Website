@@ -25,8 +25,7 @@ export default defineConfig({
   publicDir: 'public',
   build: {
     outDir: '../dist-site', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200,
-    // index.html: the museum (MASTER PROMPT "From Imagination to Reality"); city.html: the earlier city, kept but unlinked
-    rollupOptions: { input: { index: resolve(__dirname, 'site/index.html'), city: resolve(__dirname, 'site/city.html') } },
+    // the museum only. The earlier city (site/city.html) is archived: vite.city.config.ts builds it on its own.
   },
   server: { port: 5190, fs: { allow: ['..'] } },
   preview: { port: 5191 },

@@ -8,7 +8,7 @@
  * drawing into the photograph and the project's text, and back to the same place on the wall.
  *
  * Routes (shareable; plain names so they also survive hosts that pass only #name): #pavilion  #architecture
- *   #architecture-ID (at a frame)  #art  #vision  #works-ID (a project, open)  #about  #services  #contact  #text.
+ *   #architecture-ID (at a frame)  #art  #concepts (Concepts & Houses; #vision also read)  #works-ID (a project, open)  #about  #services  #contact  #text.
  *   The older #/architecture, #/works/ID forms are still read.
  * Query: ?intro=0 (no film or line)  ?hud=0 (no interface)  ?tier=low|high  ?pr=N (pixel ratio)  ?t=SECONDS (freeze the
  *        line sequence at a time, for screenshots)
@@ -71,7 +71,7 @@ const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 const comp = quad(SHADERS.COMP_FS, {
   t0: { value: null }, t1: { value: null }, t2: { value: null }, w: { value: new THREE.Vector3(1, 0, 0) },
-  uReveal: { value: 1 }, uColour: { value: 1 }, uTime: { value: 0 }, uPaper: { value: new THREE.Vector3(PAPER.r, PAPER.g, PAPER.b) },
+  uReveal: { value: 1 }, uWash: { value: 1 }, uColour: { value: 1 }, uTime: { value: 0 }, uPaper: { value: new THREE.Vector3(PAPER.r, PAPER.g, PAPER.b) },
   uRes: { value: new THREE.Vector2(1, 1) },
 });
 comp.material.blending = THREE.NoBlending;
@@ -239,7 +239,7 @@ function prefetch() {
 // ------------------------------------------------------------------------------------------------ interface
 
 const compass = $('compass'), here = compass.querySelector('.c-here') as HTMLElement;
-const NAMES: Record<string, string> = { pavilion: 'Pavilion', architecture: 'Architecture', art: 'Art', vision: 'Vision' };
+const NAMES: Record<string, string> = { pavilion: 'Pavilion', architecture: 'Architecture', art: 'Art', vision: 'Concepts & Houses' };
 function setPlace(p: Place, moving: boolean) {
   place = p;
   const wing = p.startsWith('close:') ? 'architecture' : p;
@@ -253,7 +253,7 @@ function setPlace(p: Place, moving: boolean) {
   here.textContent = label;
   for (const b of compass.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-current', String(b.dataset.go === wing));
   if (!moving) {
-    const h = p === 'pavilion' ? '#pavilion' : p.startsWith('close:') ? `#architecture-${p.slice(6)}` : `#${p}`;
+    const h = p === 'pavilion' ? '#pavilion' : p.startsWith('close:') ? `#architecture-${p.slice(6)}` : p === 'vision' ? '#concepts' : `#${p}`;
     if (location.hash !== h && !project) history.replaceState(null, '', h);
     hint();
   }
@@ -265,7 +265,7 @@ function hint() {
   if (!HUD) return;
   const touch = matchMedia('(pointer: coarse)').matches;
   const msg: Record<string, string> = {
-    pavilion: touch ? 'Swipe up to walk forward · sideways for Art and Vision' : 'Scroll to walk forward · ← → for Art and Vision',
+    pavilion: touch ? 'Swipe up to walk forward · sideways for Art, or Concepts & Houses' : 'Scroll to walk forward · ← → for Art, or Concepts & Houses',
     architecture: touch ? 'Tap a drawing · swipe up to approach' : 'Select a drawing · scroll to approach the wall',
     close: touch ? 'Swipe sideways along the wall · tap to open' : '← → along the wall · select to open',
     art: '', vision: '',
@@ -693,17 +693,40 @@ $('sound').onclick = () => audio.set(!audio.on);
 type Phase = 'gate' | 'film' | 'line' | 'museum';
 let phase: Phase = 'gate';
 let lineT = -1;                  // seconds into the line sequence
-const LINE_DUR = 8.2;
+const LINE_DUR = 9.2;
 const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
 
-/** where the film's last line lies on screen (opening_last.png: from 47.8% of the height at the left edge to 53.7% at
- *  the right) is where the first line in space starts: the base of the pavilion's north wall, seen from just above it */
-const C0 = P([0, 6.6, 0.62], [0, 9.0, 0.02], 52, 1.7);
+/** The opening film and where its last graphite line lies (film2/film.json, measured by tools/film/measure_line.py).
+ *  The first line in space (the base of the pavilion's north wall, seen from just above it) starts exactly on it: the
+ *  camera is rolled to the film line's tilt and the view shifted onto its height, both easing away as the camera leaves. */
+let filmCfg = { sources: { webm_1080: 'opening_1080.webm', mp4_1080: 'opening_1080.mp4', mp4_720: 'opening_720.mp4' }, line: { left: 0.483, right: 0.543 } };
+const C0 = P([0, 6.6, 0.62], [0, 9.0, 0.02], 52, 0);
+let lineShift0 = 0;                 // px, at the start of the line sequence
+function filmLine() {
+  const v = $<HTMLVideoElement>('filmv');
+  const vw = v.videoWidth || 1920, vh = v.videoHeight || 1080;
+  const sc = Math.max(W / vw, H / vh), dw = vw * sc, dh = vh * sc, ox = (W - dw) / 2, oy = (H - dh) / 2;   // object-fit: cover
+  const { left, right } = filmCfg.line;
+  return { rollDeg: THREE.MathUtils.radToDeg(Math.atan((right - left) * dh / dw)), yMid: oy + dh * (left + (right - left) * ((W / 2 - ox) / dw)) };
+}
+function calibrateLine() {
+  const fl = filmLine();
+  C0.roll = fl.rollDeg;
+  camera.clearViewOffset();
+  const saved = phase; phase = 'line';
+  applyCamera(C0);
+  phase = saved;
+  const a = b2t([-1, 9, 0]).project(camera), b = b2t([1, 9, 0]).project(camera);
+  const yProj = (0.5 - ((a.y + b.y) / 2) * 0.5) * H;
+  lineShift0 = yProj - fl.yMid;
+}
 const C1 = P([2.2, 0.5, 2.6], [0, 9.0, 2.4], 54, 0);
 
 function lineSegments() {
-  const segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number }[] = [];
-  const W8: Record<string, number> = { first: 2.2, floor: 1.35, corners: 1.25, ceiling: 1.1, portals: 1.15, skylights: 0.95, bench: 1.0, wing: 0.8, frames: 0.7 };
+  const segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number; i?: number }[] = [];
+  const W8: Record<string, number> = { first: 2.2, floor: 1.35, corners: 1.25, ceiling: 1.1, beams: 0.95, portals: 1.15, skylights: 0.95, bench: 1.0, wing: 0.8, frames: 0.7 };
+  // construction: the horizon at eye height, drawn first and faint
+  segs.push({ a: b2t([-60, 40, 1.6]), b: b2t([60, 40, 1.6]), t0: 0.0, t1: 0.16, w: 0.55, i: 0.38 });
   const byOrder = new Map<number, number>();
   for (const l of def.lines) {
     const [x0, y0, z0, x1, y1, z1, g, o] = l as [number, number, number, number, number, number, string, number];
@@ -711,6 +734,11 @@ function lineSegments() {
     const start = o === 0 ? -1 : 0.02 + (o - 1) * 0.12 + Math.min(0.1, k * 0.011);
     const dur = o === 0 ? 0.5 : 0.22 + (o === 2 ? 0.08 : 0);
     segs.push({ a: b2t([x0, y0, z0]), b: b2t([x1, y1, z1]), t0: start, t1: start + dur, w: W8[g] ?? 1 });
+    // construction rays: room edges that run into the depth are carried on, faintly, toward the vanishing point
+    if ((g === 'floor' || g === 'ceiling' || g === 'corners') && Math.abs(x1 - x0) < 1e-3 && Math.abs(z1 - z0) < 1e-3 && Math.abs(y1 - y0) > 1) {
+      const far = Math.max(y0, y1);
+      segs.push({ a: b2t([x0, far, z0]), b: b2t([x0, far + 30, z0]), t0: start + dur * 0.6, t1: start + dur + 0.25, w: 0.5, i: 0.34 });
+    }
   }
   return segs;
 }
@@ -719,17 +747,20 @@ function lineFrame(t: number) {
   // camera: from the film's line, back and up into the pavilion
   const u = smooth(1.0, 6.2, t);
   pose = along([C0, C1, plate('hero').pose], ease(u));
+  viewShift = lineShift0 * (1 - smooth(0.9, 3.4, t));
   if (lines) {
     lines.mat.uniforms.uProg.value = smooth(1.3, 5.6, t);
     lines.mat.uniforms.uWidth.value = (2.2 - 1.15 * smooth(0.6, 2.6, t)) * PR;
-    lines.mat.uniforms.uAlpha.value = 1 - smooth(6.0, 7.3, t);
+    lines.mat.uniforms.uAlpha.value = 1 - smooth(7.0, 8.3, t);
   }
   // the paper of the film disappears; the room materialises out of graphite, then takes its colour
   const fv = $('film');
   fv.style.opacity = String(1 - smooth(0.15, 1.15, t));
   if (t > 1.3) fv.hidden = true;
-  comp.material.uniforms.uReveal.value = smooth(5.0, 6.6, t);
-  comp.material.uniforms.uColour.value = smooth(5.9, 7.4, t);
+  // graphite shading, then restrained watercolour washes, then the photograph
+  comp.material.uniforms.uReveal.value = smooth(4.8, 6.3, t);
+  comp.material.uniforms.uWash.value = smooth(5.8, 7.2, t);
+  comp.material.uniforms.uColour.value = smooth(6.9, 8.4, t);
   weights.clear(); weights.set('hero', 1);
 }
 
@@ -753,7 +784,10 @@ function applyCamera(p: Pose & { roll?: number }) {
   camera.lookAt(p.target.clone().add(off.multiplyScalar(0.5)));
   if (p.roll) camera.rotateZ(THREE.MathUtils.degToRad(p.roll));
   camera.updateMatrixWorld();
+  if (phase === 'line' && Math.abs(viewShift) > 0.05) camera.setViewOffset(W, H, 0, viewShift, W, H);
+  else if (camera.view?.enabled) camera.clearViewOffset();
 }
+let viewShift = 0;
 
 let last = 0, frames = 0;
 let freezeP: number | undefined;          // tests: hold the sketch-to-photograph transformation at one moment
@@ -829,6 +863,7 @@ function arrive() {
   phase = 'museum';
   lineT = -1;
   comp.material.uniforms.uReveal.value = 1;
+  comp.material.uniforms.uWash.value = 1;
   comp.material.uniforms.uColour.value = 1;
   pose = plate('hero').pose;
   $('film').hidden = true;
@@ -854,7 +889,8 @@ const isWork = (hash: string) => parseHash(hash)[0] === 'works';
 function route0(hash = location.hash) {
   const [a, b] = parseHash(hash);
   if (a === 'architecture' && b) travel(`close:${b}` as Place);
-  else if (a === 'architecture' || a === 'art' || a === 'vision') travel(a);
+  else if (a === 'architecture' || a === 'art') travel(a);
+  else if (a === 'concepts' || a === 'vision') travel('vision');      // the right wing: Concepts & Houses
   else if (a === 'works' && b) { const p = content.projects.find((q) => q.id === b); if (p) openProject(p.frame); }
   else if (a === 'about' || a === 'services' || a === 'contact') openSheet(a);
   else if (a === 'text') renderText();
@@ -891,6 +927,7 @@ function playFilm(sound: boolean) {
 }
 
 function startLine() {
+  calibrateLine();
   phase = 'line';
   lineT = 0;
   audio.line();
@@ -944,7 +981,11 @@ async function boot() {
   const v = $<HTMLVideoElement>('filmv');
   const h264 = v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '';
   const vp9 = v.canPlayType('video/webm; codecs="vp9, opus"') !== '';
-  v.src = FILM + (small && h264 ? 'opening_720.mp4' : vp9 ? 'opening_1080.webm' : 'opening_1080.mp4');
+  filmCfg = await fetch(FILM + 'film.json').then((r) => r.json()).then((c) => ({ ...filmCfg, ...c, line: { ...filmCfg.line, ...c.line } })).catch(() => filmCfg);
+  const fs = filmCfg.sources;
+  v.src = FILM + (small && h264 ? fs.mp4_720 : vp9 ? fs.webm_1080 : fs.mp4_1080);
+  v.addEventListener('loadedmetadata', () => calibrateLine());
+  addEventListener('resize', () => { if (phase === 'line' || phase === 'film') calibrateLine(); });
   v.load();
   v.addEventListener('canplaythrough', tick, { once: true });
   setTimeout(tick, 2500);
@@ -959,6 +1000,7 @@ async function boot() {
   const deep = parseHash(location.hash)[0];
   const intro = Q.get('intro') !== '0' && !(deep && deep !== 'text' && deep !== 'pavilion');
   if (frozenT !== undefined) {               // a still of the line sequence
+    calibrateLine();
     phase = 'line'; lineT = frozenT;
     $('gate').classList.add('gone');
     if (frozenT < 1.3) { $('film').hidden = false; v.addEventListener('loadeddata', () => { v.currentTime = 10.6; }, { once: true }); }

@@ -1,0 +1,17 @@
+{
+ "_note": "The opening film. To replace it: tools/film/replace_opening.sh NEW.mp4 (encodes the three files below and measures the final line). The website's live line starts where 'line' says the film's last line lies (fractions of the frame, 0 = top).",
+ "sources": {
+  "webm_1080": "opening_1080.webm",
+  "mp4_1080": "opening_1080.mp4",
+  "mp4_720": "opening_720.mp4"
+ },
+ "line": {
+  "left": 0.483,
+  "right": 0.5429,
+  "measured_from": "opening_1080.mp4",
+  "frame": [
+   1920,
+   1080
+  ]
+ }
+}

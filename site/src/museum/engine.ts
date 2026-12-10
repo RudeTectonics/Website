@@ -195,9 +195,9 @@ export class Pictures {
 
 const LINE_VS = /* glsl */`
 attribute vec3 aA; attribute vec3 aB; attribute vec4 aP;   // aP: side, end (0|1), t0, t1
-attribute float aW;
+attribute float aW; attribute float aI;
 uniform float uProg, uWidth, uNear; uniform vec2 uRes;
-varying float vSide; varying float vAlong; varying float vLen; varying float vW;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI;
 void main(){
   float k = clamp((uProg - aP.z) / max(1e-4, aP.w - aP.z), 0.0, 1.0);
   vec3 B = mix(aA, aB, k);
@@ -213,44 +213,46 @@ void main(){
   float len = length(dir);
   vec2 un = len > 0.001 ? dir / len : vec2(1.0, 0.0);
   vec2 side = vec2(-un.y, un.x);
-  float over = k > 0.999 ? 6.0 : 0.0;                         // an architect's overshoot at finished ends
+  float over = k > 0.999 ? 4.0 + 10.0 * aW * aI : 0.0;        // an architect's overshoot at finished ends, by weight
   bool atEnd = aP.y > 0.5;
   vec4 cc = atEnd ? cb : ca;
   vec2 sp = atEnd ? sb + un * over : sa - un * over;
   sp += side * (aP.x * uWidth * aW);
   gl_Position = vec4(sp / (uRes * 0.5) * cc.w, cc.z, cc.w);
-  vSide = aP.x; vAlong = atEnd ? len + over : -over; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0);
+  vSide = aP.x; vAlong = atEnd ? len + over : -over; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0); vI = aI;
 }`;
 const LINE_FS = /* glsl */`
 uniform float uAlpha; uniform vec3 uInk;
-varying float vSide; varying float vAlong; varying float vLen; varying float vW;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI;
 float h(float x){ return fract(sin(x * 12.9898) * 43758.5453); }
 void main(){
   if (vW <= 0.0) discard;
   float edge = 1.0 - smoothstep(0.35, 1.0, abs(vSide));
   float grain = 0.72 + 0.28 * h(floor(vAlong * 0.7) + floor(vSide * 2.0) * 7.0);
-  gl_FragColor = vec4(uInk, edge * grain * uAlpha);
+  // pressure: a stroke is darker where it starts and lightens along its run
+  float press = mix(1.0, 0.72, smoothstep(0.0, 1.0, vAlong / max(40.0, vLen)));
+  gl_FragColor = vec4(uInk, edge * grain * press * vI * uAlpha);
 }`;
 
 export class Lines {
   mesh: THREE.Mesh;
   mat: THREE.ShaderMaterial;
-  constructor(segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number }[]) {
+  constructor(segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number; i?: number }[]) {
     const n = segs.length * 4;
-    const A = new Float32Array(n * 3), B = new Float32Array(n * 3), P = new Float32Array(n * 4), W = new Float32Array(n);
+    const A = new Float32Array(n * 3), B = new Float32Array(n * 3), P = new Float32Array(n * 4), W = new Float32Array(n), I = new Float32Array(n);
     const idx: number[] = [];
     segs.forEach((s, i) => {
       for (let v = 0; v < 4; v++) {
         const k = i * 4 + v;
         A.set([s.a.x, s.a.y, s.a.z], k * 3); B.set([s.b.x, s.b.y, s.b.z], k * 3);
-        P.set([v % 2 ? 1 : -1, v < 2 ? 0 : 1, s.t0, s.t1], k * 4); W[k] = s.w;
+        P.set([v % 2 ? 1 : -1, v < 2 ? 0 : 1, s.t0, s.t1], k * 4); W[k] = s.w; I[k] = s.i ?? 1;
       }
       const o = i * 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('aA', new THREE.BufferAttribute(A, 3)); g.setAttribute('aB', new THREE.BufferAttribute(B, 3));
-    g.setAttribute('aP', new THREE.BufferAttribute(P, 4)); g.setAttribute('aW', new THREE.BufferAttribute(W, 1));
+    g.setAttribute('aP', new THREE.BufferAttribute(P, 4)); g.setAttribute('aW', new THREE.BufferAttribute(W, 1)); g.setAttribute('aI', new THREE.BufferAttribute(I, 1));
     g.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthTest: false, depthWrite: false,
@@ -269,7 +271,7 @@ const FS_QUAD_VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Positi
 
 /** Weighted blend of up to three plates, then the room materialising out of graphite on paper. */
 const COMP_FS = /* glsl */`
-uniform sampler2D t0, t1, t2; uniform vec3 w; uniform float uReveal, uColour, uTime; uniform vec3 uPaper; uniform vec2 uRes;
+uniform sampler2D t0, t1, t2; uniform vec3 w; uniform float uReveal, uWash, uColour, uTime; uniform vec3 uPaper; uniform vec2 uRes;
 varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -300,11 +302,42 @@ void main(){
   float tone = clamp(1.0 - l * 1.25, 0.0, 1.0);
   float g = 1.0 - (edge * 0.75 + tone * 0.55 * hatch + tone * 0.18);
   vec3 graphite = uPaper * (0.18 + 0.82 * g);
-  // reveal: an uneven wash rather than a cross-fade
-  float n = fbm(vUv * vec2(uRes.x / uRes.y, 1.0) * 3.0);
-  float rv = smoothstep(n - 0.12, n + 0.12, uReveal * 1.3 - 0.15);
-  float cv = smoothstep(n - 0.15, n + 0.15, uColour * 1.35 - 0.18);
-  vec3 col = mix(graphite, p.rgb, cv);
+  // watercolour, restrained: the room's own colours, softened, settled into three or four transparent washes over the
+  // pencil, with granulation in the paper's tooth and darker edges where a wash dried
+  vec3 wc = graphite;
+  if (uWash > 0.001) {
+    vec3 acc = p.rgb * 2.0, acc2 = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.7853982;
+      vec2 o = vec2(cos(a), sin(a)) * px;
+      acc += plates(vUv + o * 12.0).rgb;
+      acc2 += plates(vUv + o * 26.0).rgb;
+    }
+    acc /= 10.0; acc2 /= 8.0;
+    float lw = lum(acc);
+    float band = (floor(lw * 4.0) + 0.5) / 4.0;
+    vec3 hue = acc / max(lw, 1e-3);
+    vec3 pig = clamp(hue * mix(lw, band, 0.5), 0.0, 1.0);
+    pig = clamp(mix(vec3(lum(pig)), pig, 1.18), 0.0, 1.0);
+    float gran = 0.82 + 0.36 * noise(sp * 0.45) * noise(sp * 0.13 + 7.0);
+    pig = mix(pig, vec3(1.0), 0.28);                  // transparent washes: the paper stays the light
+    float k = 0.55 * gran;
+    vec3 washc = uPaper * (1.0 - k * (1.0 - pig));
+    float dried = smoothstep(0.02, 0.09, abs(lw - lum(acc2)));
+    washc *= 1.0 - 0.07 * dried;
+    wc = washc * (1.0 - edge * 0.62);                 // the pencil shows through the washes
+  }
+  // each stage arrives as an uneven front, never a cross-fade
+  // the shading spreads out from the vanishing point, the washes bleed down from the skylights, the photograph follows
+  vec2 asp = vec2(uRes.x / uRes.y, 1.0);
+  float fine = fbm(vUv * asp * 7.0);
+  float n = clamp(length((vUv - vec2(0.5, 0.52)) * asp) * 0.95 + (fine - 0.5) * 0.22, 0.0, 1.0);
+  float n2 = clamp((1.0 - vUv.y) * 0.85 + (fbm(vUv * asp * 3.2 + 3.7) - 0.5) * 0.3, 0.0, 1.0);
+  float rv = smoothstep(n - 0.08, n + 0.08, uReveal * 1.25 - 0.08);
+  float wv = smoothstep(n2 - 0.12, n2 + 0.12, uWash * 1.3 - 0.12);
+  float cv = smoothstep(n - 0.12, n + 0.12, uColour * 1.3 - 0.1);
+  vec3 col = mix(graphite, wc, wv);
+  col = mix(col, p.rgb, cv);
   gl_FragColor = vec4(mix(uPaper, col, rv * p.a), max(rv * p.a, 0.0));
 }`;
 

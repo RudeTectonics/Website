@@ -40,7 +40,7 @@ sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = True
-sc.cycles.max_bounces = 8
+sc.cycles.max_bounces = 10
 sc.cycles.diffuse_bounces = 5
 sc.cycles.volume_bounces = 1
 sc.cycles.volume_step_rate = 4.0
@@ -216,6 +216,82 @@ def haze(density):
     return m
 
 
+def plaster(name="lime_plaster"):
+    """Warm lime plaster: almost white, a soft cloud of trowel marks."""
+    m, nt, b = new_mat(name)
+    co = world_coords(nt, 1.0)
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.6
+    n.inputs["Detail"].default_value = 6
+    n.inputs["Roughness"].default_value = 0.55
+    link(nt, co, n.inputs["Vector"])
+    ramp = node(nt, "ShaderNodeMapRange")
+    ramp.inputs["To Min"].default_value = 0.88
+    ramp.inputs["To Max"].default_value = 1.0
+    link(nt, n.outputs["Fac"], ramp.inputs["Value"])
+    mix = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mix.inputs[0].default_value = 1.0
+    mix.inputs[6].default_value = (0.86, 0.83, 0.78, 1)
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, ramp.outputs[0], gray.inputs[i])
+    link(nt, gray.outputs[0], mix.inputs[7])
+    link(nt, mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.85
+    bump = node(nt, "ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    link(nt, n.outputs["Fac"], bump.inputs["Height"])
+    link(nt, bump.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def polished_concrete(name="polished_concrete"):
+    m, nt, b = new_mat(name)
+    d = os.path.join(TEX, "smooth_concrete_floor")
+    co = world_coords(nt, 3.0)
+    diff = img(nt, os.path.join(d, "diff.jpg"), co)
+    hsv = node(nt, "ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 0.25
+    hsv.inputs["Value"].default_value = 1.55
+    link(nt, diff.outputs["Color"], hsv.inputs["Color"])
+    link(nt, hsv.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.2
+    b.inputs["Coat Weight"].default_value = 0.25
+    return m
+
+
+def oak(name="oak_floor"):
+    """Wide white-oiled oak boards running along the room."""
+    m, nt, b = new_mat(name)
+    g = node(nt, "ShaderNodeNewGeometry")
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    link(nt, g.outputs["Position"], sep.inputs[0])
+    board = math_n(nt, "FLOOR", math_n(nt, "DIVIDE", sep.outputs[1], 0.24))       # boards 24 cm wide, along x
+    seam = math_n(nt, "SUBTRACT", 1.0, math_n(nt, "GREATER_THAN", math_n(nt, "FRACT", math_n(nt, "DIVIDE", sep.outputs[1], 0.24)), 0.985))
+    w = node(nt, "ShaderNodeTexWave")
+    w.wave_type = "BANDS"; w.bands_direction = "X"
+    w.inputs["Scale"].default_value = 0.9; w.inputs["Distortion"].default_value = 6.0; w.inputs["Detail"].default_value = 4
+    comb = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, sep.outputs[0], comb.inputs[0])
+    link(nt, math_n(nt, "MULTIPLY", sep.outputs[1], 9.0), comb.inputs[1])
+    link(nt, math_n(nt, "MULTIPLY", board, 3.7), comb.inputs[2])
+    link(nt, comb.outputs[0], w.inputs["Vector"])
+    tone = node(nt, "ShaderNodeMapRange")
+    tone.inputs["To Min"].default_value = 0.86; tone.inputs["To Max"].default_value = 1.0
+    link(nt, w.outputs["Fac"], tone.inputs["Value"])
+    f = math_n(nt, "MULTIPLY", tone.outputs[0], math_n(nt, "ADD", math_n(nt, "MULTIPLY", seam, 0.35), 0.65))
+    mix = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mix.inputs[0].default_value = 1.0
+    mix.inputs[6].default_value = (0.62, 0.5, 0.37, 1)
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, f, gray.inputs[i])
+    link(nt, gray.outputs[0], mix.inputs[7])
+    link(nt, mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.42
+    return m
+
+
 CONC = concrete()
 CONC_D = concrete("concrete_ceiling", 0.92)
 STONE = limestone()
@@ -224,6 +300,12 @@ OAK = plain("frame_oak", (0.32, 0.22, 0.14), 0.5)
 BRONZE = plain("frame_bronze", (0.16, 0.13, 0.10), 0.35, 0.8)
 MAT = plain("mat_board", (0.86, 0.85, 0.82), 0.9)
 PAPER = plain("paper", (0.83, 0.81, 0.76), 0.95)
+PLASTER = plaster()
+PCONC = polished_concrete()
+OAKFLOOR = oak()
+SHADOW = plain("shadow_gap", (0.02, 0.018, 0.016), 0.9)
+BRONZE_LINING = plain("bronze_lining", (0.17, 0.13, 0.095), 0.46, 0.85)
+MODEL = plain("model_white", (0.88, 0.87, 0.84), 0.75)
 GLOW = light_emitter("sky_glow", (1.0, 0.97, 0.92), 9.0)
 SLOTGLOW = light_emitter("slot_glow", (1.0, 0.93, 0.82), 14.0)
 
@@ -307,6 +389,37 @@ box("roof_cs_s", -cs, cs, -HY - T, -6.5, HZ, HZ + RT, CONC_D)
 box("roof_cs_n", -cs, cs, 6.5, HY + T, HZ, HZ + RT, CONC_D)
 plane("glow_cs", -cs, cs, -6.5, 6.5, HZ + RT + 0.05, GLOW)
 
+# structure: deep transverse beams every 3 m, split by the central light slot (they stripe the blade of sun)
+BEAM_W, BEAM_D = 0.38, 1.9
+BEAMS_Y = [-4.5, -1.0, 2.5, 6.0]
+for i, by in enumerate(BEAMS_Y):
+    for side, (x0, x1) in (("w", (-HX, -cs)), ("e", (cs, HX))):
+        box(f"beam_{i}_{side}", x0, x1, by - BEAM_W / 2, by + BEAM_W / 2, HZ - BEAM_D, HZ, CONC_D)
+
+# a shadow gap where the walls meet the floor: the walls stand on the stone rather than in it
+def gap_strip(name, x0, x1, y0, y1):
+    box(name, x0, x1, y0, y1, 0.0, 0.035, SHADOW)
+GAPD = 0.004
+gap_strip("gap_s", -HX, HX, -HY, -HY + GAPD)
+gap_strip("gap_n_l", -HX, -PN[0], HY - GAPD, HY)
+gap_strip("gap_n_r", PN[0], HX, HY - GAPD, HY)
+for sx in (-1, 1):
+    xx = (-HX, -HX + GAPD) if sx < 0 else (HX - GAPD, HX)
+    gap_strip(f"gap_{sx}_s", xx[0], xx[1], -HY, PS[0])
+    gap_strip(f"gap_{sx}_n", xx[0], xx[1], PS[1], HY)
+
+# the portals lined in bronze: jambs and soffit, 2 cm proud of the concrete
+L = 0.02
+for sx in (-1, 1):
+    x = sx * PN[0]
+    box(f"lin_n_{sx}", min(x, x - sx * L), max(x, x - sx * L), HY, HY + T, 0, PN[1], BRONZE_LINING)
+box("lin_n_top", -PN[0], PN[0], HY, HY + T, PN[1] - L, PN[1], BRONZE_LINING)
+for sx in (-1, 1):
+    x0, x1 = (-HX - T, -HX) if sx < 0 else (HX, HX + T)
+    box(f"lin_{sx}_s", x0, x1, PS[0], PS[0] + L, 0, PS[2], BRONZE_LINING)
+    box(f"lin_{sx}_n", x0, x1, PS[1] - L, PS[1], 0, PS[2], BRONZE_LINING)
+    box(f"lin_{sx}_top", x0, x1, PS[0], PS[1], PS[2] - L, PS[2], BRONZE_LINING)
+
 # bench: one long block of travertine on the axis
 box("bench", -1.9, 1.9, -0.32, 0.32, 0, 0.44, TRAV)
 
@@ -321,17 +434,24 @@ box("arch_roof_a", -ax - T, ax + T, HY + T, 15.2, ah, ah + 0.6, CONC_D)
 box("arch_roof_b", -ax - T, ax + T, 16.6, wy, ah, ah + 0.6, CONC_D)
 plane("glow_arch_c", -ax, ax, 15.2, 16.6, ah + 0.65, GLOW)
 plane("glow_arch_w", -ax, ax, wy, ay1, ah + 0.65, SLOTGLOW)
+for i, bx in enumerate([-10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5]):
+    for j, (y0b, y1b) in enumerate(((HY + T, 15.2), (16.6, wy))):
+        box(f"arch_beam_{i}_{j}", bx - 0.18, bx + 0.18, y0b, y1b, ah - 0.75, ah, CONC_D)
 
 # side wings (art = west, vision = east)
 y0, y1, dpt, sh = SW
 for sx, nm in ((-1, "art"), (1, "vision")):
     xa, xb = (-HX - T - dpt, -HX - T) if sx < 0 else (HX + T, HX + T + dpt)
-    box(f"floor_{nm}", xa, xb, y0, y1, -0.3, 0.0, STONE)
+    WALL = PLASTER if nm == "art" else CONC
+    box(f"floor_{nm}", xa, xb, y0, y1, -0.3, 0.0, PCONC if nm == "art" else OAKFLOOR)
     far = (xa - T, xa) if sx < 0 else (xb, xb + T)
-    box(f"{nm}_wall_far", far[0], far[1], y0 - T, y1 + T, 0, sh, CONC)
+    box(f"{nm}_wall_far", far[0], far[1], y0 - T, y1 + T, 0, sh, WALL)
     ex0, ex1 = (xa - T, xb) if sx < 0 else (xa, xb + T)      # stop at the pavilion wall: no coincident faces
-    box(f"{nm}_wall_s", ex0, ex1, y0 - T, y0, 0, sh, CONC)
-    box(f"{nm}_wall_n", ex0, ex1, y1, y1 + 0.8, 0, sh, CONC)
+    box(f"{nm}_wall_s", ex0, ex1, y0 - T, y0, 0, sh, WALL)
+    box(f"{nm}_wall_n", ex0, ex1, y1, y1 + 0.8, 0, sh, WALL)
+    if nm == "art":       # the art room's side of the pavilion wall, in plaster too (a lining 2 cm thick)
+        box("art_lining_s", xb - 0.02, xb, y0, PS[0], 0, sh, PLASTER)
+        box("art_lining_n", xb - 0.02, xb, PS[1], y1, 0, sh, PLASTER)
     # roof with a slot washing the far wall
     mid = (xa + xb) / 2
     if sx < 0:
@@ -344,11 +464,22 @@ for sx, nm in ((-1, "art"), (1, "vision")):
         plane(f"glow_{nm}", xb - 0.9, xb, y0, y1, sh + 0.65, SLOTGLOW)
     mid = (xa + xb) / 2
     plane(f"glow_{nm}_c", mid - 0.7, mid + 0.7, y0, y1, sh + 0.65, GLOW)
-    px = mid + 2.6 * (-sx)                      # off the sight line, nearer the portal, to the visitor's left
-    py = -1.4 if sx < 0 else 6.4
-    box(f"{nm}_plinth", px - 0.45, px + 0.45, py - 0.45, py + 0.45, 0, 0.9, TRAV)
+    # a deep splayed well over the slot: the light arrives softened
+    for side in (-1, 1):
+        box(f"{nm}_well_{side}", mid + side * 0.7 - (0.12 if side < 0 else 0), mid + side * 0.7 + (0.12 if side > 0 else 0), y0, y1, sh, sh + 1.4, CONC_D)
     if nm == "art":
-        box("art_maquette", px - 0.2, px + 0.2, py - 0.2, py + 0.2, 0.9, 1.3, CONC)
+        # one bench of travertine facing the wall, nothing else: the art is the event
+        box("art_bench", mid - 0.9, mid - 0.4, 1.1, 3.9, 0, 0.42, TRAV)
+    else:
+        # houses as white massing models on a long oak table
+        tx0, tx1, ty0, ty1 = mid - 0.6, mid + 0.6, 2.2, 6.6
+        box("model_table", tx0, tx1, ty0, ty1, 0.86, 0.9, OAKFLOOR)
+        for k, (lx, ly) in enumerate(((tx0 + 0.15, ty0 + 0.2), (tx1 - 0.15, ty0 + 0.2), (tx0 + 0.15, ty1 - 0.2), (tx1 - 0.15, ty1 - 0.2))):
+            box(f"model_leg_{k}", lx - 0.03, lx + 0.03, ly - 0.03, ly + 0.03, 0, 0.86, BRONZE)
+        for k, (cy, w, d, h) in enumerate(((ty0 + 0.7, 0.55, 0.42, 0.22), (ty0 + 1.75, 0.38, 0.62, 0.34), (ty0 + 2.9, 0.62, 0.36, 0.16), (ty0 + 4.0, 0.44, 0.5, 0.28))):
+            cx = (tx0 + tx1) / 2 + (0.1 if k % 2 else -0.1)
+            box(f"model_{k}", cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0.9, 0.9 + h, MODEL)
+            box(f"model_{k}_b", cx - w / 2 + 0.05, cx + w / 2 - 0.2, cy - d / 2 - 0.12, cy - d / 2, 0.9, 0.9 + h * 0.55, MODEL)
 
 # haze for the light: only in the pavilion
 hz = box("haze", -HX + 0.05, HX - 0.05, -HY + 0.05, HY - 0.05, 0.02, HZ - 0.02, haze(0.0035))
@@ -448,6 +579,9 @@ for sx in (-1, 1):
     xa, xb = (-HX, -HX + ws) if sx < 0 else (HX - ws, HX)
     rect_lines([(xa, -HY + 0.6, HZ), (xb, -HY + 0.6, HZ), (xb, HY - 0.6, HZ), (xa, HY - 0.6, HZ)], "skylights", 5)
 box_lines(-1.9, 1.9, -0.32, 0.32, 0, 0.44, "bench", 5)
+for by in BEAMS_Y:                       # the beams' soffits
+    for x0, x1 in ((-HX, -cs), (cs, HX)):
+        rect_lines([(x0, by - BEAM_W / 2, HZ - BEAM_D), (x1, by - BEAM_W / 2, HZ - BEAM_D), (x1, by + BEAM_W / 2, HZ - BEAM_D), (x0, by + BEAM_W / 2, HZ - BEAM_D)], "beams", 3)
 # the wing glimpsed through the north portal
 rect_lines([(-ax, ay1, 0), (ax, ay1, 0), (ax, ay1, ah), (-ax, ay1, ah)], "wing", 5)
 for x in (-ax, ax):
