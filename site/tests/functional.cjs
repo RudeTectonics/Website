@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const BASE = process.argv[2] || 'http://localhost:5190/';
+const BASE = process.argv[2] || 'http://localhost:5192/city.html';   // ARCHIVE: the earlier city (npm run city:dev)
 const OUT = process.argv[3] || 'site-test-out';
 fs.mkdirSync(OUT, { recursive: true });
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
