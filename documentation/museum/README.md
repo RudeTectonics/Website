@@ -128,3 +128,39 @@ Screenshots: `documentation/screenshots/museum/`. Views that show the owner's po
 - Art: three frames reserved for the owner's artwork. Vision: The Cube (rendered for this site) and two reserved frames.
 - Contact details are not included.
 - Not yet tested on real phones or GPUs; the frame rate measured here is that of a CPU rasteriser.
+
+## 10 December 2026: the exhibition revision
+
+- **Archive.** The earlier city, journey and their assets are kept, isolated from the museum:
+  - `site/city.html` and its sources;
+  - public files in `archive/city-public/`;
+  - its own build, `vite.city.config.ts` (`npm run city:dev`, `npm run city:build`).
+  The museum's build fell from 122 MB to 45 MB.
+- **Replaceable film.** `site/public/film2/film.json` names the film files and where the film's final graphite line
+  lies. To swap the film, run `tools/film/replace_opening.sh NEW.mp4`: it encodes the three web versions and runs
+  `tools/film/measure_line.py`, which finds the line by the darkness centroid along the longest near-horizontal edge.
+  The live line is rolled to the film line's tilt and the view shifted onto its height, for any window shape under
+  object-fit cover; both ease away as the camera leaves. Checked at 16:9 and 900×760.
+- **Transition, 9.2 s.**
+  - An eye-level horizon and construction rays toward the vanishing point come first.
+  - Pencil lines overshoot by weight and lighten along each stroke.
+  - Graphite shading spreads outward from the vanishing point.
+  - Restrained watercolour washes bleed down from the skylights: the room's hues are only hinted, nothing is muddy,
+    there is granulation in the paper's tooth, the edges darken where a wash dried, and the pencil shows through.
+  - Then the photograph.
+- **Architecture.**
+  - Deep transverse concrete beams, with the sun falling between them in broken strips.
+  - Shadow gaps at the wall base; dark bronze portal linings.
+  - Art: lime plaster over polished concrete, one deep light well, a single bench.
+  - Concepts & Houses: board-formed concrete over oak, with white massing models on an oak table.
+  - The Architecture wing has slender beams over the gallery wall.
+- **The right wing is Concepts & Houses:** signs, compass and route `#concepts` (`#vision` still read).
+- **Plates** take their texture in screen space (uv·w / w), so triangles that bridge a depth step no longer smear at
+  the portal edges.
+
+**Blocked:** the owner's folder `C:\Users\gb3st\OneDrive\Desktop\Test` (projects, photography, sketches, artwork,
+reference images) is not reachable from this cloud session. These wait for it:
+- categorising the projects;
+- the larger Architecture wall;
+- real works in Art and Concepts & Houses;
+- the study of the reference drawings and museum interiors.

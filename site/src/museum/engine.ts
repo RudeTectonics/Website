@@ -48,11 +48,13 @@ export async function loadTexture(url: string, mips = true) {
 
 const PLATE_VS = /* glsl */`
 attribute float conf;
-varying vec2 vUv; varying float vConf;
-void main(){ vUv = uv; vConf = conf; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+varying vec3 vUvw; varying float vConf;
+// the texture is laid on in screen space (uv * w, divided back per pixel): seen from the render camera, a triangle that
+// bridges a depth step still shows the render exactly, instead of a perspective-correct smear across the step
+void main(){ vConf = conf; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vUvw = vec3(uv * gl_Position.w, gl_Position.w); }`;
 const PLATE_FS = /* glsl */`
-uniform sampler2D map; varying vec2 vUv; varying float vConf;
-void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb, 0.5 + 0.5 * vConf); }`;   // alpha >= 0.5: covered; above: confidence
+uniform sampler2D map; varying vec3 vUvw; varying float vConf;
+void main(){ gl_FragColor = vec4(texture2D(map, vUvw.xy / vUvw.z).rgb, 0.5 + 0.5 * vConf); }`;   // alpha >= 0.5: covered; above: confidence
 
 export class Plate {
   mesh?: THREE.Mesh;
@@ -320,8 +322,9 @@ void main(){
     vec3 pig = clamp(hue * mix(lw, band, 0.5), 0.0, 1.0);
     pig = clamp(mix(vec3(lum(pig)), pig, 1.18), 0.0, 1.0);
     float gran = 0.82 + 0.36 * noise(sp * 0.45) * noise(sp * 0.13 + 7.0);
-    pig = mix(pig, vec3(1.0), 0.28);                  // transparent washes: the paper stays the light
-    float k = 0.55 * gran;
+    pig = mix(pig, vec3(lum(pig)), 0.3);              // restrained: the hue only hinted
+    pig = max(mix(pig, vec3(1.0), 0.32), vec3(0.5));   // transparent washes: the paper stays the light, nothing muddy
+    float k = 0.5 * gran;
     vec3 washc = uPaper * (1.0 - k * (1.0 - pig));
     float dried = smoothstep(0.02, 0.09, abs(lw - lum(acc2)));
     washc *= 1.0 - 0.07 * dried;
