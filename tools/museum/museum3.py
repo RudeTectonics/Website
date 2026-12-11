@@ -496,13 +496,13 @@ def moss(name="moss"):
     n.inputs["Scale"].default_value = 9.0; n.inputs["Detail"].default_value = 8
     link(nt, g.outputs["Position"], n.inputs["Vector"])
     cr = node(nt, "ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].color = (0.05, 0.09, 0.025, 1)
-    cr.color_ramp.elements[1].color = (0.17, 0.24, 0.07, 1)
+    cr.color_ramp.elements[0].color = (0.03, 0.06, 0.015, 1)
+    cr.color_ramp.elements[1].color = (0.10, 0.16, 0.04, 1)
     link(nt, n.outputs["Fac"], cr.inputs["Fac"])
     link(nt, cr.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.95
     try:
-        b.inputs["Sheen Weight"].default_value = 0.6
+        b.inputs["Sheen Weight"].default_value = 0.15
     except KeyError:
         pass
     bump = node(nt, "ShaderNodeBump")
@@ -680,7 +680,7 @@ box("court_wall_w_n", KX0 - T, KX0, VOID[1], KY1 + T, 0, 12.5, PLAST_OUT)
 box("court_wall_w_lo", KX0 - T, KX0, VOID[0], VOID[1], 0, VOID[2], PLAST_OUT)
 box("court_wall_w_hi", KX0 - T, KX0, VOID[0], VOID[1], VOID[3], 12.5, PLAST_OUT)
 box("court_wall_n", KX0 - T, KX1, KY1, KY1 + T, 0, 12.5, PLAST_OUT)
-box("court_wall_s", KX0 - T, KX1, KY0 - T, KY0, 0, 6.5, PLAST_OUT)
+box("court_wall_s", KX0 - T, KX1, KY0 - T, KY0, 0, 3.6, PLAST_OUT)          # low: the sun reaches the gravel
 # the courtyard side of the hall's west wall, weathered too
 box("court_lining_s", KX1 - 0.02, KX1, KY0, PSY[0], 0, HZ, PLAST_OUT)
 box("court_lining_n", KX1 - 0.02, KX1, PSY[1], KY1, 0, HZ, PLAST_OUT)
@@ -740,9 +740,22 @@ o.data.materials.append(BASALT)
 # moss islands around the masses and stones
 for i, (cx, cy, rx, ry) in enumerate(((-31.5, -6.0, 2.8, 1.6), (-41.5, 8.5, 2.2, 1.3), (-25.0, 9.0, 1.6, 1.1), (-48.0, -4.6, 1.8, 1.4), (-55.0, 7.6, 1.6, 1.8), (-34.0, 1.2, 1.1, 0.8))):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=16, radius=1.0, location=(cx, cy, -0.02))
-    o = bpy.context.object; o.name = f"moss_{i}"; o.scale = (rx, ry, 0.2)
+    o = bpy.context.object; o.name = f"moss_{i}"; o.scale = (rx, ry, 0.32)
+    o.modifiers.new("sub", "SUBSURF").levels = 1
     o.data.materials.append(MOSS)
     for p in o.data.polygons: p.use_smooth = True
+# cloud-pruned shrubs (niwaki): clustered clouds of dense foliage on short dark stems
+FOLIAGE = moss("niwaki_foliage")
+for i, (cx, cy, sz) in enumerate(((-26.0, 13.0, 1.0), (-45.5, 13.2, 1.25), (-57.5, -10.5, 1.1))):
+    box(f"niwaki_stem_{i}", cx - 0.06, cx + 0.06, cy - 0.06, cy + 0.06, 0, 1.0 * sz, BASALT)
+    for j, (ox, oy, oz, r) in enumerate(((0, 0, 1.25, 0.62), (0.55, 0.2, 0.95, 0.42), (-0.5, -0.25, 1.0, 0.45), (0.1, -0.45, 1.6, 0.36), (-0.2, 0.5, 1.55, 0.34))):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=r * sz, location=(cx + ox * sz, cy + oy * sz, oz * sz))
+        o = bpy.context.object; o.name = f"niwaki_{i}_{j}"; o.scale = (1.0, 1.0, 0.72)
+        tx = bpy.data.textures.new(f"leafnoise_{i}_{j}", "CLOUDS"); tx.noise_scale = 0.12
+        md = o.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.07 * sz
+        o.data.materials.append(FOLIAGE)
+        for p in o.data.polygons: p.use_smooth = True
+
 # a restrained strip of grasses along the low south wall
 GRASS = plain("grass_blade", (0.32, 0.36, 0.16), 0.7)
 try:
@@ -871,7 +884,7 @@ ramp = node(wn, "ShaderNodeValToRGB")
 ramp.color_ramp.elements[0].position = 0.5
 ramp.color_ramp.elements[0].color = (0.95, 0.94, 0.92, 1)
 ramp.color_ramp.elements[1].position = 1.0
-ramp.color_ramp.elements[1].color = (0.34, 0.54, 0.92, 1)
+ramp.color_ramp.elements[1].color = (0.26, 0.47, 0.90, 1)
 mapz = node(wn, "ShaderNodeMapRange")
 mapz.inputs["From Min"].default_value = -1.0
 link(wn, sep.outputs[2], mapz.inputs["Value"])
