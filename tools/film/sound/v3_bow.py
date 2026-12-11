@@ -211,3 +211,76 @@ def body_ir(kind, rng, length=0.12, calibrated=True):
 
 def body(x, ir):
     return ss.fftconvolve(x, ir)[:len(x)]
+
+
+# ------------------------------------------------------------------ techniques built on the model
+def tremolo_bow(n, rate, rng, smooth=0.006):
+    """bow velocity sign for a measured/unmeasured tremolo: alternating strokes with irregular lengths, smoothed
+    reversals, and slightly heavier down-bows"""
+    t = 0.0; out = np.zeros(n); i = 0; s = 1.0
+    while i < n:
+        L = int(SRI / rate * rng.uniform(0.85, 1.15))          # one stroke per 1/rate s (rate = strokes per second)
+        out[i:i + L] = s * (1.08 if s > 0 else 0.94)
+        i += L; s = -s
+    k = int(smooth * SRI)
+    return np.convolve(out, np.hanning(k) / np.hanning(k).sum(), 'same')
+
+
+def pont_trem(f0, dur, rng, dyn, rate=13.0, beta=0.032, ir=None, force=0.55, vib_depth=0.05, pitch_curve=None):
+    """sul ponticello tremolo: short bow-bridge distance, light-to-moderate force, fast alternating strokes.
+    dyn: dynamic envelope (array at the internal rate, 0..1)."""
+    n = int(dur * SRI)
+    d = np.asarray(dyn)[:n]
+    sgn = tremolo_bow(n, rate, rng)
+    vb = 0.05 + 0.22 * d
+    vb = vb * sgn
+    fb = force * (0.35 + 0.65 * d)
+    bt = np.full(n, beta) * (1 + 0.08 * smooth_rand(n, 0.7, rng))
+    y = bowed_string(f0, dur, rng, vb=vb, fb=fb, beta=bt, vib_depth=vib_depth, pitch_curve=pitch_curve, noise_amt=1.3)
+    # each bow change briefly drops the amplitude (the string is re-captured): makes the strokes audible
+    rev = np.abs(np.diff(np.sign(sgn), prepend=sgn[0])) > 0
+    imp = np.convolve(rev.astype(float), np.hanning(int(0.022 * SRI)), 'same')
+    stroke = np.clip(1 - 0.7 * imp / (imp.max() + 1e-9), 0.25, 1)
+    y = y * ss.resample_poly(stroke, 1, OS)[:len(y)] * ss.resample_poly(np.asarray(d, float) ** 1.2, 1, OS)[:len(y)]
+    if ir is not None: y = body(y, ir)
+    return y
+
+
+def scratch(f0, dur, rng, ir=None, beta=0.09, force=3.0, vel=0.45):
+    """overpressure ('scratch tone'): bow force far above Schelleng's maximum - the Helmholtz motion breaks into a
+    raucous, aperiodic crunch. Used, short, inside the sforzando accents."""
+    n = int(dur * SRI)
+    t = np.arange(n) / SRI
+    vb = vel * np.minimum(1, t / 0.006) * np.exp(-t / (dur * 0.6))
+    fb = force * np.exp(-t / (dur * 0.5)) + 0.4
+    y = bowed_string(f0, dur, rng, vb=vb, fb=fb, beta=beta, noise_amt=2.0, mus=0.9, mud=0.25)
+    if ir is not None: y = body(y, ir)
+    return y
+
+
+def col_legno(f0, rng, ir=None, dur=0.35):
+    """col legno battuto: the wood of the bow strikes the string - a short pitched tick with a dry knock"""
+    y = struck_string(f0, dur, rng, exc_len=0.00035, g=0.975, c=0.45)
+    n = len(y); t = np.arange(n) / SR
+    knock = ss.sosfilt(ss.butter(2, [900, 5000], 'band', fs=SR, output='sos'), rng.standard_normal(n)) * np.exp(-t / 0.004)
+    y = y * np.exp(-t / 0.09) + 0.9 * knock * np.abs(y).max()
+    if ir is not None: y = body(y, ir)
+    return y
+
+
+def flageolet(f, dur, rng, amp_env, vib=0.0):
+    """a natural harmonic (flautando, very light bow): an almost pure partial with a faint octave, slow amplitude
+    irregularity and breathy bow-hair noise centred on it. amp_env at the OUTPUT rate."""
+    n = int(dur * SR); t = np.arange(n) / SR
+    from scipy.interpolate import CubicSpline
+    k = max(4, int(dur * 3) + 4)
+    wob = CubicSpline(np.linspace(0, n - 1, k), rng.standard_normal(k))(np.arange(n))
+    fr = f * (1 + 0.0006 * wob + vib * np.sin(2 * np.pi * 5.2 * t))
+    ph = 2 * np.pi * np.cumsum(fr) / SR
+    tone = np.sin(ph) + 0.06 * np.sin(2 * ph + 0.3) + 0.025 * np.sin(3 * ph + 1.1)
+    k2 = max(4, int(dur * 7) + 4)
+    am = 1 + 0.08 * CubicSpline(np.linspace(0, n - 1, k2), rng.standard_normal(k2))(np.arange(n))
+    nz = rng.standard_normal(n)
+    b, a = ss.iirpeak(f, 6, fs=SR)
+    hiss = ss.lfilter(b, a, nz) * 0.10 + ss.sosfilt(ss.butter(2, [2500, 9000], 'band', fs=SR, output='sos'), nz) * 0.03
+    return (tone * am + hiss) * np.asarray(amp_env)[:n]

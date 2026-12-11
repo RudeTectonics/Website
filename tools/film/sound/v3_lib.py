@@ -343,7 +343,8 @@ def hall_ir(rng, length=3.6, rt=None, predelay=0.022, er_ms=90, width=0.9):
         tap = lp(tap, 9000 - 70 * k, 1)
         ch = k % 2 if rng.random() > 0.25 else 1 - k % 2
         ir[i:i + 64, ch] += g * tap * 2.2
-        ir[i + int(rng.uniform(0.0003, 0.0012) * SR):i + int(rng.uniform(0.0003, 0.0012) * SR) + 64, 1 - ch] += g * 0.45 * tap
+        j = i + int(rng.uniform(0.0003, 0.0012) * SR)
+        ir[j:j + 64, 1 - ch] += g * 0.45 * tap
     mid = ir.mean(1, keepdims=True); side = ir - mid
     ir = mid + side * width
     ir /= np.sqrt(np.sum(ir ** 2) / 2)
