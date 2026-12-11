@@ -30,20 +30,32 @@ a { color: inherit; }
 .m-skip:hover { color: var(--bone); }
 body[data-place] .m-skip, body.arrived .m-skip { color: var(--ink-3); }
 
-/* threshold */
-#gate { position: fixed; inset: 0; z-index: 40; background: var(--paper); display: grid; place-items: center; transition: opacity 1.1s var(--ease); }
+/* threshold: black, the hairline title, the quote */
+#gate { position: fixed; inset: 0; z-index: 40; background: #060606; color: #e8e4dc; display: grid; place-items: center;
+  transition: opacity 1.4s var(--ease); }
 #gate.gone { opacity: 0; pointer-events: none; }
-.gate-in { text-align: center; padding: 24px; }
-.g-name { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--ink-2); }
-.g-mark { margin: 0; font: 300 clamp(40px, 7vw, 82px)/1 var(--serif); letter-spacing: 0.36em; padding-left: 0.36em; }
-.g-sub { margin: 14px 0 38px; font: italic 300 clamp(17px, 1.6vw, 21px)/1.3 var(--serif); color: var(--ink-2); }
-.g-actions { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
-.g-actions button { font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; padding: 12px 0 8px; border-bottom: 1px solid var(--line); transition: border-color 0.4s, opacity 0.4s; }
-.g-actions button:hover { border-color: var(--ink); }
-.g-actions button:disabled, .g-skip:disabled { opacity: 0.35; cursor: default; }
-.g-skip { margin-top: 26px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-3); }
-.g-load { width: 120px; height: 1px; background: var(--line); margin: 34px auto 0; overflow: hidden; }
-.g-load span { display: block; height: 100%; width: 0; background: var(--ink); transition: width 0.6s var(--ease); }
+.g-defs { position: absolute; }
+.gate-in { text-align: center; padding: 24px; width: 100%; transition: opacity 0.9s var(--ease); }
+.g-mark { margin: 0; font: 100 clamp(30px, 8.6vw, 168px)/1 var(--sans); letter-spacing: 0.62em; padding-left: 0.62em;
+  white-space: nowrap; color: #ece8e0; animation: title-in 3.2s var(--ease) both; }
+.g-mark span { display: inline-block; }
+.g-name { margin: clamp(22px, 3.2vw, 46px) 0 clamp(40px, 6vw, 84px); font: 200 11px/1 var(--sans); letter-spacing: 0.5em;
+  padding-left: 0.5em; text-transform: uppercase; color: rgba(232, 228, 220, 0.52); animation: fade-in 2.4s 1.2s both; }
+.g-actions { display: flex; gap: 34px; justify-content: center; flex-wrap: wrap; animation: fade-in 2s 1.8s both; }
+.g-actions button { font: 300 11px/1 var(--sans); letter-spacing: 0.32em; text-transform: uppercase; padding: 12px 0 9px;
+  color: rgba(232, 228, 220, 0.78); border-bottom: 1px solid rgba(232, 228, 220, 0.22); transition: border-color 0.4s, color 0.4s, opacity 0.4s; }
+.g-actions button:hover { border-color: #e8e4dc; color: #fff; }
+.g-actions button:disabled, .g-skip:disabled { opacity: 0.3; cursor: default; }
+.g-skip { margin-top: 28px; font: 300 10px/1 var(--sans); letter-spacing: 0.28em; text-transform: uppercase; color: rgba(232, 228, 220, 0.4); animation: fade-in 2s 2.2s both; }
+.g-load { width: 140px; height: 1px; background: rgba(232, 228, 220, 0.14); margin: 34px auto 0; overflow: hidden; }
+.g-load span { display: block; height: 100%; width: 0; background: rgba(232, 228, 220, 0.6); transition: width 0.6s var(--ease); }
+#gate.leaving .g-name, #gate.leaving .g-actions, #gate.leaving .g-skip, #gate.leaving .g-load { opacity: 0; transition: opacity 0.8s var(--ease); animation: none; }
+#gate.leaving .g-mark { filter: url(#dissolve); animation: none; }
+.g-quote { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; width: min(36ch, 84vw); text-align: center;
+  font: italic 300 clamp(18px, 1.9vw, 28px)/1.55 var(--serif); letter-spacing: 0.06em; color: #ddd8cf; opacity: 0;
+  transition: opacity 1.1s var(--ease), letter-spacing 4.6s linear; pointer-events: none; }
+.g-quote.on { opacity: 1; letter-spacing: 0.085em; }
+@keyframes title-in { from { opacity: 0; letter-spacing: 0.7em; } to { opacity: 1; letter-spacing: 0.62em; } }
 
 /* persistent access */
 #top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; justify-content: space-between; align-items: baseline;
@@ -195,3 +207,4 @@ body.textmode { overflow: auto; }
 #compass button { color: var(--ink-2); }
 .sign { color: rgba(38, 35, 31, 0.9); text-shadow: 0 0 10px rgba(241, 238, 232, 0.8); }
 body.in-project #top::before { opacity: 0; }
+@media (max-width: 760px) { .g-name { letter-spacing: 0.28em; padding-left: 0.28em; white-space: nowrap; font-size: 10px; } }

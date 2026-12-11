@@ -1,21 +1,60 @@
 {
  "architecture": [
-  {"id": "bhhs", "aspect": 2.632},
-  {"id": "javits", "aspect": 0.398},
-  {"id": "mbs", "aspect": 2.417},
-  {"id": "zmd", "aspect": 1.988},
-  {"id": "longgang", "aspect": 2.392},
-  {"id": "amador", "aspect": 0.398},
-  {"id": "gz", "aspect": 3.587}
+  {
+   "id": "bhhs",
+   "aspect": 2.6324
+  },
+  {
+   "id": "javits",
+   "aspect": 0.3843
+  },
+  {
+   "id": "mbs",
+   "aspect": 2.4179
+  },
+  {
+   "id": "zmd",
+   "aspect": 1.9845
+  },
+  {
+   "id": "longgang",
+   "aspect": 2.3925
+  },
+  {
+   "id": "amador",
+   "aspect": 0.3843
+  },
+  {
+   "id": "gz",
+   "aspect": 3.5804
+  }
  ],
  "art": [
-  {"id": "art_1", "aspect": 0.8},
-  {"id": "art_2", "aspect": 1.5},
-  {"id": "art_3", "aspect": 0.8}
+  {
+   "id": "art_1",
+   "aspect": 0.8
+  },
+  {
+   "id": "art_2",
+   "aspect": 1.5
+  },
+  {
+   "id": "art_3",
+   "aspect": 0.8
+  }
  ],
  "vision": [
-  {"id": "vision_1", "aspect": 1.25},
-  {"id": "vision_2", "aspect": 1.778},
-  {"id": "vision_3", "aspect": 1.25}
+  {
+   "id": "vision_1",
+   "aspect": 1.25
+  },
+  {
+   "id": "vision_2",
+   "aspect": 1.778
+  },
+  {
+   "id": "vision_3",
+   "aspect": 1.25
+  }
  ]
 }

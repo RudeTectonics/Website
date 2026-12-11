@@ -6,7 +6,7 @@
   <title>PARALLAX — Gustavo Bustamante, architecture</title>
   <meta name="claude:search" content="An architectural portfolio staged as a museum. A short monochrome film of an architect drawing ends on a pencil line that draws a concrete pavilion in space; the visitor walks its galleries, where each project hangs as a graphite drawing that turns into its photograph, with its facts and the architect's role beside it." />
   <meta name="description" content="From imagination to reality: the architectural work of Gustavo Bustamante, from the first pencil line to the built building — the Javits Center expansion, Mercedes-Benz Stadium, Beverly Hills High School, and convention centers and competitions in Panama and China." />
-  <meta name="theme-color" content="#f1eee8" />
+  <meta name="theme-color" content="#060606" />
   <meta property="og:title" content="PARALLAX — From imagination to reality" />
   <meta property="og:description" content="An architectural portfolio as a museum: a pencil line becomes a pavilion of concrete and light, with the work hung in its galleries." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f1eee8'/%3E%3Cpath d='M5 21h22' stroke='%232b2825' stroke-width='1.6'/%3E%3C/svg%3E" />
@@ -21,10 +21,19 @@
 
   <!-- the threshold: sound or silence, while the film and the pavilion load -->
   <div id="gate">
+    <!-- the title's dissolve: the letters erode grain by grain and lose their definition (no particles, no glow) -->
+    <svg class="g-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="dissolve" x="-10%" y="-80%" width="120%" height="260%" color-interpolation-filters="sRGB">
+        <feTurbulence id="dz-turb" type="fractalNoise" baseFrequency="0.85 0.55" numOctaves="3" seed="11" result="grain" />
+        <feColorMatrix id="dz-thr" in="grain" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  9 0 0 0 1" result="mask" />
+        <feComposite in="SourceGraphic" in2="mask" operator="in" result="eroded" />
+        <feDisplacementMap id="dz-disp" in="eroded" in2="grain" scale="0" xChannelSelector="R" yChannelSelector="G" result="drift" />
+        <feGaussianBlur id="dz-blur" in="drift" stdDeviation="0" />
+      </filter>
+    </svg>
     <div class="gate-in">
-      <p class="g-name">Gustavo Bustamante</p>
-      <h1 class="g-mark">PARALLAX</h1>
-      <p class="g-sub">From imagination to reality</p>
+      <h1 class="g-mark" aria-label="PARALLAX"><span>P</span><span>A</span><span>R</span><span>A</span><span>L</span><span>L</span><span>A</span><span>X</span></h1>
+      <p class="g-name">Gustavo Bustamante &nbsp;·&nbsp; Architecture</p>
       <div class="g-actions">
         <button id="gate-sound" disabled>Enter with sound</button>
         <button id="gate-quiet" disabled>Enter in silence</button>
@@ -32,6 +41,7 @@
       <button id="gate-skip" class="g-skip" disabled>Skip the film</button>
       <div class="g-load" aria-hidden="true"><span id="gate-bar"></span></div>
     </div>
+    <p id="quote" class="g-quote" aria-live="polite"></p>
   </div>
   <button id="skip" class="m-skip" hidden>Skip</button>
 

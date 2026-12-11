@@ -16,6 +16,8 @@
 import '@fontsource/cormorant-garamond/300.css';
 import '@fontsource/cormorant-garamond/300-italic.css';
 import '@fontsource/cormorant-garamond/400.css';
+import '@fontsource/jost/100.css';
+import '@fontsource/jost/200.css';
 import '@fontsource/jost/300.css';
 import '@fontsource/jost/400.css';
 import './museum.css';
@@ -194,20 +196,13 @@ function go(path: (Pose & { roll?: number })[], dur: number, a: string, b: strin
 
 // the routes between places (Blender coordinates; see tools/museum/museum.py)
 function route(from: Place, to: Place): (Pose & { roll?: number })[] {
-  const E = 1.6;
-  if (from === 'pavilion' && to === 'architecture') return [P([0, 1.5, E], [0, 23, 1.9], 52), P([0, 9.2, E], [0, 23, 1.6], 51), poseOf(to)];
-  if (from === 'architecture' && to === 'pavilion') return [P([0, 9.2, E], [0, 23, 1.6], 51), P([0, 1.5, E], [0, 23, 2.2], 52), poseOf(to)];
-  if (from === 'pavilion' && (to === 'art' || to === 'vision')) {
-    const s = to === 'art' ? -1 : 1;
-    return [P([s * 1.8, -2.5, E], [s * 20, 3.5, 1.9], 50), P([s * 6.6, 2.5, E], [s * 21, 2.5, E], 47), poseOf(to)];
-  }
-  if ((from === 'art' || from === 'vision') && to === 'pavilion') {
-    const s = from === 'art' ? -1 : 1;
-    return [P([s * 6.6, 2.5, E], [s * 21, 2.5, 1.8], 47), P([s * 1.5, -3.5, E], [0, 9, 3.2], 50), poseOf(to)];
-  }
+  // the waypoints come with the renders (museum.json, written by tools/museum/museum3.py)
+  const key = `${from}>${to}`;
+  const r = (def as MuseumDef & { routes?: Record<string, { loc: number[]; target: number[]; vfov: number }[]> }).routes?.[key];
+  if (r) return [...r.map((w) => P(w.loc, w.target, w.vfov)), poseOf(to)];
   return [poseOf(to)];
 }
-const MOVE_DUR = (from: Place, to: Place) => (from.startsWith('close:') && to.startsWith('close:') ? 1.5 : from === 'architecture' && to.startsWith('close:') ? 1.7 : to.startsWith('close:') || from.startsWith('close:') ? 1.7 : 2.9);
+const MOVE_DUR = (from: Place, to: Place) => (from.startsWith('close:') && to.startsWith('close:') ? 1.7 : from === 'architecture' && to.startsWith('close:') ? 2.1 : to.startsWith('close:') || from.startsWith('close:') ? 2.1 : 4.2);   // the rooms are large now: unhurried walks
 
 let busy = false;
 async function travel(to: Place) {
@@ -239,7 +234,7 @@ function prefetch() {
 // ------------------------------------------------------------------------------------------------ interface
 
 const compass = $('compass'), here = compass.querySelector('.c-here') as HTMLElement;
-const NAMES: Record<string, string> = { pavilion: 'Pavilion', architecture: 'Architecture', art: 'Art', vision: 'Concepts & Houses' };
+const NAMES: Record<string, string> = { pavilion: 'Atrium', architecture: 'Architecture', art: 'Art · the courtyard', vision: 'Concepts & Houses' };
 function setPlace(p: Place, moving: boolean) {
   place = p;
   const wing = p.startsWith('close:') ? 'architecture' : p;
@@ -268,7 +263,7 @@ function hint() {
     pavilion: touch ? 'Swipe up to walk forward · sideways for Art, or Concepts & Houses' : 'Scroll to walk forward · ← → for Art, or Concepts & Houses',
     architecture: touch ? 'Tap a drawing · swipe up to approach' : 'Select a drawing · scroll to approach the wall',
     close: touch ? 'Swipe sideways along the wall · tap to open' : '← → along the wall · select to open',
-    art: '', vision: '',
+    art: 'The sculpture courtyard · the sculptures shown are placeholders until the owner\'s works are installed', vision: '',
   };
   el.textContent = msg[place.startsWith('close:') ? 'close' : place] ?? '';
   el.hidden = !el.textContent;
@@ -276,7 +271,7 @@ function hint() {
 
 // signage and wall labels follow the camera
 const signEls = [...document.querySelectorAll<HTMLElement>('[data-sign]')];
-const SIGN_AT: Record<string, number[]> = { architecture: [0, 9.0, 6.75], art: [-7.2, 2.5, 5.75], vision: [7.2, 2.5, 5.75] };
+let SIGN_AT: Record<string, number[]> = { architecture: [0, 17, 12.1], art: [-14, 3, 11], vision: [14, 3, 11] };   // replaced from museum.json
 const labelsEl = $('labels');
 const labelEls = new Map<string, HTMLElement>();
 function placeOverlays() {
@@ -700,7 +695,7 @@ const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
  *  The first line in space (the base of the pavilion's north wall, seen from just above it) starts exactly on it: the
  *  camera is rolled to the film line's tilt and the view shifted onto its height, both easing away as the camera leaves. */
 let filmCfg = { sources: { webm_1080: 'opening_1080.webm', mp4_1080: 'opening_1080.mp4', mp4_720: 'opening_720.mp4' }, line: { left: 0.483, right: 0.543 } };
-const C0 = P([0, 6.6, 0.62], [0, 9.0, 0.02], 52, 0);
+let C0 = P([0, 14.4, 0.62], [0, 17, 0.02], 52, 0);          // replaced from museum.json (line_cams)
 let lineShift0 = 0;                 // px, at the start of the line sequence
 function filmLine() {
   const v = $<HTMLVideoElement>('filmv');
@@ -716,15 +711,17 @@ function calibrateLine() {
   const saved = phase; phase = 'line';
   applyCamera(C0);
   phase = saved;
-  const a = b2t([-1, 9, 0]).project(camera), b = b2t([1, 9, 0]).project(camera);
+  const first = def?.lines.find((l) => l[6] === 'first') as number[] | undefined;
+  const fy = first ? first[1] : 17;                      // the base of the hall's north wall
+  const a = b2t([-1, fy, 0]).project(camera), b = b2t([1, fy, 0]).project(camera);
   const yProj = (0.5 - ((a.y + b.y) / 2) * 0.5) * H;
   lineShift0 = yProj - fl.yMid;
 }
-const C1 = P([2.2, 0.5, 2.6], [0, 9.0, 2.4], 54, 0);
+let C1 = P([3.2, 1.0, 3.4], [0, 17, 5.0], 54, 0);
 
 function lineSegments() {
   const segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number; i?: number }[] = [];
-  const W8: Record<string, number> = { first: 2.2, floor: 1.35, corners: 1.25, ceiling: 1.1, beams: 0.95, portals: 1.15, skylights: 0.95, bench: 1.0, wing: 0.8, frames: 0.7 };
+  const W8: Record<string, number> = { first: 2.2, floor: 1.35, corners: 1.25, ceiling: 1.1, beams: 0.95, lantern: 0.95, portals: 1.15, skylights: 0.95, bench: 1.0, vaults: 0.85, wing: 0.8, frames: 0.7 };
   // construction: the horizon at eye height, drawn first and faint
   segs.push({ a: b2t([-60, 40, 1.6]), b: b2t([60, 40, 1.6]), t0: 0.0, t1: 0.16, w: 0.55, i: 0.38 });
   const byOrder = new Map<number, number>();
@@ -905,6 +902,42 @@ addEventListener('hashchange', () => {
 });
 addEventListener('popstate', () => { if (project && !isWork(location.hash)) closeProject(); });
 
+/** The title loses its definition grain by grain (an SVG erosion and drift on the letters), then the quote appears once,
+ *  alone on black, and the film begins. */
+const QUOTE = 'Architecture is not meant to grab our attention but to seduce our emotions.';
+async function opening(sound: boolean) {
+  const v = $<HTMLVideoElement>('filmv');
+  // unlock playback inside the click (Safari): play, pause, rewind
+  v.muted = !sound;
+  v.play().then(() => { v.pause(); v.currentTime = 0; }).catch(() => undefined);
+  for (const id of ['gate-sound', 'gate-quiet', 'gate-skip']) ($(id) as HTMLButtonElement).disabled = true;
+  const gate = $('gate');
+  gate.classList.add('leaving');
+  const thr = document.getElementById('dz-thr')!, disp = document.getElementById('dz-disp')!, blur = document.getElementById('dz-blur')!;
+  const mark = gate.querySelector('.g-mark') as HTMLElement;
+  const D = reduced ? 0.6 : 3.2;
+  await tw(D, (t) => {
+    const e = t * t;
+    const thresh = -0.05 + e * 1.15;                     // the erosion front passes through the grain
+    thr.setAttribute('values', `0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  9 0 0 0 ${(-9 * thresh + 1).toFixed(3)}`);
+    disp.setAttribute('scale', String(4 + 46 * e));
+    blur.setAttribute('stdDeviation', (2.2 * e).toFixed(2));
+    mark.style.letterSpacing = `${0.62 + 0.1 * t}em`;
+    mark.style.opacity = String(1 - smooth(0.55, 1.0, t));
+  });
+  const q = $('quote');
+  q.textContent = QUOTE;
+  if (!reduced) {
+    await new Promise((r) => setTimeout(r, 350));
+    q.classList.add('on');
+    await new Promise((r) => setTimeout(r, 4300));
+    q.classList.remove('on');
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  q.textContent = '';
+  playFilm(sound);
+}
+
 function playFilm(sound: boolean) {
   const f = $('film'), v = $<HTMLVideoElement>('filmv');
   phase = 'film';
@@ -954,6 +987,13 @@ async function boot() {
   addEventListener('resize', resize);
 
   [def, content] = await Promise.all([(await fetch(BASE + 'museum.json')).json(), (await fetch(BASE + 'projects.json')).json()]);
+  const extra = def as MuseumDef & { signs?: Record<string, number[]>; line_cams?: Record<string, { loc: number[]; target: number[]; vfov: number }> };
+  if (extra.signs) SIGN_AT = extra.signs;
+  if (extra.line_cams) {
+    const c0 = extra.line_cams.c0, c1 = extra.line_cams.c1;
+    C0 = P(c0.loc, c0.target, c0.vfov, 0);
+    C1 = P(c1.loc, c1.target, c1.vfov, 0);
+  }
   ARCH_ORDER.push(...def.frames.filter((f) => !f.id.startsWith('art') && !f.id.startsWith('vision')).map((f) => f.id)
     .sort((a, b) => def.frames.find((f) => f.id === a)!.centre[0] - def.frames.find((f) => f.id === b)!.centre[0]));
   const viewerFor = (id: string) => def.cameras[id.startsWith('art') ? 'art' : id.startsWith('vision') ? 'vision' : 'arch'].loc;
@@ -1010,8 +1050,8 @@ async function boot() {
   if (!intro) { $('gate').classList.add('gone'); arrive(); if (!reduced) revealQuick(); return; }
   for (const id of ['gate-sound', 'gate-quiet', 'gate-skip']) ($(id) as HTMLButtonElement).disabled = false;
   window.__museum = { ...window.__museum, state: 'gate' };
-  $('gate-sound').onclick = () => { audio.set(true); reduced ? (arrive(), $('gate').classList.add('gone')) : playFilm(true); };
-  $('gate-quiet').onclick = () => { reduced ? (arrive(), $('gate').classList.add('gone')) : playFilm(false); };
+  $('gate-sound').onclick = () => { audio.set(true); opening(true); };
+  $('gate-quiet').onclick = () => { opening(false); };
   $('gate-skip').onclick = () => { $('gate').classList.add('gone'); arrive(); revealQuick(); };
   $('gate-sound').focus({ preventScroll: true });
 }
