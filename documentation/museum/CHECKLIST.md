@@ -1,69 +1,73 @@
-# PARALLAX — requirements checklist
+# PARALLAX — requirements checklist (brief "Architectural Refinement and Cinematic Integration", 11 Dec 2026)
 
-From the owner's brief of 11 December 2026, plus the corrections still open from earlier briefs. An item is ticked only
-once it is seen working in the rendered site, not when its code changes. Status: ☐ open · ◐ partly / limited · ☑ verified.
+An item is ticked only once it is seen working in the rendered site. ☐ open · ◐ partly / limited · ☑ verified.
+The previous checklist (monumental revision) is `CHECKLIST_monumental_2026-12-11.md`.
 
-## Architecture and space
+## 01 Rendering, resources, backup
 | # | Requirement | Status | Evidence / limitation |
 |---|---|---|---|
-| A1 | Every room substantially larger: real dimensions, not camera field of view | ☑ | Hall 28×34×18 m (was 14.4×18×9); Architecture 48×24 m, vault crowns 11.5 m; Concepts 32×22×9 m; courtyard 46×30 m open to the sky. Field of view 54° (was 46–52°). |
-| A2 | Each room a completely different architectural identity (geometry, ceiling, proportion, openings, light) | ☑ | Lantern hall with corner slits · five vaults with crown slits · curved wall under a luminous fin ceiling · open courtyard. Screenshots 03–06. |
-| A3 | White dominant interior walls; refined textures; controlled daylight; no dark or grey-heavy interiors | ☑ | White lime plaster throughout; no grey concrete walls remain inside. |
-| A4 | Wabi-sabi exterior sculpture courtyard: white enclosure walls, open sky, sun, restrained planting, weathered stone, voids, cubic masses from the ground, sculptures on plinths of varying heights, imperfections, contemplative circulation | ☑ | 46×30 m open to the sky: weathered white walls 12.5 m high, a framed void, raked gravel, moss mounds, three cloud-pruned shrubs, a stepping-stone path, seven monoliths, four sculptures on cubic plinths 0.45–1.45 m high, and a loggia for framed works. The sculptures are placeholders, labelled as such. |
-| A5 | Courtyard contrasts with the interiors | ☑ | The only exterior: sun, sky, gravel and stone against the white interior halls. |
-| A6 | Photoreal quality: no generic geometry, crude textures or artificial CGI | ◐ | The atrium and the vaulted gallery come close to architectural photography. The courtyard and Concepts & Houses read as clean, high-end renders rather than photographs. The next step would be more material detail and planting, or GPU path tracing at higher samples (paid, needs approval). |
+| R1 | Recoverable backup of the existing site | ☑ | Branch commit 39dc0b2 (tag `checkpoint-before-refinement-20261211`, local); museum3.py kept; old film in `archive/film2/`. |
+| R2 | Hybrid approach: pre-rendered environments, baked light, high-resolution textures | ☑ | Cycles path-traced stations (all light baked into the renders), 1536 px faces, depth meshes. |
+| R3 | Paid rendering only after confirming charges | ☑ | Owner approved up to $6. One RTX 5090 pod at $1.39/h; spend recorded in the report. |
 
-## Architecture exhibition
-| # | Requirement | Status | Evidence / limitation |
-|---|---|---|---|
-| E1 | Thin black frames for every architectural drawing, consistent | ☑ | 22 mm black profile, white mat, every frame (screenshots 06, 16, 17). |
-| E2 | Drawings sharp and legible | ◐ | Sharp at close range (2048 px studies). Mercedes-Benz Stadium and Beverly Hills studies remain weaker drawings. |
-| E3 | No project cropped to fit a frame; frames follow each image's own aspect ratio | ☑ | Frames sized from each study's exact aspect (0.384 to 3.58); the picture maps 1:1 with no crop. |
-| E4 | The complete Javits composition | ◐ | The portfolio's photograph lies under a translucent text panel; its left half exists only beneath the text. The uncovered part is shown whole. The full image needs the original photograph (owner's folder). |
-| E5 | Sketch → enlarges → transforms into the photograph with the same geometry; grey translucent panel on the right | ☑ | Stages A–G (earlier briefs), re-verify after the rebuild |
-| E6 | No fabricated descriptions, locations, credits or responsibilities | ☑ | projects.json from the portfolio and project list |
-| E7 | About 20 framed projects, from the owner's folder | ◐ | Seven projects with images are in the portfolio; the rest need the owner's folder |
+## 02 Design language
+| R4 | Minimalist, monumental, tranquil language kept | ☑ | Atrium kept; vaulted long hall, board-formed garden gallery, drum with oculus, curved white Concepts room. |
+| R5 | One consistent floor: very light polished concrete with soft real reflections, no floor changes | ☑ | One `light_polished_concrete` floor under every room (`floor_all`). |
 
-## Opening
-| # | Requirement | Status | Evidence / limitation |
-|---|---|---|---|
-| O1 | P A R A L L A X: thin, light, widely spaced, large, generous negative space | ☑ | Jost 100, letter-spacing 0.62em, about 75% of the width on desktop; fits a 390 px phone. |
-| O2 | The title slowly disintegrates organically into the experience (no particles, glow or explosion) | ☑ | 3.2 s SVG erosion through fractal grain with drift and softening; screenshots at three moments. |
-| O3 | The quote appears once, briefly, delicately; never repeated | ☑ | Cormorant italic, about 4.3 s, alone on black, between the title and the film; nowhere else. |
-| O4 | Film shorter, dramatic; Bolex 16 mm B&W: grain, gate weave, deep blacks, flicker, imperfections | ☑ | 16.5 s of five shots (the first cut was 40 s); all of the listed look applied. |
-| O5 | Cuts about every 3–4 s | ☑ | Cuts at 0.6, 4.3, 7.3, 10.3 and 13.5 s. |
-| O6 | The architect consistent: from behind or hands only; short silver hair; no man bun; no face | ☑ | Only the 15 s opening clip (short silver hair); the face close-up excluded. |
-| O7 | Skyline: dense Manhattan-like, many slender supertalls, varied heights, no single oversized tower, no recognisable buildings | ◐ | The spire city is replaced frame by frame by about 265 slender towers in fog with no dominant tower. Up close it reads as computer massing; a filmed or generated replacement would surpass it. |
-| O8 | The film ends following a continuous graphite line; no watercolour or materialisation in the film | ☑ | The last 3 s follow the line with a slow push; the glowing shots are removed. |
-| O9 | No paid generation | ☑ | nothing spent |
+## 03 Architecture hall
+| H1 | Substantially enlarged and elongated | ☑ | 16 × 64 m, 11 m at the crown (was 48 × 24 m wide and shallow). |
+| H2 | About 20+ projects and room for additions | ☑ | 21 slots (20 side, 1 end); 7 projects with studies, 13 title cards, 1 free; slots are data (`exhibits.json`). |
+| H3 | Exhibition walls on both sides | ☑ | 10 frames per long wall. |
+| H4 | Black frames kept; drawings much larger | ☑ | Pictures 4.6×1.95 m and 1.75×3.9 m (were about 2.5 m wide); Javits 2.7×7.0 m. |
+| H5 | Contrast, resolution, legibility of the linework | ◐ | Studies redrawn with heavier hierarchy, up to 3072 px. Beverly Hills remains the weakest drawing (low-resolution aerial source). |
+| H6 | Javits prominent and featured | ☑ | Alone on the end wall at the axis; the first project of the walk's goal. |
+| H7 | Selection: focus, enlarge, sketch→photograph, editorial text, more images, return | ☑ | `focusFrame` then stages B–G; tested on Javits and Longgang (desktop and phone). |
+| H8 | Larger project images, better typography | ☑ | Image fills the screen beside a 36%-wide panel; titles 30–46 px serif, body 15.5/1.7. |
+| H9 | Sculptural tables with white models, correlated, not blocking | ☑ | Five tables on the axis between stations, 6 m aisles either side; models are interpretive abstractions. |
 
-## Sound
-| # | Requirement | Status | Evidence / limitation |
-|---|---|---|---|
-| S1 | Intense, dramatic, almost violent violins: aggressive bowing, rising tension, sharp accents, deep orchestral undertones, crescendos, silences, accents on the cuts | ◐ | Composed and verified by measurement (accents within 3 ms of each cut, a crescendo, silence at 13.3–13.5 s, a solo violin). Not yet heard by a person; chamber-sized string library. |
-| S2 | Transition into a quiet contemplative soundscape on entering the museum | ☑ | The line file ends inside the room-tone loop. |
-| S3 | Original or properly licensed audio only | ☑ | VSCO 2 CE (CC0 1.0) plus original synthesis; credit Versilian Studios and Ivy Audio as a courtesy. |
-| S4 | Discreet sound control; autoplay rules respected | ☑ | sound/silence choice at the threshold; Sound on/off in the top bar |
+## 04 Japanese garden = Art
+| G1 | Reference 1: linear courtyard, pools, concrete, full-height glass, rectangular roof openings | ☑ | Garden gallery and linear garden (see README). |
+| G2 | Reference 2: circular oculus, monumental rock, moss, tree, soft daylight | ☑ | Drum Ø16 m, oculus Ø5.4 m, 4.2 m grey rock in moss, tree, ferns. |
+| G3 | Believable vegetation; no repetitive or oversaturated assets | ◐ | Scanned CC0 trees, ferns, grasses, rocks, varied in size and turn; moss is procedural. Not botanically specific species. |
+| G4 | Exterior landscaping beyond the glass, never empty | ☑ | Planted landscape and hills north of the garden; ground beyond every slit. |
+| G5 | Daylight on floor, glass and water | ☑ | Sun through the canopy openings and the light slot; reflections on floor, glazing and pools. |
+| G6 | ~10 large framed artworks, curated, selectable, enlargeable, replaceable | ☑ | Ten Met CC0 drawings, labelled placeholders with credits; `art/art.json` + `exhibits.json`. |
+| G7 | Recreated in the 3D museum, not shown as background images | ☑ | Modelled and rendered in museum4.py; the reference images are not used in the site. |
 
-## Transition and navigation
-| # | Requirement | Status | Evidence / limitation |
-|---|---|---|---|
-| T1 | The film's line continues into the site; lines build the perspective | ☑ | film.json alignment, verified 10 Dec; re-verify with the new film and museum |
-| T2 | Graphite, delicate watercolour, materiality, shadow, light; no blank screen, reset or glow | ☑ | Verified on the new museum (stills at 2.8–7.6 s); washes kept light. |
-| N1 | Scroll forward → Architecture; left → Art (the courtyard); right → Concepts & Houses | ☑ | tests/museum.cjs: wheel, keys and compass. |
-| N2 | Continuous, coherent movement between rooms; desktop, trackpad, keyboard, touch | ☑ | Routes through the portals come from the scene; walks of 4.2 s for the larger rooms. |
+## 05 Concepts
+| C1 | Character kept, spacious, larger frames, walls to look around | ☑ | 36×26 m curved room, 3.0×1.9 m frames on three walls, look-around. |
+| C2 | 12 placeholder residential projects of the listed kinds, selectable, replaceable | ☑ | `concepts.json`; original renders made for this site, labelled "Placeholder concept". |
+| C3 | Public label CONCEPTS | ☑ | Compass, sign, panel kicker, hash `#concepts`. |
 
-## Performance and preservation
-| # | Requirement | Status | Evidence / limitation |
-|---|---|---|---|
-| P1 | Progressive loading, compressed textures, smooth movement | ◐ | The hall loads first, other rooms are prefetched, half-size plates on small screens. Not yet measured on a real GPU or phone. |
-| P2 | City, towers, hillside houses preserved (archived, not deleted) | ☑ | archive/city-public + vite.city.config.ts |
+## 06 Navigation
+| N1 | Bottom control wheel ARCHITECTURE / ART / CONCEPTS; Art leads to the garden | ☑ | |
+| N2 | Scroll navigation kept | ☑ | Scroll / swipe / ↑↓ between stations. |
+| N3 | Look-around in halls, left/right/front walls selectable, mouse, trackpad, touch, not game-like | ☑ | Drag one-to-one with easing, trackpad sideways swipe, ←/→ quarter turns, pitch ±38°, no free walking. |
 
-## Carried over from earlier briefs
-| # | Requirement | Status | Evidence / limitation |
-|---|---|---|---|
-| C1 | Use the owner's folder `Desktop\Test`: projects, photography, sketches, artwork; references only as inspiration | ◐ | Not reachable from this cloud session (Remote Control offers no usable folder) |
-| C2 | Improve the weaker studies (Mercedes-Benz Stadium, Beverly Hills HS, interiors) | ☐ | |
-| C3 | Replaceable opening film | ☑ | tools/film/replace_opening.sh + film.json |
-| C4 | Contact details only from the owner | ☑ | placeholder sentence |
-| C5 | No publication to production; work on the development branch | ☑ | |
+## 07 Performance
+| P1 | Real cause of lag / white environments found | ☑ | Uncovered directions during moves and late texture upload (README, phase 1). |
+| P2 | Underlying architecture fixed; no loading screen as cover | ☑ | Full-coverage stations, preload + GPU upload before moves, LRU cache. |
+| P3 | Never start a transition until the target is ready | ☑ | `walk()` awaits `ensure()` for every station on the route; the line sequence awaits the atrium. |
+| P4 | Rapid, repeated, reverse scrolling and selection tested | ☑ | Stress run: 284 samples, no blank pixels, no errors. Real-device GPU timing not measured here (software renderer). |
+
+## 08 Branding
+| B1 | Header shows only PARALLAX | ☑ | Name removed from header and threshold. |
+| B2 | Readability, scale and hierarchy like a museum publication | ☑ | Larger serif mark, panel typography enlarged. |
+
+## 09 Film and opening
+| F1 | Film analysed (duration, frames, cuts, end, timestamps) and preserved | ☑ | README; streams copied, video byte-identical. |
+| F2 | Opening background is the film's actual first frame, no jump | ☑ | The paused film itself is the background. |
+| F3 | Title emerges, then disintegrates into very fine smooth particles (site-generated) | ☑ | `dust.ts`: one point per inked pixel, about 1 px grains, no glow. |
+| F4 | ENTER THE FILM, waits for the click, film from frame 0 with its soundtrack, quiet audio control | ☑ | |
+| F5 | Seamless transition into the museum | ☑ | See section 10. |
+
+## 10 Transition
+| T1 | Continues the film's final line: position, perspective, direction; the camera never stops | ☑ | Axis on the film's line (measured), camera at the film's horizon, moving forward from the first frame. |
+| T2 | Lines develop in the brief's order and are the actual museum | ☑ | Orders 0–8 from museum4.py geometry. |
+| T3 | Drawing → graphite shading → restrained watercolour → photoreal → interactive | ☑ | |
+| T4 | No wireframe/neon/hologram, no abrupt crossfade, no loading screen | ◐ | The film frame dissolves into paper over 3.4 s under the drawing (blurred, brightening): a slow dissolve, not a cut. |
+
+## 11–12 Content and QA
+| Q1 | Modular data for projects, artwork, houses, positions, capacity | ◐ | `exhibits.json`, `art.json`, `concepts.json`, `projects.json`. More slots than 21 need a re-render of the hall (positions come from museum4.py). |
+| Q2 | Whole journey tested at several sizes with screenshots | ☑ | 1440×810, 1280×720, iPhone 13; `documentation/screenshots/museum/v4/`. |
+| Q3 | Limitations documented | ☑ | README, Known limits (fourth design). |

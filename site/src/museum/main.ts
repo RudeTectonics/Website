@@ -684,7 +684,7 @@ function fillInfo(item: Item) {
     infoBody.innerHTML = `
       <p class="i-kicker">Architecture · ${i + 1} / ${ARCH_SLOTS.length}</p>
       <h2 id="info-title">${esc(p.name)}</h2>
-      <p class="i-meta">${esc(p.location)}<br />${esc(p.type)}${p.status ? ' · ' + esc(p.status) : ''}</p>
+      <p class="i-meta">${esc(p.location)}<br />${esc(p.type)}${p.status && !p.type.toLowerCase().includes(p.status.toLowerCase()) ? ' · ' + esc(p.status) : ''}</p>
       ${facts(p.facts)}
       <h3>Concept</h3><p>${esc(p.concept)}</p>${p.description ? `<p>${esc(p.description)}</p>` : ''}
       <h3>Role</h3><ul class="i-role">${p.role.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>

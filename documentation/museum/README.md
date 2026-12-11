@@ -181,3 +181,96 @@ reference images) is not reachable from this cloud session. These wait for it:
   Studios and Ivy Audio) with a physical bowed-string model. Accents fall on every cut, the line is held by a solo
   violin, and it dissolves into the room tone.
 - **Requirements:** see `CHECKLIST.md`.
+
+## 11 December 2026 (evening): refinement and cinematic integration (fourth design)
+
+Brief: "PARALLAX — Website Development, Architectural Refinement and Cinematic Integration". Backup: branch commit
+39dc0b2 (local tag `checkpoint-before-refinement-20261211`); the third design stays in `tools/museum/museum3.py` and
+in git history; the previous film is in `archive/film2/`.
+
+### Why the museum lagged, went white and lost its textures (phase 1)
+- **White frames.** Each room was one perspective render with depth. During a walk the camera turned toward
+  directions that neither render covered; the composite had nothing there, so the page's paper colour showed through.
+  That was the "temporary white environment".
+- **Textures appearing late.** Renders were fetched only when a move asked for them, and uploaded to the GPU on the first
+  frame that used them. The move started anyway, so the first frames showed nothing and then hitched.
+- **Fix, in the architecture rather than with a loading screen.** Each viewing *station* is now rendered in every
+  direction: six 92° faces with view-space depth, rebuilt as meshes (`Station` in `site/src/museum/engine.ts`). From a
+  station, every direction is covered by construction. A walk blends the two stations either side, so no direction is
+  ever empty. Stations are fetched, decoded off the main thread (`createImageBitmap`) and uploaded to the GPU
+  (`renderer.initTexture`, one texture per frame) **before** a move is allowed to start (`ensure()`). Neighbours load in
+  the background on arrival. A small LRU cache (5 desktop, 3 phone) releases stations no longer near, and never one
+  that is in view or on the current walk.
+- **Tested.** Rapid, repeated and reverse key and scroll moves, and room jumps through the compass (`stress.js`
+  procedure in Tests). 284 samples of the composite target during the run showed no frame with any blank area.
+
+### The museum (`tools/museum/museum4.py`)
+- **One floor.** Very light, almost white polished concrete (roughness 0.13–0.22 under a thin clear coat) runs under
+  every room.
+- **Atrium.** The hall of light from the third design, kept: 28×34×18 m, lantern, corner slits.
+- **Architecture.** A long vaulted hall, 16 × 64 m, 11 m at the crown, with a continuous light slit along the crown;
+  its fins print a dashed line of sun along the floor.
+  - Twenty frame slots on the two long walls: landscape 4.6×1.95 m, portrait 1.75×3.9 m pictures, black frames,
+    white mats.
+  - The featured slot, Javits at 2.7×7.0 m, is on the end wall.
+  - Five sculptural light-concrete tables carry white interpretive models of Javits, Mercedes-Benz Stadium, Longgang,
+    Zhumadian and Guangzhou. They are abstractions, not survey models, and stand on the axis between stations, clear
+    of the 6 m aisles.
+- **Art: the garden gallery** (reference images 1 and 2).
+  - A board-formed concrete gallery, its south wall carrying ten works, washed by a light slot.
+  - Floor-to-ceiling glazing onto a linear garden: two shallow dark-stone reflecting pools, a moss carpet, ferns,
+    grasses, rocks, and four trees rising into rectangular openings in the concrete canopy.
+  - A planted landscape and hills beyond.
+  - At the end of the axis, a concrete drum with a 5.4 m oculus over a monumental grey rock in moss, a tree and ferns.
+  - Plants and rocks are CC0 Poly Haven models.
+- **Concepts.** The long white room with its curved wall, enlarged to 36 × 26 m. Twelve 3.0×1.9 m frames on the east,
+  south and curved walls, and a table of white house models.
+- **Stations.** 14 in total: atrium 1, Architecture 5, Art 5 (one inside the drum), Concepts 3. Each frame records the
+  station it is seen from.
+- **Renders.** RunPod RTX 5090 (OptiX): side faces 1536 px, floor and ceiling faces 1024 px, 64 samples adaptive with
+  denoising. Exported by `tools/museum/export_web4.py` (full and half size; depth on a 128×128 grid, 16-bit packed
+  into RG). Pod scripts: `tools/museum/gpu/m4_pod.sh` with `tools/launch/gpu/`.
+
+### Content is modular (`site/public/museum/exhibits.json`)
+Slots are the frames rendered into the museum. Which work hangs in which slot is data, so a change needs no render.
+- **Architecture.** 7 projects with graphite studies and photographs, 13 projects from the owner's project list as
+  title cards ("Drawings to follow"; name and location only, no invented facts), and one free slot.
+- **Art.** Ten public-domain drawings from The Met's Open Access collection (CC0), `art/art.json`, labelled as
+  placeholders with their credit lines.
+- **Concepts.** Twelve original house renders made for this site (`tools/museum/houses.py`), labelled
+  "Placeholder concept". They are not the owner's work and not built projects.
+- **Fitting.** Images are set within a frame's paper at their own proportions, so any slot takes any image.
+
+### Navigation
+- **Compass.** ARCHITECTURE / ART / CONCEPTS, plus ATRIUM. The public label is CONCEPTS.
+- **Moving.** Scroll, swipe up, or ↑/↓ walks between a room's stations, without stopping between stations. Room changes
+  walk through the atrium, looking where they go.
+- **Looking around.** Drag with mouse, pen or touch (one to one with the hand, eased); a trackpad's sideways swipe;
+  or ←/→ to turn to the left or right wall. Pitch is limited to ±38° and nothing moves the visitor except their own
+  intent.
+- **Selecting.** A frame is selectable on any wall: the camera turns to it and closes in, then it opens. A drawing goes
+  through the sketch-to-photograph stages; an artwork or house comes forward with its text. The return widens the
+  view again, still facing the work.
+- **Header.** Shows only PARALLAX; the project panel's typography was enlarged in the manner of a museum publication.
+
+### The film, the threshold and the transition
+- **The film** (`site/public/film3/`). The owner's new film, 30.05 s, 1280×720, 24 fps, AAC stereo. It is repackaged
+  for streaming with both streams copied; the video stream is checked byte-identical to the source. Its own soundtrack
+  plays.
+- **Threshold.** The paused film itself is the background, so its first frame is exactly the first frame of
+  playback.
+  1. PARALLAX emerges, drawn by `site/src/museum/dust.ts`: one point per inked pixel of the type, so at rest it is the
+     type itself.
+  2. It turns to fine dust: a soft front crosses the word, and the grains (about one device pixel) drift on a slow
+     curling air and fade. There are no fragments and no glow.
+  3. The quote appears once, then ENTER THE FILM. The click starts the film from frame 0 with sound; a quiet sound
+     control sits in the corner.
+- **Transition.** The film ends on a luminous line drawn up the paper toward the vanishing point (measured in
+  `film.json`: bottom (0.505, 1.0), top (0.499, 0.45), horizon 0.333).
+  1. The museum's first line, the floor axis through the atrium and the Architecture hall, starts on it. The camera is
+     at 16 cm, pitched to the film's horizon, and the axis is already drawn as far as the film's line reached.
+  2. The camera goes on forward along it and rises.
+  3. The museum is drawn in the brief's order: regulating line, structural grid, floor, walls, ceiling, openings, roof
+     apertures, glazing, proportions. The lines are luminous over the film's frame and turn graphite as it dissolves
+     into paper.
+  4. Graphite shading, restrained watercolour, the photograph, and arrival at the atrium station.
