@@ -247,15 +247,18 @@ def facade_material():
     # spandrel height varies per building: 0.18 (curtain wall) .. 0.55 (masonry)
     sp = math_("ADD", math_("MULTIPLY", math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 7.31)), 0.37), 0.18)
     band = math_("LESS_THAN", zf, sp)
-    # mullions / piers: spacing 1.5 .. 4.5 m, width 12 .. 45 %
-    mw = math_("ADD", math_("MULTIPLY", math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 13.7)), 3.0), 1.5)
+    # bays / piers: spacing 3 .. 9 m; on curtain walls (low spandrel) the mullions are faint
+    mw = math_("ADD", math_("MULTIPLY", math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 13.7)), 6.0), 3.0)
     uf = math_("FRACT", math_("DIVIDE", u.outputs["Result"], mw))
-    pw = math_("ADD", math_("MULTIPLY", sp, 0.6), 0.04)
-    pier = math_("LESS_THAN", uf, pw)
+    pw = math_("ADD", math_("MULTIPLY", sp, 0.5), 0.02)
+    pier = math_("MULTIPLY", math_("LESS_THAN", uf, pw), math_("MULTIPLY", math_("GREATER_THAN", sp, 0.3), 0.85))
     solid = math_("MAXIMUM", band, pier)
     # building tone (stone / metal) and glass tone
-    tone = math_("ADD", math_("MULTIPLY", math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 3.17)), 0.5), 0.22)
-    gl = math_("ADD", math_("MULTIPLY", math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 5.53)), 0.05), 0.015)
+    t0 = math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 3.17))
+    dark = math_("LESS_THAN", t0, 0.3)                      # about a third: dark glass and bronze towers
+    tone = math_("ADD", math_("MULTIPLY", t0, 0.55), 0.2)
+    tone = math_("ADD", math_("MULTIPLY", tone, math_("SUBTRACT", 1.0, dark)), math_("MULTIPLY", dark, math_("ADD", math_("MULTIPLY", t0, 0.3), 0.05)))
+    gl = math_("ADD", math_("MULTIPLY", math_("FRACT", math_("MULTIPLY", rnd.outputs["Fac"], 5.53)), 0.10), 0.04)
     # a little floor-to-floor variation in the glass (blinds, reflections)
     nz = node(nt, "ShaderNodeTexNoise")
     nz.inputs["Scale"].default_value = 0.35
@@ -264,6 +267,7 @@ def facade_material():
     link(nt, rnd.outputs["Fac"], comb.inputs[2])
     link(nt, comb.outputs[0], nz.inputs["Vector"])
     glv = math_("MULTIPLY", gl, math_("ADD", math_("MULTIPLY", nz.outputs["Fac"], 1.2), 0.4))
+    glv = math_("MULTIPLY", glv, math_("SUBTRACT", 1.0, math_("MULTIPLY", dark, 0.6)))
     # roofs
     roof = math_("GREATER_THAN", nsep.outputs[2], 0.5)
     base = nt.nodes.new("ShaderNodeMix"); base.data_type = "FLOAT"
@@ -311,7 +315,7 @@ def plain(name, v, rough, spec=0.5, bump=0.0):
 city.data.materials.append(facade_material())
 land.data.materials.append(plain("land", 0.18, 0.9))
 land2.data.materials.append(plain("land2", 0.18, 0.9))
-water.data.materials.append(plain("water", 0.03, 0.22, 0.5, bump=0.35))
+water.data.materials.append(plain("water", 0.03, 0.12, 0.5, bump=0.6))
 hills.data.materials.append(plain("hills", 0.2, 0.9))
 
 # ------------------------------------------------------------------ light: hazy morning sun from the upper left, behind the city
@@ -330,11 +334,11 @@ ramp.color_ramp.elements[1].position = 0.35
 ramp.color_ramp.elements[1].color = (0.42, 0.46, 0.52, 1)
 link(wn, sep.outputs[2], ramp.inputs["Fac"])
 link(wn, ramp.outputs["Color"], bg.inputs["Color"])
-bg.inputs["Strength"].default_value = 0.7
+bg.inputs["Strength"].default_value = 0.9
 sun_d = Vector((0.55, -0.62, -0.42)).normalized()     # travelling toward the camera from the upper left
 bpy.ops.object.light_add(type="SUN")
 sun = bpy.context.object
-sun.data.energy = 6.0
+sun.data.energy = 7.0
 sun.data.angle = math.radians(1.5)
 sun.rotation_euler = sun_d.to_track_quat("-Z", "Y").to_euler()
 

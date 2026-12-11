@@ -146,11 +146,11 @@ def hit(t, size, low=True, gong=None, legno=False, bartok=False, scr=True, chord
     optional col legno and Bartok (snap) pizzicato. size 0..1"""
     s = size
     # timpani on D3 (and the low drum on D2 for the big ones)
-    accent_place('perc', damped(stpan(perc(TIMP_D3 if s > 0.6 else TIMP_D3s, 0.5), 0.25, 0.5), ring) * 0.9 * (0.55 + 0.45 * s), t)
-    if low: accent_place('perc', damped(stpan(perc(TIMP_LO, -3.5), 0.15, 0.5), ring) * 0.7 * s, t)
-    accent_place('perc', damped(stpan(perc(BD(min(7, 3 + int(4 * s)), 1 + int(t * 10) % 2)), -0.05, 0.6), ring + 0.3) * (0.4 + 0.5 * s), t)
+    accent_place('perc', damped(stpan(perc(TIMP_D3 if s > 0.6 else TIMP_D3s, 0.5), -0.05, 0.5), ring) * 0.9 * (0.55 + 0.45 * s), t)
+    if low: accent_place('perc', damped(stpan(perc(TIMP_LO, -3.5), -0.15, 0.5), ring) * 0.7 * s, t)
+    accent_place('perc', damped(stpan(perc(BD(min(7, 3 + int(4 * s)), 1 + int(t * 10) % 2)), -0.2, 0.6), ring + 0.3) * (0.4 + 0.5 * s), t)
     accent_place('perc', mpan(sub_thump(1.6, rng, 62, 36, 0.35 + 0.25 * s, click=0.4), 0.0) * 0.55 * s, t)
-    if gong: accent_place('perc', stpan(perc(gong), 0.35, 0.8) * 0.22 * s, t)
+    if gong: accent_place('perc', stpan(perc(gong), -0.3, 0.8) * 0.22 * s, t)
     # strings: spiccato on the beat in every section, plus sforzando-piano sustains
     for inst, notes, bus, v in [('cb', ['D1', 'D2'], 'cb', 1.0), ('vc', ['D2', 'D3'], 'vc', 1.0), ('vla', list(vla), 'vla', 0.95),
                                 ('vln', list(chord), 'vln2', 0.95)]:
@@ -162,7 +162,7 @@ def hit(t, size, low=True, gong=None, legno=False, bartok=False, scr=True, chord
                 y = y * env([(0, 1.0), (0.12, 0.45), (0.45, 0.16), (1.2, 0.1)], len(y), -PRE / SR)[:, None]
                 accent_place(bus, y * (0.35 + 0.25 * s), t, rise=True, lead=0.012)
     if scr:
-        for f, ir, p, g in [(hz(38), IR['cello'], 0.4, 0.5), (hz(50), IR['cello'], 0.3, 0.35), (hz(62), IR['viola'], 0.1, 0.25)]:
+        for f, ir, p, g in [(hz(38), IR['cello'], -0.15, 0.5), (hz(50), IR['cello'], 0.25, 0.35), (hz(62), IR['viola'], -0.3, 0.25)]:
             y = bow.scratch(f, 0.32, rng, ir=ir, force=2.5 + 1.5 * s)
             accent_place('fx', mpan(y / (np.abs(y).max() + 1e-9) * g * s, p), t)
     if legno:
@@ -189,7 +189,7 @@ for k in (2, 4, 6):
     for inst, nt in [('vc', 'D2'), ('cb', 'D1')]:
         sn(inst, 'spic', nt, tb - 0.15, 0.12, 0.55, rel=0.25, gain=0.45)
         sn(inst, 'spic', nt, tb, 0.2, 0.8, rel=0.35, gain=0.65)
-    accent_place('perc', stpan(perc(TIMP_LO, -3.5), 0.15, 0.5) * 0.28, tb)
+    accent_place('perc', stpan(perc(TIMP_LO, -3.5), -0.15, 0.5) * 0.28, tb)
 # a low cello line, legato: D3 - Eb3 - C#3 (resolving onto the D of the next accent)
 for nt, t0, t1 in [('D3', CUTS[0] + 2 * beat, CUTS[0] + 4 * beat), ('Eb3', CUTS[0] + 4 * beat, CUTS[0] + 6 * beat), ('C#3', CUTS[0] + 6 * beat, CUTS[1])]:
     sn('vc', 'sus', nt, t0, t1 - t0 + 0.03, 0.6, attack=0.10, rel=0.12, gain=0.85, fx=lambda y: tasto(y, 2600),
@@ -212,6 +212,7 @@ for f, p in [(hz(81), -0.6), (hz(82), -0.4)]:
 hit(CUTS[1], 0.7, low=False, legno=True, bartok=True, scr=False, chord=('D5', 'Eb5'), vla=('A4',), sfp=False)
 ACCENTS.append((CUTS[1], 'timpani D3, bass drum, sub; col legno cluster; Bartok pizz (vc/cb); tutti spiccato'))
 u = 3.0 / 16
+T_BRK = CUTS[2] - 0.11                             # a breath (everyone lifts) just before the graphite macro
 P2 = ['D4', 'D4', 'Eb4', 'D4', 'D4', 'Eb4', 'D4', 'F4']
 ACC = {0, 3, 6}
 for i in range(1, 16):
@@ -223,14 +224,14 @@ for i in range(1, 16):
         if i % 8 == 0: sn('cb', 'spic', 'D2', t, 0.2, 0.9, rel=0.3)
 # sustained tension above: violins II tremolo D5/Eb5 (half ponticello), crescendo to the next cut
 for nt in ['D5', 'Eb5']:
-    sn('vln', 'trem', nt, CUTS[1] + 0.05, 2.945, 0.7, bus='vln2', attack=0.25, rel=0.006, gain=1.8,
-       envp=[(0, 0.15), (1.5, 0.35), (2.9, 1.0)], fx=lambda y, n=nt: pont(y, hz(m(n)), 0.45))
+    sn('vln', 'trem', nt, CUTS[1] + 0.05, T_BRK - CUTS[1] - 0.05, 0.7, bus='vln2', attack=0.25, rel=0.012, gain=1.8,
+       envp=[(0, 0.15), (1.5, 0.35), (2.85, 1.0)], fx=lambda y, n=nt: pont(y, hz(m(n)), 0.45))
 for nt in ['A5']:
-    sn('vln', 'trem', nt, 5.8, CUTS[2] - 5.8 - 0.005, 0.7, bus='vln1', attack=0.4, rel=0.006, gain=1.6,
-       envp=[(0, 0.0), (0.8, 0.4), (1.495, 1.0)], fx=lambda y, n=nt: pont(y, hz(m(n)), 0.7))
-sn('cb', 'susnv', 'D1', CUTS[1], 3.05, 0.6, rel=0.05, envp=[(0, 0.5), (1.5, 0.6), (3.0, 0.9)])
-sn('vc', 'trem', 'D2', CUTS[1] + 0.1, 2.9, 0.55, attack=0.3, rel=0.006, gain=0.6, envp=[(0, 0.3), (2.9, 1.0)])
-accent_place('perc', stpan(perc(TIMP_LO, -3.5), 0.15, 0.5) * 0.35, CUTS[1] + 8 * u)
+    sn('vln', 'trem', nt, 5.8, T_BRK - 5.8, 0.7, bus='vln1', attack=0.4, rel=0.012, gain=1.6,
+       envp=[(0, 0.0), (0.8, 0.4), (1.4, 1.0)], fx=lambda y, n=nt: pont(y, hz(m(n)), 0.7))
+sn('cb', 'susnv', 'D1', CUTS[1], T_BRK - CUTS[1], 0.6, rel=0.012, envp=[(0, 0.5), (1.5, 0.6), (2.9, 0.9)])
+sn('vc', 'trem', 'D2', CUTS[1] + 0.1, T_BRK - CUTS[1] - 0.1, 0.55, attack=0.3, rel=0.012, gain=0.6, envp=[(0, 0.3), (2.8, 1.0)])
+accent_place('perc', stpan(perc(TIMP_LO, -3.5), -0.15, 0.5) * 0.35, CUTS[1] + 8 * u)
 
 # ------------------------------------------------------------------ 7.300 graphite macro: 16ths, rising violins
 hit(CUTS[2], 0.85, gong=None, scr=True, bartok=True, chord=('D5', 'Eb5', 'A5'), vla=('A3', 'Bb3'))
@@ -255,7 +256,7 @@ sn('cb', 'susnv', 'D1', CUTS[2], 3.0, 0.75, rel=0.05, envp=[(0, 0.6), (3.0, 1.0)
 sn('vc', 'trem', 'D2', CUTS[2], 2.995, 0.7, attack=0.05, rel=0.006, gain=0.6, envp=[(0, 0.4), (3.0, 1.0)])
 roll = perc(TIMP_ROLL, 0.5)[:int(1.5 * SR)]
 roll = roll * env([(0, 0.05), (1.45, 1.0), (1.5, 1.0)], len(roll))[:, None]
-place(B['perc'], stpan(roll, 0.25, 0.5) * 0.55, CUTS[3] - 1.5, onset=False)
+place(B['perc'], stpan(roll, -0.05, 0.5) * 0.55, CUTS[3] - 1.5, onset=False)
 
 # ------------------------------------------------------------------ 10.300 hand, rapid strokes: the rising cluster crescendo
 hit(CUTS[3], 1.0, gong=None, scr=True, legno=True, bartok=False, chord=('D5', 'Eb5', 'A5'), vla=('A3', 'Bb3'))
@@ -308,7 +309,7 @@ sn('cb', 'susnv', 'D1', CUTS[3], span - 0.012, 0.9, rel=0.012, envp=cr_env)
 roll = perc(TIMP_ROLL, 0.5)
 rl = int((span - 1.0) * SR)
 roll = roll[int(0.3 * SR):int(0.3 * SR) + rl] * env([(0, 0.15), ((span - 1.0) * 0.6, 0.5), (span - 1.0 - 0.012, 1.0), (span - 1.0, 0.0)], rl)[:, None]
-place(B['perc'], stpan(roll, 0.25, 0.5) * 0.75, T_STOP - (span - 1.0), onset=False)
+place(B['perc'], stpan(roll, -0.05, 0.5) * 0.75, T_STOP - (span - 1.0), onset=False)
 # three hammer blows inside the last second (bass drum + low strings), the last one just before the stop
 for tb, g in [(12.42, 0.6), (12.74, 0.75), (13.02, 0.9)]:
     accent_place('perc', stpan(perc(BD(6, 1 + int(tb * 7) % 2)), -0.05, 0.6) * 0.5 * g, tb)
@@ -358,7 +359,7 @@ fl2 = bow.flageolet(hz(m('A7')), NT / SR, rng, f_env2)
 B['air'] += mpan(fl2 * 0.03, 0.15)
 
 # ================================================================== MIX
-PAN = {'vln1': (-0.5, 0.6), 'vln2': (-0.22, 0.6), 'vla': (0.18, 0.6), 'vc': (0.42, 0.6), 'cb': (0.55, 0.5)}
+PAN = {'vln1': (-0.5, 0.6), 'vln2': (-0.22, 0.6), 'vla': (0.05, 0.6), 'vc': (0.25, 0.6), 'cb': (0.35, 0.5)}
 GAIN = {'vln1': 0.0, 'vln2': -1.0, 'vla': -1.0, 'vc': 0.0, 'cb': 0.5, 'solo': 5.0, 'mdl': 0.0, 'perc': -3.0, 'fx': -3.0, 'air': 0.0}
 SEND = {'vln1': 0.40, 'vln2': 0.38, 'vla': 0.36, 'vc': 0.33, 'cb': 0.30, 'solo': 0.42, 'mdl': 0.45, 'perc': 0.34, 'fx': 0.30, 'air': 0.65}
 dry = {}
@@ -372,11 +373,11 @@ for k in BUS: dry[k] = dry[k] * sil
 send = sum(dry[k] * SEND[k] for k in BUS)
 hall = convolve(send, hall_ir(np.random.default_rng(7)))
 # the strategic silence: the hall is drawn back quickly after the stop (as a cinematic cut-off), then reopens for the violin
-gate = env([(0, 1), (T_STOP + 0.01, 1), (T_STOP + 0.20, 0.06), (CUTS[4] - 0.01, 0.06), (CUTS[4] + 0.02, 1)], NT)
+gate = env([(0, 1), (T_STOP + 0.01, 1), (T_STOP + 0.12, 0.04), (CUTS[4] - 0.01, 0.04), (CUTS[4] + 0.02, 1)], NT)
 hall *= gate[:, None]
 mix = sum(dry.values()) + hall * dB(-1.5)
 # by the end of the line file every musical tail has gone: only the room continues into the loop
-mix *= env([(0, 1), (T1 + 6.6, 1), (T1 + 8.9, 0)], NT)[:, None]
+mix *= env([(0, 1), (T1 + 6.2, 1), (T1 + 8.4, 0)], NT)[:, None]
 # gentle bus EQ: keep the sub under control, a touch of air
 mix = hp(mix, 28, 2)
 mix = shelf(mix, 9000, 1.0, 'high')
