@@ -37,6 +37,8 @@ for x0, y0, x1, y1 in np.asarray(segs).reshape(-1, 4):
     ang = min(ang, 180 - ang)
     if ang > 12:
         continue
+    if min(y0, y1) < 0.05 * H or max(y0, y1) > 0.95 * H:   # the film gate's darkened edge is not the drawn line
+        continue
     L = np.hypot(x1 - x0, y1 - y0)
     if L > score:
         best, score = (x0, y0, x1, y1), L

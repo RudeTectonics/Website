@@ -652,7 +652,7 @@ class Look:
         return np.stack([y * (0.992 + 0.012 * y), y, y * (1.006 - 0.012 * y)], -1).astype(np.float32)
 
 
-EXPO = {"BLACK": 1.0, "A": 1.0, "B": 1.35, "D": 1.25, "F": 1.3, "H": 1.3}   # print exposure per shot (paper ~0.85)
+EXPO = {"BLACK": 1.0, "A": 1.0, "B": 1.3, "D": 1.15, "F": 1.25, "H": 1.2}   # print exposure per shot (paper ~0.85)
 
 
 # ================================================================== stages
