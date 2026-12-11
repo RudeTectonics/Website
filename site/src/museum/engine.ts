@@ -302,7 +302,7 @@ void main(){
   vec2 sp = vUv * uRes;
   float hatch = smoothstep(0.45, 0.55, fract((sp.x + sp.y) / 5.0 + noise(sp * 0.05) * 0.4));
   float tone = clamp(1.0 - l * 1.25, 0.0, 1.0);
-  float g = 1.0 - (edge * 0.75 + tone * 0.55 * hatch + tone * 0.18);
+  float g = 1.0 - (edge * 0.75 + tone * 0.45 * hatch + tone * 0.12);
   vec3 graphite = uPaper * (0.18 + 0.82 * g);
   // watercolour, restrained: the room's own colours, softened, settled into three or four transparent washes over the
   // pencil, with granulation in the paper's tooth and darker edges where a wash dried
@@ -323,8 +323,8 @@ void main(){
     pig = clamp(mix(vec3(lum(pig)), pig, 1.18), 0.0, 1.0);
     float gran = 0.82 + 0.36 * noise(sp * 0.45) * noise(sp * 0.13 + 7.0);
     pig = mix(pig, vec3(lum(pig)), 0.3);              // restrained: the hue only hinted
-    pig = max(mix(pig, vec3(1.0), 0.32), vec3(0.5));   // transparent washes: the paper stays the light, nothing muddy
-    float k = 0.5 * gran;
+    pig = max(mix(pig, vec3(1.0), 0.45), vec3(0.62));  // transparent washes: the paper stays the light, nothing muddy
+    float k = 0.4 * gran;
     vec3 washc = uPaper * (1.0 - k * (1.0 - pig));
     float dried = smoothstep(0.02, 0.09, abs(lw - lum(acc2)));
     washc *= 1.0 - 0.07 * dried;
