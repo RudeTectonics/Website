@@ -164,3 +164,20 @@ reference images) is not reachable from this cloud session. These wait for it:
 - the larger Architecture wall;
 - real works in Art and Concepts & Houses;
 - the study of the reference drawings and museum interiors.
+
+## 11 December 2026: the monumental revision
+
+- **Scene:** `tools/museum/museum3.py` replaces `museum.py`, which is kept. It writes routes, signs and line cameras into
+  `museum.json`; the site reads them.
+  - **Atrium of Light:** 28×34 m, 18 m high, white lime plaster, a lantern of white baffles and four corner light slits.
+  - **Architecture:** five vaults with crown slits, 48×24 m, and thin black frames sized to each drawing.
+  - **Concepts & Houses:** a curved wall under a luminous fin ceiling, with an oak floor.
+  - **Art:** the wabi-sabi courtyard open to the sky.
+- **Opening:** P A R A L L A X in Jost 100, very widely spaced. It erodes on entering (SVG filter), then the quote
+  appears once on black.
+- **Film v3:** `tools/film/opening_v3.py`, skyline in `tools/film/skyline_v3.py`, encodes with
+  `tools/film/encode_v3.sh`. It is 16.5 s of black-and-white 16 mm look, cut about every 3 s.
+- **Score:** `tools/film/sound/v3_*.py`. It uses VSCO 2 Community Edition (CC0 1.0; courtesy credit to Versilian
+  Studios and Ivy Audio) with a physical bowed-string model. Accents fall on every cut, the line is held by a solo
+  violin, and it dissolves into the room tone.
+- **Requirements:** see `CHECKLIST.md`.

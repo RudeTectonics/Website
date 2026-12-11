@@ -9,9 +9,9 @@ once it is seen working in the rendered site, not when its code changes. Status:
 | A1 | Every room substantially larger: real dimensions, not camera field of view | ☑ | Hall 28×34×18 m (was 14.4×18×9); Architecture 48×24 m, vault crowns 11.5 m; Concepts 32×22×9 m; courtyard 46×30 m open to the sky. Field of view 54° (was 46–52°). |
 | A2 | Each room a completely different architectural identity (geometry, ceiling, proportion, openings, light) | ☑ | Lantern hall with corner slits · five vaults with crown slits · curved wall under a luminous fin ceiling · open courtyard. Screenshots 03–06. |
 | A3 | White dominant interior walls; refined textures; controlled daylight; no dark or grey-heavy interiors | ☑ | White lime plaster throughout; no grey concrete walls remain inside. |
-| A4 | Wabi-sabi exterior sculpture courtyard: white enclosure walls, open sky, sun, restrained planting, weathered stone, voids, cubic masses from the ground, sculptures on plinths of varying heights, imperfections, contemplative circulation | ☐ | |
-| A5 | Courtyard contrasts with the interiors | ☐ | |
-| A6 | Photoreal quality: no generic geometry, crude textures or artificial CGI | ☐ | |
+| A4 | Wabi-sabi exterior sculpture courtyard: white enclosure walls, open sky, sun, restrained planting, weathered stone, voids, cubic masses from the ground, sculptures on plinths of varying heights, imperfections, contemplative circulation | ☑ | 46×30 m open to the sky: weathered white walls 12.5 m high, a framed void, raked gravel, moss mounds, three cloud-pruned shrubs, a stepping-stone path, seven monoliths, four sculptures on cubic plinths 0.45–1.45 m high, and a loggia for framed works. The sculptures are placeholders, labelled as such. |
+| A5 | Courtyard contrasts with the interiors | ☑ | The only exterior: sun, sky, gravel and stone against the white interior halls. |
+| A6 | Photoreal quality: no generic geometry, crude textures or artificial CGI | ◐ | The atrium and the vaulted gallery come close to architectural photography. The courtyard and Concepts & Houses read as clean, high-end renders rather than photographs. The next step would be more material detail and planting, or GPU path tracing at higher samples (paid, needs approval). |
 
 ## Architecture exhibition
 | # | Requirement | Status | Evidence / limitation |
