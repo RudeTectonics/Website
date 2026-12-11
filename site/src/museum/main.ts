@@ -22,13 +22,14 @@ import '@fontsource/jost/300.css';
 import '@fontsource/jost/400.css';
 import './museum.css';
 import * as THREE from 'three';
-import { b2t, loadTexture, Lines, PAPER, Pictures, Plate, poseOf as importPose, quad, SHADERS, type MuseumDef, type Pose } from './engine';
+import { b2t, loadTexture, Lines, PAPER, Pictures, quad, SHADERS, Station, stationPose, type MuseumDef, type Pose } from './engine';
+import { Dust } from './dust';
 
 declare global { interface Window { __museum?: Record<string, unknown>; __museumDebug?: Record<string, unknown> } }
 const Q = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const BASE = new URL('./museum/', location.href).href;
-const FILM = new URL('./film2/', location.href).href;
+const FILM = new URL('./film3/', location.href).href;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // the half-size renders only where the screen itself is small in device pixels (phones), or on request
 const small = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) < 1400);
@@ -48,6 +49,16 @@ interface Content {
   person: string; featured: string; projects: Project[];
   about: { title: string; body: string[] }; services: { title: string; groups: [string, string[]][] };
   contact: { title: string; body: string }; art: WingItem[]; vision: WingItem[];
+}
+
+interface Reserved { name: string; location: string; type?: string }
+interface ArtItem { id: string; src: string; thumb: string; aspect: number; title: string; artist: string; date: string; medium: string; credit: string; url?: string; placeholder?: boolean }
+interface HouseItem { id: string; src: string; aspect: number; title: string; type: string; note: string; placeholder?: boolean }
+/** exhibits.json: what hangs where. Slots are the frames rendered into the museum; any of them can take another work. */
+interface Exhibits {
+  architecture: { slot: string; project?: string; reserved?: Reserved }[];
+  art: { source: string; slots: { slot: string; item: string }[] };
+  concepts: { source: string; slots: { slot: string; item: string }[] };
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -108,7 +119,7 @@ const flatMat = new THREE.ShaderMaterial({
     void main(){ vec4 s = texture2D(t, vUv);
       vec3 c = uPaperBg > 0.5 ? mix(vec3(0.95, 0.94, 0.91), vec3(0.16, 0.15, 0.14), s.a) : s.rgb;
       gl_FragColor = vec4(c, uA); }`,
-  uniforms: { uRect: { value: new THREE.Vector4() }, t: { value: null }, uA: { value: 0 }, uPaperBg: { value: 0 } },
+  uniforms: { uRect: { value: new THREE.Vector4() }, t: { value: null }, uA: { value: 0 }, uPaperBg: { value: 0 }, uFlipY: { value: 0 } },
   depthTest: false, depthWrite: false, transparent: true,
 });
 const flatMesh = new THREE.Mesh(viewerMesh.geometry, flatMat);
@@ -132,36 +143,88 @@ function resize() {
 
 let def: MuseumDef;
 let content: Content;
-const plates = new Map<string, Plate>();
+let exhibits: Exhibits;
+const stations = new Map<string, Station>();
 let pictures: Pictures;
 let lines: Lines | undefined;
+const LRU = small ? 3 : 5;                 // stations kept in memory (textures and meshes)
+const pinned = new Set<string>();           // the stations of the walk under way: never released
 
-function plate(name: string) {
-  let p = plates.get(name);
-  if (!p) {
-    p = new Plate(name, def, BASE, small);
-    plates.set(name, p);
+/** a station, loaded on first use; the least recently used ones beyond LRU are released (never one in view) */
+function station(name: string) {
+  let s = stations.get(name);
+  if (!s) {
+    s = new Station(name, def, BASE, small);
+    stations.set(name, s);
+    s.ready.catch((e) => console.warn('station', name, e));
   }
-  return p;
+  s.used = performance.now();
+  if (stations.size > LRU) {
+    const keep = new Set([at, ...pinned, ...(move ? [move.a, move.b] : []), ...neighbours(at)]);
+    const old = [...stations.values()].filter((x) => !keep.has(x.name)).sort((a, b) => a.used - b.used);
+    while (stations.size > LRU && old.length) { const o = old.shift()!; o.dispose(); stations.delete(o.name); }
+  }
+  return s;
+}
+/** ready to be seen: loaded, built and uploaded to the GPU. No move starts before its destination is ready. */
+async function ensure(name: string) {
+  const s = station(name);
+  await s.ready;
+  await s.upload(renderer);
+  return s;
 }
 
-type Place = 'pavilion' | 'architecture' | 'art' | 'vision' | `close:${string}`;
-const CAM_OF = (p: Place) => (p === 'pavilion' ? 'hero' : p === 'architecture' ? 'arch' : p.startsWith('close:') ? 'close_' + p.slice(6) : p);
-/** the plate a place is seen in: its own render, or its room's while that is not there */
-const PLATE_OF = (p: Place) => (def.plates[CAM_OF(p)] ? CAM_OF(p) : p.startsWith('close:') ? 'arch' : CAM_OF(p));
-const poseOf = (p: Place): Pose => importPose(def.cameras[CAM_OF(p)]);
-const ARCH_ORDER: string[] = [];          // frame ids along the wall, left to right
+type Room = 'pavilion' | 'architecture' | 'art' | 'vision';
+const roomOf = (st: string) => def.stations[st].room as Room;
+let at = 'hero';                            // the station the visitor stands at
+const GRAPH = new Map<string, string[]>();
+function buildGraph() {
+  const link = (a: string, b: string) => { GRAPH.set(a, [...(GRAPH.get(a) ?? []), b]); GRAPH.set(b, [...(GRAPH.get(b) ?? []), a]); };
+  for (const [room, seq] of Object.entries(def.rooms)) {
+    if (room === 'pavilion') continue;
+    link('hero', seq[0]);
+    for (let i = 0; i < seq.length - 1; i++) link(seq[i], seq[i + 1]);
+  }
+  if (def.stations.c0 && def.stations.c2) link('c0', 'c2');
+}
+const neighbours = (st: string) => GRAPH.get(st) ?? [];
+function pathTo(from: string, to: string) {
+  const prev = new Map<string, string>([[from, '']]);
+  const q = [from];
+  while (q.length) {
+    const s = q.shift()!;
+    if (s === to) break;
+    for (const n of neighbours(s)) if (!prev.has(n)) { prev.set(n, s); q.push(n); }
+  }
+  const out: string[] = [];
+  for (let s = to; s && s !== from; s = prev.get(s)!) out.unshift(s);
+  return out;
+}
 
 /** a pose from Blender coordinates */
 const P = (loc: number[], target: number[], vfov: number, roll = 0): Pose & { roll?: number } => ({ pos: b2t(loc), target: b2t(target), vfov, roll });
 
+// the view: where the visitor looks from the station (yaw about the vertical, pitch), eased toward its target
+const view = { yaw: 0, pitch: 0, vfov: 56 }, viewT = { ...view };
+const dirOf = (yaw: number, pitch: number) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+const anglesOf = (d: THREE.Vector3) => { const n = d.clone().normalize(); return { yaw: Math.atan2(n.x, -n.z), pitch: Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) }; };
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const PITCH = THREE.MathUtils.degToRad(38);
+function lookAtStation(st: string, target?: THREE.Vector3, vfov?: number) {
+  const s = def.stations[st];
+  const a = anglesOf((target ?? b2t(s.look)).clone().sub(b2t(s.loc)));
+  viewT.yaw = view.yaw + wrap(a.yaw - view.yaw); viewT.pitch = a.pitch; viewT.vfov = vfov ?? s.vfov;
+}
+
 // camera state
 let pose: Pose & { roll?: number };
-let place: Place = 'pavilion';
-const weights = new Map<string, number>();       // plate name -> weight
-interface Move { path: (Pose & { roll?: number })[]; dur: number; t: number; a: string; b: string; m0: number; m1: number; resolve: () => void }
+const weights = new Map<string, number>();       // station name -> weight
+interface Leg { path: THREE.Vector3[]; dur: number; a: string; b: string; ease: (t: number) => number }
+interface Move { legs: Leg[]; i: number; t: number; a: string; b: string; heading: 'travel' | 'keep'; final?: { yaw: number; pitch: number; vfov: number }; resolve: () => void }
 let move: Move | undefined;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeIn = (t: number) => t * t * (2 - t) * 0.5 + t * 0.5 * t;      // starts gently, leaves at speed
+const easeOut = (t: number) => 1 - easeIn(1 - t);
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function catmull(pts: THREE.Vector3[], u: number) {
@@ -184,174 +247,242 @@ function along(path: (Pose & { roll?: number })[], u: number): Pose & { roll?: n
     roll: (path[i].roll ?? 0) + ((path[i + 1].roll ?? 0) - (path[i].roll ?? 0)) * t,
   };
 }
-
-/** walk the camera along a path, blending plate a into plate b between m0 and m1 of the way */
-function go(path: (Pose & { roll?: number })[], dur: number, a: string, b: string, m0 = 0.35, m1 = 0.8) {
-  return new Promise<void>((resolve) => {
-    move?.resolve();
-    if (reduced) { dur = Math.min(dur, 0.7); path = [path[0], path[path.length - 1]]; m0 = 0; m1 = 1; }
-    move = { path: [pose, ...path], dur, t: 0, a, b, m0, m1, resolve };
-  });
-}
-
-// the routes between places (Blender coordinates; see tools/museum/museum.py)
-function route(from: Place, to: Place): (Pose & { roll?: number })[] {
-  // the waypoints come with the renders (museum.json, written by tools/museum/museum3.py)
-  const key = `${from}>${to}`;
-  const r = (def as MuseumDef & { routes?: Record<string, { loc: number[]; target: number[]; vfov: number }[]> }).routes?.[key];
-  if (r) return [...r.map((w) => P(w.loc, w.target, w.vfov)), poseOf(to)];
-  return [poseOf(to)];
-}
-const MOVE_DUR = (from: Place, to: Place) => (from.startsWith('close:') && to.startsWith('close:') ? 1.7 : from === 'architecture' && to.startsWith('close:') ? 2.1 : to.startsWith('close:') || from.startsWith('close:') ? 2.1 : 4.2);   // the rooms are large now: unhurried walks
+const pathLen = (pts: THREE.Vector3[]) => { let d = 0; for (let i = 1; i < pts.length; i++) d += pts[i].distanceTo(pts[i - 1]); return d; };
 
 let busy = false;
-async function travel(to: Place) {
-  if (to === place || busy) return;
-  // between two wings, through the pavilion
-  const wing = (p: Place) => (p.startsWith('close:') ? 'architecture' : p);
-  if (place.startsWith('close:') && !to.startsWith('close:') && to !== 'architecture') { await travel('architecture'); }
-  if (wing(place) !== 'pavilion' && wing(to) !== 'pavilion' && wing(place) !== wing(to)) { await travel('pavilion'); }
-  if (to.startsWith('close:') && place !== 'architecture' && !place.startsWith('close:')) { await travel('architecture'); }
-  if (to === place) return;
+/** Walk to a station, through the stations between, without stopping: each leg blends its two stations, and the next
+ *  leg's station is ready before the leg begins. heading 'keep': the visitor keeps looking where they look (a step along
+ *  the wall); 'travel': they look where they walk, and turn at the end to `final` (or the station's own view). */
+async function walk(to: string, opts: { heading?: 'travel' | 'keep'; final?: { target: THREE.Vector3; vfov?: number } } = {}) {
+  if (to === at || busy || !def.stations[to]) return;
   busy = true;
-  const from = place;
-  const pa = PLATE_OF(from), pb = PLATE_OF(to);
-  if (!def.plates[pb]) { busy = false; return; }          // that room has not been rendered
-  await plate(pb).ready.catch(() => undefined);
+  const stops = pathTo(at, to);
+  const route = [at, ...stops];
+  route.forEach((r) => pinned.add(r));
+  const ok = await Promise.all(route.map((s) => ensure(s).then(() => true, () => false)));   // every station on the way, ready
+  if (ok.includes(false)) { route.forEach((r) => pinned.delete(r)); busy = false; return; }
+  const legs: Leg[] = [];
+  const many = stops.length > 1;
+  for (let i = 0; i < stops.length; i++) {
+    const a = route[i], b = route[i + 1];
+    const wps = def.routes[`${a}>${b}`] ?? [];
+    const path = [b2t(def.stations[a].loc), ...wps.map((w) => b2t(w.loc)), b2t(def.stations[b].loc)];
+    const d = pathLen(path);
+    const dur = reduced ? 0.6 : many ? Math.max(1.3, Math.min(2.6, d / 6.5)) : Math.max(1.8, Math.min(4.2, d / 3.6));
+    const e = stops.length === 1 ? ease : i === 0 ? easeIn : i === stops.length - 1 ? easeOut : (t: number) => t;
+    legs.push({ path, dur, a, b, ease: e });
+  }
+  const heading = opts.heading ?? (many || roomOf(to) !== roomOf(at) ? 'travel' : 'keep');
+  let final: Move['final'];
+  if (opts.final) { const s = def.stations[to]; const ang = anglesOf(opts.final.target.clone().sub(b2t(s.loc))); final = { ...ang, vfov: opts.final.vfov ?? s.vfov }; }
+  else if (heading === 'travel') { const s = def.stations[to]; final = { ...anglesOf(b2t(s.look).sub(b2t(s.loc))), vfov: s.vfov }; }
   setPlace(to, true);
-  const lateral = from.startsWith('close:') && to.startsWith('close:');
-  await go(route(from, to), MOVE_DUR(from, to), pa, pb, lateral ? 0.3 : 0.45, lateral ? 0.7 : 0.9);
+  await new Promise<void>((resolve) => { move = { legs, i: 0, t: 0, a: legs[0].a, b: legs[0].b, heading, final, resolve }; });
+  at = to;
+  pinned.clear();
   busy = false;
   setPlace(to, false);
   prefetch();
 }
 
+/** the next stations the visitor can reach, loaded in the background (one at a time, after a pause) */
+let prefetchT = 0;
 function prefetch() {
-  const next: string[] = (place === 'pavilion' ? ['arch', 'art', 'vision'] : place === 'architecture' ? ARCH_ORDER.map((f) => 'close_' + f) : []).filter((n) => def.plates[n]);
-  next.forEach((n, i) => setTimeout(() => plate(n).ready.catch(() => undefined), 300 * i));
+  clearTimeout(prefetchT);
+  const next = neighbours(at).filter((n) => !stations.has(n));
+  const step = () => { const n = next.shift(); if (!n) return; ensure(n).catch(() => undefined).then(() => { prefetchT = window.setTimeout(step, 250); }); };
+  prefetchT = window.setTimeout(step, 400);
+}
+
+function stepMove(dt: number) {
+  if (!move) return;
+  const m = move;
+  const leg = m.legs[m.i];
+  m.t += dt;
+  const u = Math.min(1, m.t / leg.dur);
+  const e = leg.ease(u);
+  const pos = catmull(leg.path, e);
+  // the stations blend over the middle of each leg
+  const s = smooth(0.25, 0.85, e);
+  weights.clear(); weights.set(leg.a, 1 - s); weights.set(leg.b, (weights.get(leg.b) ?? 0) + s);
+  if (m.heading === 'travel') {
+    const ahead = catmull(leg.path, Math.min(1, e + 0.12)).sub(pos);
+    ahead.y = 0;
+    const last = m.i === m.legs.length - 1;
+    if (ahead.lengthSq() > 1e-4 && !(last && u > 0.92)) {
+      const a = anglesOf(ahead);
+      viewT.yaw = view.yaw + wrap(a.yaw - view.yaw); viewT.pitch = 0;
+    }
+    if (last && m.final) {
+      const k = smooth(0.45, 1.0, u);
+      const a = anglesOf(ahead.lengthSq() > 1e-4 ? ahead : dirOf(view.yaw, 0));
+      const y0 = view.yaw + wrap(a.yaw - view.yaw);
+      viewT.yaw = y0 + wrap(m.final.yaw - y0) * k; viewT.pitch = m.final.pitch * k; viewT.vfov = view.vfov + (m.final.vfov - view.vfov) * k;
+    }
+  } else if (m.final && m.i === m.legs.length - 1) {
+    const k = smooth(0.2, 1.0, u);
+    viewT.yaw = view.yaw + wrap(m.final.yaw - view.yaw) * k; viewT.pitch = view.pitch + (m.final.pitch - view.pitch) * k; viewT.vfov = view.vfov + (m.final.vfov - view.vfov) * k;
+  }
+  pose = { pos, target: pos.clone().add(dirOf(view.yaw, view.pitch)), vfov: view.vfov };
+  if (u >= 1) {
+    if (m.i < m.legs.length - 1) { m.i++; m.t = 0; m.a = m.legs[m.i].a; m.b = m.legs[m.i].b; }
+    else { move = undefined; weights.clear(); weights.set(leg.b, 1); m.resolve(); }
+  }
+}
+
+/** go to a room: its first station (or the given one) */
+function travel(room: Room | string) {
+  const st = room === 'pavilion' ? 'hero' : def.rooms[room]?.[0] ?? room;
+  if (project) return closeProject().then(() => walk(st));
+  return walk(st);
 }
 
 // ------------------------------------------------------------------------------------------------ interface
 
 const compass = $('compass'), here = compass.querySelector('.c-here') as HTMLElement;
-const NAMES: Record<string, string> = { pavilion: 'Atrium', architecture: 'Architecture', art: 'Art · the courtyard', vision: 'Concepts & Houses' };
-function setPlace(p: Place, moving: boolean) {
-  place = p;
-  const wing = p.startsWith('close:') ? 'architecture' : p;
-  compass.dataset.at = wing;
+const NAMES: Record<string, string> = { pavilion: 'Atrium', architecture: 'Architecture', art: 'Art · the garden', vision: 'Concepts' };
+function setPlace(st: string, moving: boolean) {
+  const room = roomOf(st);
+  compass.dataset.at = room;
   compass.classList.toggle('moving', moving);
-  let label = NAMES[wing];
-  if (p.startsWith('close:')) {
-    const id = p.slice(6), i = ARCH_ORDER.indexOf(id);
-    label = `Architecture · ${i + 1} / ${ARCH_ORDER.length}`;
-  }
-  here.textContent = label;
-  for (const b of compass.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-current', String(b.dataset.go === wing));
+  const seq = def.rooms[room] ?? [];
+  here.textContent = room === 'pavilion' ? NAMES.pavilion : `${NAMES[room]}${seq.length > 1 ? ` · ${seq.indexOf(st) + 1} / ${seq.length}` : ''}`;
+  for (const b of compass.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-current', String(b.dataset.go === room));
   if (!moving) {
-    const h = p === 'pavilion' ? '#pavilion' : p.startsWith('close:') ? `#architecture-${p.slice(6)}` : p === 'vision' ? '#concepts' : `#${p}`;
-    if (location.hash !== h && !project) history.replaceState(null, '', h);
+    const h = room === 'pavilion' ? '#pavilion' : room === 'vision' ? '#concepts' : `#${room}`;
+    if (location.hash !== h && !project && !sheetOpen) history.replaceState(null, '', h);
     hint();
   }
-  document.body.dataset.place = wing;
+  document.body.dataset.place = room;
 }
 
 function hint() {
   const el = $('hint');
   if (!HUD) return;
   const touch = matchMedia('(pointer: coarse)').matches;
+  const room = roomOf(at);
   const msg: Record<string, string> = {
-    pavilion: touch ? 'Swipe up to walk forward · sideways for Art, or Concepts & Houses' : 'Scroll to walk forward · ← → for Art, or Concepts & Houses',
-    architecture: touch ? 'Tap a drawing · swipe up to approach' : 'Select a drawing · scroll to approach the wall',
-    close: touch ? 'Swipe sideways along the wall · tap to open' : '← → along the wall · select to open',
-    art: 'The sculpture courtyard · the sculptures shown are placeholders until the owner\'s works are installed', vision: '',
+    pavilion: touch ? 'Swipe up to walk forward · drag to look around' : 'Scroll to walk forward · drag to look around · ← → for Art or Concepts',
+    architecture: touch ? 'Drag to look along the walls · tap a drawing · swipe up to walk on' : 'Drag or ← → to look along the walls · select a drawing · scroll to walk on',
+    art: touch ? 'Drag to look around · tap a work' : 'Drag or ← → to look around · select a work · scroll to walk on',
+    vision: touch ? 'Drag to look around · tap a house' : 'Drag or ← → to look around · select a house · scroll to walk on',
   };
-  el.textContent = msg[place.startsWith('close:') ? 'close' : place] ?? '';
+  el.textContent = msg[room] ?? '';
   el.hidden = !el.textContent;
 }
 
 // signage and wall labels follow the camera
 const signEls = [...document.querySelectorAll<HTMLElement>('[data-sign]')];
-let SIGN_AT: Record<string, number[]> = { architecture: [0, 17, 12.1], art: [-14, 3, 11], vision: [14, 3, 11] };   // replaced from museum.json
+let SIGN_AT: Record<string, number[]> = {};
 const labelsEl = $('labels');
 const labelEls = new Map<string, HTMLElement>();
+const v3 = new THREE.Vector3();
 function placeOverlays() {
-  const show = HUD && place === 'pavilion' && !move && !project && phase === 'museum';
+  const show = HUD && at === 'hero' && !move && !project && phase === 'museum';
   for (const el of signEls) {
-    const v = b2t(SIGN_AT[el.dataset.sign!]).project(camera);
+    const p = SIGN_AT[el.dataset.sign!];
+    if (!p) continue;
+    const v = v3.copy(b2t(p)).project(camera);
     el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(0.5 - v.y * 0.5) * H}px) translate(-50%, -100%)`;
     el.classList.toggle('on', show && v.z < 1 && Math.abs(v.x) < 1.05);
   }
-  const inWing = place.startsWith('close:') ? 'architecture' : place;
+  const room = roomOf(at);
   for (const [id, el] of labelEls) {
     const it = pictures.items.get(id)!;
-    const wing = id.startsWith('art') ? 'art' : id.startsWith('vision') ? 'vision' : 'architecture';
     const c = it.def.outer;
-    const anchor = b2t([c[1][0], c[1][1], c[1][2]]);      // beside the frame, at its bottom right
-    const v = anchor.project(camera);
-    const near = place === `close:${id}` || (hoverId === id && !move);
+    const v = v3.copy(b2t(c[1])).project(camera);
+    const near = (hoverId === id || focusId === id) && !move;
     el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W + 14}px, ${(0.5 - v.y * 0.5) * H}px) translate(0, -100%)`;
-    el.classList.toggle('on', HUD && !project && !move && wing === inWing && near && phase === 'museum');
+    el.classList.toggle('on', HUD && !project && it.def.room === room && near && phase === 'museum' && v.z < 1);
   }
 }
 
 // ------------------------------------------------------------------------------------------------ input
 
-let hoverId: string | undefined;
+let hoverId: string | undefined, focusId: string | undefined;
 const ray = new THREE.Raycaster();
 function frameAt(x: number, y: number) {
-  const wing = place.startsWith('close:') ? 'architecture' : place;
-  if (wing === 'pavilion') return undefined;
+  const room = roomOf(at);
+  if (room === 'pavilion') return undefined;
   ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
-  const meshes = [...pictures.items.entries()].filter(([id]) => (wing === 'architecture' ? ARCH_ORDER.includes(id) : id.startsWith(wing))).map(([, it]) => it.mesh);
+  const meshes = [...pictures.items.values()].filter((it) => it.def.room === room).map((it) => it.mesh);
   const hit = ray.intersectObjects(meshes)[0];
-  return hit ? [...pictures.items.entries()].find(([, it]) => it.mesh === hit.object)?.[0] : undefined;
+  if (!hit || hit.distance > 40) return undefined;
+  return [...pictures.items.entries()].find(([, it]) => it.mesh === hit.object)?.[0];
 }
 
-function act(dir: 'forward' | 'back' | 'left' | 'right') {
+/** turn to face a wall: left, right, or back to the station's own view */
+function turn(dir: -1 | 1) {
+  viewT.yaw = Math.round((viewT.yaw + dir * Math.PI / 2) / (Math.PI / 4)) * (Math.PI / 4);
+  viewT.pitch = 0;
+  viewT.vfov = def.stations[at].vfov;
+}
+
+function act(d: 'forward' | 'back' | 'left' | 'right') {
   if (phase !== 'museum' || busy || sheetOpen) return;
-  if (project) { if (dir === 'back') closeProject(); else if (dir === 'left' || dir === 'right') stepImage(dir === 'left' ? -1 : 1); return; }
-  const featured = content.featured;
-  if (place === 'pavilion') ({ forward: () => travel('architecture'), left: () => travel('art'), right: () => travel('vision'), back: () => undefined })[dir]();
-  else if (place === 'architecture') {
-    const mid = Math.floor(ARCH_ORDER.length / 2);
-    ({ forward: () => travel(`close:${featured}`), back: () => travel('pavilion'),
-      left: () => travel(`close:${ARCH_ORDER[mid - 1]}`), right: () => travel(`close:${ARCH_ORDER[mid + 1]}`) })[dir]();
-  } else if (place.startsWith('close:')) {
-    const id = place.slice(6), i = ARCH_ORDER.indexOf(id);
-    if (dir === 'back') travel('architecture');
-    else if (dir === 'forward') openProject(id);
-    else {
-      const j = i + (dir === 'left' ? -1 : 1);
-      if (j >= 0 && j < ARCH_ORDER.length) travel(`close:${ARCH_ORDER[j]}`);
-    }
-  } else if (place === 'art') { if (dir === 'back' || dir === 'right') travel('pavilion'); }
-  else if (place === 'vision') { if (dir === 'back' || dir === 'left') travel('pavilion'); }
+  if (project) { if (d === 'back') closeProject(); else if (d === 'left' || d === 'right') stepImage(d === 'left' ? -1 : 1); return; }
+  focusId = undefined;
+  const room = roomOf(at);
+  if (room === 'pavilion') {
+    if (d === 'forward') travel('architecture');
+    else if (d === 'left') travel('art');
+    else if (d === 'right') travel('vision');
+    return;
+  }
+  const seq = def.rooms[room];
+  const i = seq.indexOf(at);
+  if (d === 'left' || d === 'right') { turn(d === 'left' ? -1 : 1); return; }
+  // forward and back: along the room's stations; back from the first returns to the atrium
+  if (d === 'forward' && i < seq.length - 1) walk(seq[i + 1]);
+  else if (d === 'back') walk(i > 0 ? seq[i - 1] : 'hero', { heading: i > 0 ? 'keep' : 'travel' });
 }
 
-let wheelAcc = { x: 0, y: 0 }, wheelT = 0;
+let wheelAcc = 0, wheelT = 0;
 addEventListener('wheel', (e) => {
   if (sheetOpen || phase !== 'museum') return;
   if (project && (e.target as HTMLElement).closest('#info')) return;      // let the text scroll
   e.preventDefault();
+  if (project) return;
+  // sideways (a trackpad's two-finger swipe): look around, continuously
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { viewT.yaw += e.deltaX * 0.0022; return; }
   const now = performance.now();
-  if (now - wheelT > 400) wheelAcc = { x: 0, y: 0 };
+  if (now - wheelT > 400) wheelAcc = 0;
   wheelT = now;
-  wheelAcc.x += e.deltaX; wheelAcc.y += e.deltaY;
+  wheelAcc += e.deltaY;
   if (busy) return;
-  if (Math.abs(wheelAcc.y) > 70 && Math.abs(wheelAcc.y) > Math.abs(wheelAcc.x)) { act(wheelAcc.y > 0 ? 'forward' : 'back'); wheelAcc = { x: 0, y: 0 }; }
-  else if (Math.abs(wheelAcc.x) > 70) { act(wheelAcc.x > 0 ? 'right' : 'left'); wheelAcc = { x: 0, y: 0 }; }
+  if (Math.abs(wheelAcc) > 70) { act(wheelAcc > 0 ? 'forward' : 'back'); wheelAcc = 0; }
 }, { passive: false });
 
-let touch0: { x: number; y: number; t: number } | undefined;
-addEventListener('touchstart', (e) => { const t = e.touches[0]; touch0 = { x: t.clientX, y: t.clientY, t: performance.now() }; }, { passive: true });
-addEventListener('touchend', (e) => {
-  if (!touch0 || phase !== 'museum' || sheetOpen) return;
-  if (project && (e.target as HTMLElement).closest('#info')) { touch0 = undefined; return; }
-  const t = e.changedTouches[0], dx = t.clientX - touch0.x, dy = t.clientY - touch0.y;
-  touch0 = undefined;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) return;
-  if (Math.abs(dy) > Math.abs(dx)) act(dy < 0 ? 'forward' : 'back'); else act(dx < 0 ? 'right' : 'left');
-}, { passive: true });
+// drag to look around (mouse, pen, touch); a quick vertical swipe walks; a tap selects
+let drag: { x: number; y: number; t: number; x0: number; y0: number; id: number; moved: boolean } | undefined;
+canvas.addEventListener('pointerdown', (e) => {
+  if (phase !== 'museum' || project || sheetOpen) return;
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), id: e.pointerId, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; canvas.classList.add('looking'); }
+  if (drag.moved) {
+    const k = THREE.MathUtils.degToRad(view.vfov) / H;          // the room follows the hand, one to one
+    const touchVertical = e.pointerType === 'touch' && Math.abs(e.clientY - drag.y0) > Math.abs(e.clientX - drag.x0) * 1.4;
+    if (!touchVertical) { viewT.yaw -= dx * k * 1.05; viewT.pitch = THREE.MathUtils.clamp(viewT.pitch + dy * k * 0.9, -PITCH, PITCH); }
+    focusId = undefined;
+  }
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = (e: PointerEvent) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = undefined;
+  canvas.classList.remove('looking');
+  const dt = performance.now() - d.t, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+  if (e.pointerType === 'touch' && dt < 450 && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.4) { act(dy < 0 ? 'forward' : 'back'); return; }
+  if (!d.moved) select(e.clientX, e.clientY);
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) { drag = undefined; canvas.classList.remove('looking'); } });
 
 addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).closest('input,textarea')) return;
@@ -359,13 +490,11 @@ addEventListener('keydown', (e) => {
   if (sheetOpen) return;
   const k: Record<string, 'forward' | 'back' | 'left' | 'right'> = { ArrowUp: 'forward', w: 'forward', ArrowDown: 'back', s: 'back', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
   if (k[e.key] && !(e.target as HTMLElement).closest('#info')) { e.preventDefault(); act(k[e.key]); }
-  if (e.key === 'Enter' && place.startsWith('close:') && !project && document.activeElement === document.body) openProject(place.slice(6));
+  if (e.key === 'Enter' && focusId && !project && document.activeElement === document.body) openItem(focusId);
 });
 
-const pointer = new THREE.Vector2(), pointerEase = new THREE.Vector2();
 addEventListener('pointermove', (e) => {
-  pointer.set((e.clientX / W) * 2 - 1, (e.clientY / H) * 2 - 1);
-  if (phase !== 'museum' || project || move || e.pointerType === 'touch') return;
+  if (phase !== 'museum' || project || move || drag || e.pointerType === 'touch') return;
   const id = frameAt(e.clientX, e.clientY);
   if (id !== hoverId) {
     if (hoverId) pictures.items.get(hoverId)!.target = 0;
@@ -374,20 +503,36 @@ addEventListener('pointermove', (e) => {
     canvas.style.cursor = id ? 'pointer' : '';
   }
 });
-canvas.addEventListener('click', (e) => {
+function select(x: number, y: number) {
   if (phase !== 'museum' || project || busy) return;
-  const id = frameAt(e.clientX, e.clientY);
-  if (id && ARCH_ORDER.includes(id)) openProject(id);
-  else if (id) travel(id.startsWith('art') ? 'art' : 'vision');
-});
+  const id = frameAt(x, y);
+  if (id) openItem(id);
+}
 
-for (const b of compass.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => {
-  if (project) { closeProject().then(() => travel(b.dataset.go as Place)); return; }
-  travel(b.dataset.go as Place);
-};
-for (const s of signEls) { s.onclick = () => travel(s.dataset.sign as Place); }
+for (const b of compass.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => travel(b.dataset.go as Room);
+for (const s of signEls) { s.onclick = () => travel(s.dataset.sign as Room); }
 
-// ------------------------------------------------------------------------------------------------ projects (stages A-G)
+/** bring a frame into focus: walk to the station it is seen from, turn to it, and come close enough that it fills
+ *  most of the view (stage A of opening it) */
+async function focusFrame(id: string) {
+  const it = pictures.items.get(id);
+  if (!it) return;
+  const st = it.def.station;
+  const c = b2t(it.def.centre);
+  if (st !== at) await walk(st, { heading: 'travel', final: { target: c } });
+  if (busy) return;
+  const s = def.stations[st];
+  const dist = c.distanceTo(b2t(s.loc));
+  const o = it.def.outer;
+  const fh = Math.abs(o[2][2] - o[1][2]), fw = b2t(o[0]).distanceTo(b2t(o[1]));
+  const aspect = W / H;
+  const vf = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(fh / 0.74, fw / (0.74 * aspect)) / 2 / dist));
+  lookAtStation(st, c, THREE.MathUtils.clamp(vf, 14, s.vfov));
+  focusId = id;
+  await new Promise((r) => setTimeout(r, reduced ? 100 : 850));
+}
+
+// ------------------------------------------------------------------------------------------------ the works: architecture (stages A-G), art, concepts
 
 interface Study { sketch: THREE.Texture; lines: THREE.Texture; tone: THREE.Texture; photo: THREE.Texture; paper: [number, number, number]; aspect: number }
 const studies = new Map<string, Promise<Study | undefined>>();
@@ -397,7 +542,6 @@ function study(p: Project) {
     s = (async () => {
       try {
         const [sketch, layers, photo] = await Promise.all(['sketch.jpg', 'layers.png', 'photo.jpg'].map((f) => loadTexture(BASE + p.sketch + f)));
-        const ln = layers, tone = layers;          // red: line coverage, green: tone (tools/museum/pack_study.py)
         const img = sketch.image as unknown as ImageBitmap;
         // the paper's colour, from the drawing's corner, so the paper reads as the wall's own light
         const c = document.createElement('canvas'); c.width = 24; c.height = 24;
@@ -406,7 +550,7 @@ function study(p: Project) {
         let r = 0, gg = 0, b = 0;
         for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
         const n = d.length / 4 * 255;
-        return { sketch, lines: ln, tone, photo, paper: [r / n, gg / n, b / n] as [number, number, number], aspect: img.width / img.height };
+        return { sketch, lines: layers, tone: layers, photo, paper: [r / n, gg / n, b / n] as [number, number, number], aspect: img.width / img.height };
       } catch { return undefined; }
     })();
     studies.set(p.id, s);
@@ -414,7 +558,40 @@ function study(p: Project) {
   return s;
 }
 
-let project: { p: Project; s?: Study; from: Place; r0: { x: number; y: number; w: number; h: number }; img: number; flat?: THREE.Texture } | undefined;
+/** what hangs in a frame (exhibits.json): a project with its study, a reserved project, an artwork, a house */
+type Item = { kind: 'project'; p: Project } | { kind: 'reserved'; r: Reserved } | { kind: 'art'; a: ArtItem; n: number } | { kind: 'house'; h: HouseItem; n: number };
+const itemAt = new Map<string, Item>();
+let artItems: ArtItem[] = [], houseItems: HouseItem[] = [];
+const ARCH_SLOTS: string[] = [];             // slots holding a project, in walking order
+
+/** a sheet of paper with a project's name set on it, for a frame whose drawing is still to come */
+function titleCard(name: string, location: string, aspect: number) {
+  const w = 1400, h = Math.round(w / aspect);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f2f0ec'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#3a3835';
+  g.textAlign = 'center';
+  const size = Math.min(w, h) * 0.055;
+  g.font = `300 ${size}px "Cormorant Garamond", serif`;
+  const words = name.split(' '), rows: string[] = [];
+  let line = '';
+  for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w * 0.78 && line) { rows.push(line); line = wd; } else line = t; }
+  rows.push(line);
+  const y0 = h / 2 - (rows.length - 1) * size * 0.62;
+  rows.forEach((r, i) => g.fillText(r, w / 2, y0 + i * size * 1.24));
+  g.font = `300 ${size * 0.42}px Jost, sans-serif`;
+  g.fillStyle = '#6d6a65';
+  const sp = (s: string) => s.toUpperCase().split('').join(' ');
+  g.fillText(sp(location), w / 2, y0 + rows.length * size * 1.24 + size * 0.2);
+  g.fillText(sp('Drawings to follow'), w / 2, h - size * 0.9);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  (t as unknown as { image: { width: number; height: number } }).image = c;
+  return t;
+}
+
+let project: { id: string; item: Item; s?: Study; r0: { x: number; y: number; w: number; h: number }; img: number; flat?: THREE.Texture } | undefined;
 let viewer = { on: false, rect: { x: 0, y: 0, w: 0, h: 0 }, flat: 0 };
 const info = $('info'), infoBody = $('info-body');
 const tw = (dur: number, f: (t: number) => void) => new Promise<void>((res) => {
@@ -430,75 +607,123 @@ const tw = (dur: number, f: (t: number) => void) => new Promise<void>((res) => {
 const lerpRect = (a: typeof viewer.rect, b: typeof viewer.rect, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
 function fit(aspect: number, panel: boolean) {
   const mobile = W < 760;
-  const pw = panel && !info.classList.contains('folded') ? (mobile ? 0 : Math.min(560, W * 0.34)) : 0;
+  const pw = panel && !info.classList.contains('folded') ? (mobile ? 0 : Math.min(600, W * 0.36)) : 0;
   const ph = panel && !info.classList.contains('folded') && mobile ? H * 0.46 : 0;
-  const m = mobile ? 14 : 40, top = mobile ? 58 : 70;
+  const m = mobile ? 10 : 28, top = mobile ? 54 : 64;
   const aw = W - pw - 2 * m, ah = H - ph - top - m;
   let w = aw, h = aw / aspect;
   if (h > ah) { h = ah; w = ah * aspect; }
   return { x: m + (aw - w) / 2, y: top + (ah - h) / 2, w, h };
 }
 function sfx(name: 'open' | 'close') { audio.play(name); }
+/** the image's own rectangle on screen, within its frame's paper */
+function imageRect(id: string) {
+  const r = pictures.rect(id, camera, W, H);
+  const f = pictures.items.get(id)!.mat.uniforms.uFit.value as THREE.Vector4;
+  return { x: r.x + f.z * r.w, y: r.y + (1 - f.w - f.y) * r.h, w: r.w * f.x, h: r.h * f.y };
+}
 
-async function openProject(id: string) {
-  const p = content.projects.find((q) => q.frame === id || q.id === id);
-  if (!p || project || busy) return;
+async function openItem(id: string) {
+  const item = itemAt.get(id);
+  if (!item || project || busy) return;
+  await focusFrame(id);
+  if (busy || project) return;
   busy = true;
-  const from = place;
-  const s = await study(p);
-  if (place !== `close:${p.frame}`) { busy = false; await travel(`close:${p.frame}`); busy = true; }
   if (hoverId) { pictures.items.get(hoverId)!.target = 0; hoverId = undefined; }
   sfx('open');
-  history.pushState({ project: p.id }, '', `#works-${p.id}`);
-  const r0 = pictures.rect(p.frame, camera, W, H);
-  project = { p, s, from, r0, img: 0 };
+  const key = item.kind === 'project' ? item.p.id : item.kind === 'art' ? item.a.id : item.kind === 'house' ? item.h.id : id;
+  history.pushState({ item: key }, '', `#works-${key}`);
   document.body.classList.add('in-project');
-  // stage B: the frame comes forward and opens to the screen
+  const r0 = imageRect(id);
+  const s = item.kind === 'project' ? await study(item.p) : undefined;
+  project = { id, item, s, r0, img: 0 };
   const u = viewerMat.uniforms;
-  if (s) { u.tSketch.value = s.sketch; u.tLines.value = s.lines; u.tTone.value = s.tone; u.tPhoto.value = s.photo; u.uPaper.value.set(...s.paper); u.uHasPhoto.value = 1; u.uImg.value.set(s.aspect, 1); }
   u.tScene.value = compRT.texture;
   u.uR0.value.set(r0.x / W, 1 - (r0.y + r0.h) / H, r0.w / W, r0.h / H);
   u.uP.value = 0; u.uOnPaper.value = 0;
-  viewer = { on: true, rect: { ...r0 }, flat: 0 };
-  pictures.items.get(p.frame)!.mat.uniforms.uFade.value = 0;
-  const aspect = s ? s.aspect : r0.w / r0.h;
-  const r1 = fit(aspect, false);
-  await tw(1.25, (t) => { viewer.rect = lerpRect(r0, r1, t); u.uOnPaper.value = t; blit.material.uniforms.uDim.value = t * 0.94; });
-  // stage C: lines, shadows, textures, colour
-  if (s) await tw(reduced ? 0.4 : 3.6, (t) => { u.uP.value = t; });
-  // stage D is the photograph alone; stage E brings its text in beside it
-  fillInfo(p);
-  info.hidden = false;
-  requestAnimationFrame(() => info.classList.add('on'));
-  const r2 = fit(aspect, true);
-  await tw(0.8, (t) => { viewer.rect = lerpRect(r1, r2, t); });
+  pictures.items.get(id)!.mat.uniforms.uFade.value = 0;
+  if (s) {
+    // stage B: the drawing comes forward and opens to the screen; C: lines, shadows, textures, colour
+    u.tSketch.value = s.sketch; u.tLines.value = s.lines; u.tTone.value = s.tone; u.tPhoto.value = s.photo; u.uPaper.value.set(...s.paper); u.uHasPhoto.value = 1; u.uImg.value.set(s.aspect, 1);
+    viewer = { on: true, rect: { ...r0 }, flat: 0 }; viewerAlpha = 1;
+    const r1 = fit(s.aspect, false);
+    await tw(1.25, (t) => { viewer.rect = lerpRect(r0, r1, t); u.uOnPaper.value = t; blit.material.uniforms.uDim.value = t * 0.94; });
+    await tw(reduced ? 0.4 : 3.6, (t) => { u.uP.value = t; });
+    fillInfo(item);
+    info.hidden = false;
+    requestAnimationFrame(() => info.classList.add('on'));
+    const r2 = fit(s.aspect, true);
+    await tw(0.8, (t) => { viewer.rect = lerpRect(r1, r2, t); });
+  } else {
+    // a work without a study: the image itself (or the title card) comes forward, then its text
+    const it = pictures.items.get(id)!;
+    let tex = it.mat.uniforms.map.value as THREE.Texture | null;
+    const src = item.kind === 'art' ? item.a.src : item.kind === 'house' ? item.h.src : undefined;
+    if (src) { const full = await loadTexture(BASE + src).catch(() => undefined); if (full) { tex = full; project.flat = full; } }
+    const im = tex?.image as { width: number; height: number } | undefined;
+    const aspect = im ? im.width / im.height : r0.w / r0.h;
+    flatMat.uniforms.t.value = tex; flatMat.uniforms.uPaperBg.value = 0; flatMat.uniforms.uFlipY.value = tex instanceof THREE.CanvasTexture ? 1 : 0;
+    viewer = { on: true, rect: { ...r0 }, flat: 1 }; viewerAlpha = 0;
+    fillInfo(item);
+    const r2 = fit(aspect, true);
+    await tw(1.15, (t) => { viewer.rect = lerpRect(r0, r2, t); blit.material.uniforms.uDim.value = t * 0.94; });
+    info.hidden = false;
+    requestAnimationFrame(() => info.classList.add('on'));
+  }
   busy = false;
   $('info-close').focus({ preventScroll: true });
 }
 
-function fillInfo(p: Project) {
-  const i = ARCH_ORDER.indexOf(p.frame);
-  const facts = p.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
-  const thumbs = [{ src: p.photo, caption: p.photo_caption, kind: 'photo' as const }, ...p.more]
-    .map((m, k) => `<button class="i-thumb${k === 0 ? ' on' : ''}" data-img="${k}" aria-label="${esc(m.caption)}"><img src="${BASE + m.src}" alt="" loading="lazy" /></button>`).join('');
-  infoBody.innerHTML = `
-    <p class="i-kicker">Architecture · ${i + 1} / ${ARCH_ORDER.length}</p>
-    <h2 id="info-title">${esc(p.name)}</h2>
-    <p class="i-meta">${esc(p.location)}<br />${esc(p.type)}${p.status ? ' · ' + esc(p.status) : ''}</p>
-    ${facts ? `<dl class="i-facts">${facts}</dl>` : ''}
-    <h3>Concept</h3><p>${esc(p.concept)}</p>${p.description ? `<p>${esc(p.description)}</p>` : ''}
-    <h3>Role</h3><ul class="i-role">${p.role.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-    ${p.credits ? `<p class="i-credits">${esc(p.credits)}</p>` : ''}
-    <h3>Images and drawings</h3><div class="i-thumbs">${thumbs}</div>
-    <p class="i-cap" id="i-cap">${esc(p.photo_caption)}</p>
-    <p class="i-src">Facts: the owner's portfolio and project list. Photographs: the owner's portfolio.</p>`;
-  for (const b of infoBody.querySelectorAll<HTMLButtonElement>('[data-img]')) b.onclick = () => showImage(Number(b.dataset.img));
+const facts = (pairs: [string, string][]) => pairs.length ? `<dl class="i-facts">${pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
+function fillInfo(item: Item) {
+  if (item.kind === 'project') {
+    const p = item.p;
+    const i = ARCH_SLOTS.indexOf(p.frame);
+    const thumbs = [{ src: p.photo, caption: p.photo_caption, kind: 'photo' as const }, ...p.more]
+      .map((m, k) => `<button class="i-thumb${k === 0 ? ' on' : ''}" data-img="${k}" aria-label="${esc(m.caption)}"><img src="${BASE + m.src}" alt="" loading="lazy" /></button>`).join('');
+    infoBody.innerHTML = `
+      <p class="i-kicker">Architecture · ${i + 1} / ${ARCH_SLOTS.length}</p>
+      <h2 id="info-title">${esc(p.name)}</h2>
+      <p class="i-meta">${esc(p.location)}<br />${esc(p.type)}${p.status ? ' · ' + esc(p.status) : ''}</p>
+      ${facts(p.facts)}
+      <h3>Concept</h3><p>${esc(p.concept)}</p>${p.description ? `<p>${esc(p.description)}</p>` : ''}
+      <h3>Role</h3><ul class="i-role">${p.role.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      ${p.credits ? `<p class="i-credits">${esc(p.credits)}</p>` : ''}
+      <h3>Images and drawings</h3><div class="i-thumbs">${thumbs}</div>
+      <p class="i-cap" id="i-cap">${esc(p.photo_caption)}</p>
+      <p class="i-src">Facts: the owner's portfolio and project list. Photographs: the owner's portfolio.</p>`;
+    for (const b of infoBody.querySelectorAll<HTMLButtonElement>('[data-img]')) b.onclick = () => showImage(Number(b.dataset.img));
+  } else if (item.kind === 'reserved') {
+    const r = item.r;
+    infoBody.innerHTML = `
+      <p class="i-kicker">Architecture · in preparation</p>
+      <h2 id="info-title">${esc(r.name)}</h2>
+      <p class="i-meta">${esc(r.location)}${r.type ? `<br />${esc(r.type)}` : ''}</p>
+      <p>The drawings, photographs and description of this project are being prepared and will hang here.</p>
+      <p class="i-src">Project name and location: the owner's project list.</p>`;
+  } else if (item.kind === 'art') {
+    const a = item.a;
+    infoBody.innerHTML = `
+      <p class="i-kicker">Art · ${item.n} / ${artItems.length}</p>
+      <h2 id="info-title">${esc(a.title)}</h2>
+      <p class="i-meta">${esc(a.artist)}<br />${esc(a.date)}</p>
+      ${facts([['Medium', a.medium]])}
+      <p class="i-note">Shown in place of the owner's own work, which will replace it: a public-domain drawing from The Metropolitan Museum of Art's Open Access collection (CC0).</p>
+      <p class="i-credits">${esc(a.credit)}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">The Met</a>` : ''}</p>`;
+  } else {
+    const h = item.h;
+    infoBody.innerHTML = `
+      <p class="i-kicker">Concepts · ${item.n} / ${houseItems.length}</p>
+      <h2 id="info-title">${esc(h.title)}</h2>
+      <p class="i-meta">${esc(h.type)}</p>
+      <p class="i-note">${esc(h.note)}</p>`;
+  }
 }
 
-// stage F: the further images and drawings
+// stage F: the further images and drawings of a project
 async function showImage(k: number) {
-  if (!project || busy) return;
-  const p = project.p;
+  if (!project || busy || project.item.kind !== 'project') return;
+  const p = project.item.p;
   const all = [{ src: p.photo, caption: p.photo_caption, kind: 'photo' as const }, ...p.more];
   k = (k + all.length) % all.length;
   if (k === project.img) return;
@@ -516,6 +741,7 @@ async function showImage(k: number) {
       const im = tex.image as unknown as ImageBitmap;
       flatMat.uniforms.t.value = tex;
       flatMat.uniforms.uPaperBg.value = all[k].kind === 'drawing' ? 1 : 0;
+      flatMat.uniforms.uFlipY.value = 0;
       project.flat?.dispose();
       project.flat = tex;
       viewer.rect = fit(im.width / im.height, true);
@@ -532,24 +758,27 @@ async function closeProject() {
   if (!project || busy) return;
   busy = true;
   sfx('close');
-  const { p, s, r0, from } = project;
+  const { id, s, r0 } = project;
   info.classList.remove('on');
   setTimeout(() => { info.hidden = true; }, 500);
-  if (project.img !== 0) {
-    await tw(0.3, (t) => { viewer.flat = 1 - t; });
-    project.img = 0; viewerAlpha = 1;
-  }
   const r = { ...viewer.rect };
   const u = viewerMat.uniforms;
-  if (s) await tw(reduced ? 0.3 : 1.5, (t) => { u.uP.value = 1 - t; });
-  await tw(1.1, (t) => { viewer.rect = lerpRect(r, r0, t); u.uOnPaper.value = 1 - t; blit.material.uniforms.uDim.value = (1 - t) * 0.94; });
-  pictures.items.get(p.frame)!.mat.uniforms.uFade.value = 1;
-  viewer.on = false;
+  if (s) {
+    if (project.img !== 0) { await tw(0.3, (t) => { viewer.flat = 1 - t; }); project.img = 0; viewerAlpha = 1; }
+    await tw(reduced ? 0.3 : 1.5, (t) => { u.uP.value = 1 - t; });
+    await tw(1.1, (t) => { viewer.rect = lerpRect(r, r0, t); u.uOnPaper.value = 1 - t; blit.material.uniforms.uDim.value = (1 - t) * 0.94; });
+  } else {
+    await tw(1.0, (t) => { viewer.rect = lerpRect(r, r0, t); blit.material.uniforms.uDim.value = (1 - t) * 0.94; });
+  }
+  pictures.items.get(id)!.mat.uniforms.uFade.value = 1;
+  viewer.on = false; viewer.flat = 0; viewerAlpha = 1;
+  if (project.flat && project.item.kind !== 'project') project.flat.dispose();
   project = undefined;
   document.body.classList.remove('in-project');
   busy = false;
-  if (isWork(location.hash)) history.replaceState(null, '', `#architecture-${p.frame}`);
-  if (from !== place) await travel(from);
+  if (isWork(location.hash)) history.replaceState(null, '', `#${roomOf(at) === 'vision' ? 'concepts' : roomOf(at)}`);
+  // step back from the wall: the view widens again, still facing the work
+  viewT.vfov = def.stations[at].vfov; viewT.pitch *= 0.5;
 }
 $('info-close').onclick = () => closeProject();
 $('info-fold').onclick = () => {
@@ -558,9 +787,10 @@ $('info-fold').onclick = () => {
   $('info-fold').textContent = folded ? 'Show text' : 'Hide text';
   if (project) {
     const from = { ...viewer.rect };
-    const a = project.img === 0 ? (project.s ? project.s.aspect : 1) : (flatMat.uniforms.t.value.image.width / flatMat.uniforms.t.value.image.height);
+    const t = flatMat.uniforms.t.value as THREE.Texture | null;
+    const a = project.s && project.img === 0 ? project.s.aspect : t ? (t.image as { width: number }).width / (t.image as { height: number }).height : 1;
     const to = fit(a, true);
-    tw(0.6, (t) => { viewer.rect = lerpRect(from, to, t); });
+    tw(0.6, (k) => { viewer.rect = lerpRect(from, to, k); });
   }
 };
 
@@ -586,7 +816,7 @@ function openSheet(kind: string) {
   for (const b of sheetBody.querySelectorAll<HTMLButtonElement>('[data-work]')) b.onclick = () => {
     closeSheet();
     const p = c.projects.find((q) => q.id === b.dataset.work)!;
-    (project ? closeProject() : Promise.resolve()).then(() => openProject(p.frame));
+    (project ? closeProject() : Promise.resolve()).then(() => openItem(p.frame));
   };
   sheet.hidden = false;
   sheetOpen = true;
@@ -598,7 +828,7 @@ function closeSheet() {
   sheet.classList.remove('on');
   sheetOpen = false;
   setTimeout(() => { if (!sheetOpen) sheet.hidden = true; }, 450);
-  if (!project) setPlace(place, false);
+  if (!project) setPlace(at, false);
 }
 $('sheet-close').onclick = closeSheet;
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sheet]')) b.onclick = () => openSheet(b.dataset.sheet!);
@@ -688,76 +918,97 @@ $('sound').onclick = () => audio.set(!audio.on);
 type Phase = 'gate' | 'film' | 'line' | 'museum';
 let phase: Phase = 'gate';
 let lineT = -1;                  // seconds into the line sequence
-const LINE_DUR = 9.2;
+const LINE_DUR = 9.6;
 const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
 
-/** The opening film and where its last graphite line lies (film2/film.json, measured by tools/film/measure_line.py).
- *  The first line in space (the base of the pavilion's north wall, seen from just above it) starts exactly on it: the
- *  camera is rolled to the film line's tilt and the view shifted onto its height, both easing away as the camera leaves. */
-let filmCfg = { sources: { webm_1080: 'opening_1080.webm', mp4_1080: 'opening_1080.mp4', mp4_720: 'opening_720.mp4' }, line: { left: 0.483, right: 0.543 } };
-let C0 = P([0, 14.4, 0.62], [0, 17, 0.02], 52, 0);          // replaced from museum.json (line_cams)
-let lineShift0 = 0;                 // px, at the start of the line sequence
-function filmLine() {
+/** The opening film (film3/film.json) ends on one luminous line drawn up the paper toward the vanishing point. The
+ *  museum's first line, the axis of its floor, starts exactly there: the camera sits just above the floor at the
+ *  film's own height and pitch (from the paper's horizon), so the axis lies on the film's line, and the camera goes on
+ *  forward along it, rising, while the rest of the museum is drawn around it. */
+interface FilmCfg { sources: Record<string, string>; first_frame?: string; last_frame?: string; duration?: number; line: { bottom: number[]; top: number[]; horizon: number } }
+let filmCfg: FilmCfg = { sources: { mp4: 'parallax_film.mp4' }, line: { bottom: [0.505, 1], top: [0.499, 0.45], horizon: 0.333 } };
+let C0 = P([0, -16.75, 0.16], [0, 82, 0], 52, 0);          // replaced from museum.json (line_cams)
+let C1 = P([0, -14.6, 0.9], [0, 82, 2.6], 54, 0);
+let firstReach = 1.5;                // metres of the axis already drawn when the film ends (to the film line's top)
+function coverMap() {
   const v = $<HTMLVideoElement>('filmv');
-  const vw = v.videoWidth || 1920, vh = v.videoHeight || 1080;
-  const sc = Math.max(W / vw, H / vh), dw = vw * sc, dh = vh * sc, ox = (W - dw) / 2, oy = (H - dh) / 2;   // object-fit: cover
-  const { left, right } = filmCfg.line;
-  return { rollDeg: THREE.MathUtils.radToDeg(Math.atan((right - left) * dh / dw)), yMid: oy + dh * (left + (right - left) * ((W / 2 - ox) / dw)) };
+  const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
+  const sc = Math.max(W / vw, H / vh), dw = vw * sc, dh = vh * sc;
+  return { ox: (W - dw) / 2, oy: (H - dh) / 2, dw, dh };
 }
 function calibrateLine() {
-  const fl = filmLine();
-  C0.roll = fl.rollDeg;
-  camera.clearViewOffset();
-  const saved = phase; phase = 'line';
-  applyCamera(C0);
-  phase = saved;
-  const first = def?.lines.find((l) => l[6] === 'first') as number[] | undefined;
-  const fy = first ? first[1] : 17;                      // the base of the hall's north wall
-  const a = b2t([-1, fy, 0]).project(camera), b = b2t([1, fy, 0]).project(camera);
-  const yProj = (0.5 - ((a.y + b.y) / 2) * 0.5) * H;
-  lineShift0 = yProj - fl.yMid;
+  if (!def) return;
+  const m = coverMap();
+  const L = filmCfg.line;
+  const yh = m.oy + m.dh * L.horizon, yt = m.oy + m.dh * L.top[1];
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(C0.vfov) / 2);
+  // the horizon above the centre: the camera looks down by this much
+  const down = Math.atan((0.5 - yh / H) * 2 * tanHalf);
+  const c0 = def.line_cams?.c0?.loc ?? [0, -16.75, 0.16];
+  C0 = P(c0, [c0[0], c0[1] + 10 * Math.cos(down), c0[2] - 10 * Math.sin(down)], C0.vfov, 0);
+  // how far along the floor the film's line reaches: the angle below the horizon of its top end
+  const below = Math.atan((yt - yh) / H * 2 * tanHalf);
+  firstReach = THREE.MathUtils.clamp(c0[2] / Math.tan(Math.max(0.01, below)), 0.4, 12);
+  if (lines) { lineScene.remove(lines.mesh); lines.mesh.geometry.dispose(); }
+  lines = new Lines(lineSegments());
+  lines.mat.uniforms.uRes.value.set(W * PR, H * PR);
+  lineScene.add(lines.mesh);
 }
-let C1 = P([3.2, 1.0, 3.4], [0, 17, 5.0], 54, 0);
 
+/** the museum drawn in the brief's order: regulating line, structural grid, floor, walls, ceiling, openings, roof
+ *  apertures, glazing, proportions (museum.json lines, orders 0 to 8), with faint construction rays to the vanishing point */
 function lineSegments() {
   const segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number; i?: number }[] = [];
-  const W8: Record<string, number> = { first: 2.2, floor: 1.35, corners: 1.25, ceiling: 1.1, beams: 0.95, lantern: 0.95, portals: 1.15, skylights: 0.95, bench: 1.0, vaults: 0.85, wing: 0.8, frames: 0.7 };
+  const W8: Record<string, number> = { first: 2.4, grid: 0.6, floor: 1.35, walls: 1.25, ceiling: 1.05, openings: 1.15, apertures: 0.95, glazing: 0.8, proportions: 0.75 };
+  const I8: Record<string, number> = { grid: 0.45, glazing: 0.7, proportions: 0.8 };
+  const y0 = C0.pos.z * -1;                        // the camera's place along the axis (Blender y)
   // construction: the horizon at eye height, drawn first and faint
-  segs.push({ a: b2t([-60, 40, 1.6]), b: b2t([60, 40, 1.6]), t0: 0.0, t1: 0.16, w: 0.55, i: 0.38 });
+  segs.push({ a: b2t([-60, 60, 1.65]), b: b2t([60, 60, 1.65]), t0: 0.0, t1: 0.14, w: 0.5, i: 0.34 });
   const byOrder = new Map<number, number>();
   for (const l of def.lines) {
-    const [x0, y0, z0, x1, y1, z1, g, o] = l as [number, number, number, number, number, number, string, number];
+    const [x0, ly0, z0, x1, ly1, z1, g, o] = l as [number, number, number, number, number, number, string, number];
+    if (g === 'first') {
+      // the film's line, already there, then carried on to the end of the Architecture hall
+      const mid = y0 + firstReach;
+      segs.push({ a: b2t([x0, Math.max(ly0, y0 - 3), 0]), b: b2t([x0, mid, 0]), t0: -1, t1: -0.5, w: W8.first });
+      segs.push({ a: b2t([x0, mid, 0]), b: b2t([x1, ly1, z1]), t0: 0.0, t1: 0.42, w: W8.first });
+      continue;
+    }
     const k = byOrder.get(o) ?? 0; byOrder.set(o, k + 1);
-    const start = o === 0 ? -1 : 0.02 + (o - 1) * 0.12 + Math.min(0.1, k * 0.011);
-    const dur = o === 0 ? 0.5 : 0.22 + (o === 2 ? 0.08 : 0);
-    segs.push({ a: b2t([x0, y0, z0]), b: b2t([x1, y1, z1]), t0: start, t1: start + dur, w: W8[g] ?? 1 });
-    // construction rays: room edges that run into the depth are carried on, faintly, toward the vanishing point
-    if ((g === 'floor' || g === 'ceiling' || g === 'corners') && Math.abs(x1 - x0) < 1e-3 && Math.abs(z1 - z0) < 1e-3 && Math.abs(y1 - y0) > 1) {
-      const far = Math.max(y0, y1);
-      segs.push({ a: b2t([x0, far, z0]), b: b2t([x0, far + 30, z0]), t0: start + dur * 0.6, t1: start + dur + 0.25, w: 0.5, i: 0.34 });
+    const start = 0.05 + (o - 1) * 0.085 + Math.min(0.08, k * 0.006);
+    const dur = 0.2 + (o === 3 ? 0.06 : 0);
+    segs.push({ a: b2t([x0, ly0, z0]), b: b2t([x1, ly1, z1]), t0: start, t1: start + dur, w: W8[g] ?? 1, i: I8[g] ?? 1 });
+    if ((g === 'floor' || g === 'ceiling') && Math.abs(x1 - x0) < 1e-3 && Math.abs(z1 - z0) < 1e-3 && Math.abs(ly1 - ly0) > 1) {
+      const far = Math.max(ly0, ly1);
+      segs.push({ a: b2t([x0, far, z0]), b: b2t([x0, far + 30, z0]), t0: start + dur * 0.6, t1: start + dur + 0.25, w: 0.5, i: 0.3 });
     }
   }
   return segs;
 }
 
+const LUMINOUS = new THREE.Color(0xfbfaf6), GRAPHITE = new THREE.Color(0x2b2825);
 function lineFrame(t: number) {
-  // camera: from the film's line, back and up into the pavilion
-  const u = smooth(1.0, 6.2, t);
-  pose = along([C0, C1, plate('hero').pose], ease(u));
-  viewShift = lineShift0 * (1 - smooth(0.9, 3.4, t));
-  if (lines) {
-    lines.mat.uniforms.uProg.value = smooth(1.3, 5.6, t);
-    lines.mat.uniforms.uWidth.value = (2.2 - 1.15 * smooth(0.6, 2.6, t)) * PR;
-    lines.mat.uniforms.uAlpha.value = 1 - smooth(7.0, 8.3, t);
-  }
-  // the paper of the film disappears; the room materialises out of graphite, then takes its colour
+  // the camera never stops: it leaves the film's last frame moving forward along the line, and rises to the atrium
+  const u = smooth(0.0, 8.4, t);
+  pose = along([C0, C1, stationPose(def.stations.hero)], u * u * (3 - 2 * u) * 0.35 + u * 0.65);
+  viewShift = 0;
+  // the film's frame stays, then gives way to the paper slowly and unevenly (a long dissolve under the lines)
+  const paper = smooth(0.8, 4.2, t);
   const fv = $('film');
-  fv.style.opacity = String(1 - smooth(0.15, 1.15, t));
-  if (t > 1.3) fv.hidden = true;
+  fv.style.opacity = String(1 - paper);
+  fv.style.filter = paper > 0.01 ? `blur(${(paper * 6).toFixed(2)}px) brightness(${(1 + paper * 0.6).toFixed(2)})` : '';
+  if (t > 4.4) fv.hidden = true;
+  if (lines) {
+    lines.mat.uniforms.uProg.value = smooth(0.15, 6.4, t);
+    lines.mat.uniforms.uWidth.value = (2.4 - 1.2 * smooth(0.6, 3.0, t)) * PR;
+    lines.mat.uniforms.uAlpha.value = 1 - smooth(7.8, 9.2, t);
+    // luminous on the film's dark frame, graphite on the paper
+    (lines.mat.uniforms.uInk.value as THREE.Color).copy(LUMINOUS).lerp(GRAPHITE, smooth(1.2, 3.8, t));
+  }
   // graphite shading, then restrained watercolour washes, then the photograph
-  comp.material.uniforms.uReveal.value = smooth(4.8, 6.3, t);
-  comp.material.uniforms.uWash.value = smooth(5.8, 7.2, t);
-  comp.material.uniforms.uColour.value = smooth(6.9, 8.4, t);
+  comp.material.uniforms.uReveal.value = smooth(5.0, 6.6, t);
+  comp.material.uniforms.uWash.value = smooth(6.2, 7.6, t);
+  comp.material.uniforms.uColour.value = smooth(7.4, 9.0, t);
   weights.clear(); weights.set('hero', 1);
 }
 
@@ -767,18 +1018,15 @@ const clock = new THREE.Clock();
 function applyCamera(p: Pose & { roll?: number }) {
   const aspect = W / H;
   let vfov = p.vfov;
-  const plateAspect = 16 / 9;
-  if (aspect > plateAspect) vfov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(vfov) / 2) * plateAspect / aspect));
+  // wide screens: hold the horizontal field to about 100 degrees; tall ones: widen to keep the room's breadth
+  const hmax = THREE.MathUtils.degToRad(100);
+  const vmaxForH = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hmax / 2) / aspect));
+  if (vfov > vmaxForH) vfov = vmaxForH;
+  if (aspect < 0.8 && phase === 'museum') vfov = Math.min(84, vfov * (1 + (0.8 - aspect) * 0.6));
   camera.fov = vfov; camera.aspect = aspect; camera.updateProjectionMatrix();
-  // a small parallax with the pointer: the room is in depth
-  const f = p.target.clone().sub(p.pos).normalize();
-  const r = f.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
-  const k = reduced ? 0 : phase === 'museum' ? 1 : 0;
-  if (phase === 'museum' && !project && !move) pointerEase.lerp(pointer, 0.04);     // frozen while a picture is open
-  const off = r.multiplyScalar(pointerEase.x * 0.16 * k).add(new THREE.Vector3(0, -pointerEase.y * 0.07 * k, 0));
-  camera.position.copy(p.pos).add(off);
+  camera.position.copy(p.pos);
   camera.up.set(0, 1, 0);
-  camera.lookAt(p.target.clone().add(off.multiplyScalar(0.5)));
+  camera.lookAt(p.target);
   if (p.roll) camera.rotateZ(THREE.MathUtils.degToRad(p.roll));
   camera.updateMatrixWorld();
   if (phase === 'line' && Math.abs(viewShift) > 0.05) camera.setViewOffset(W, H, 0, viewShift, W, H);
@@ -797,26 +1045,28 @@ function frame() {
     lineT = frozenT ?? lineT + dt;
     lineFrame(lineT);
     if (lineT >= LINE_DUR && frozenT === undefined) arrive();
-  } else if (move) {
-    move.t += dt;
-    const u = Math.min(1, move.t / move.dur);
-    pose = along(move.path, ease(u));
-    const s = smooth(move.m0, move.m1, ease(u));
-    weights.clear();
-    weights.set(move.a, 1 - s); weights.set(move.b, (weights.get(move.b) ?? 0) + s);
-    if (u >= 1) { const m = move; move = undefined; weights.clear(); weights.set(m.b, 1); m.resolve(); }
+  } else {
+    // the view eases toward where the visitor wants to look (drag, keys, focus on a frame)
+    const k = 1 - Math.exp(-dt * (drag ? 18 : 6));
+    view.yaw += (viewT.yaw - view.yaw) * k; view.pitch += (viewT.pitch - view.pitch) * k; view.vfov += (viewT.vfov - view.vfov) * k;
+    if (move) stepMove(dt);
+    else {
+      const p = b2t(def.stations[at].loc);
+      pose = { pos: p, target: p.clone().add(dirOf(view.yaw, view.pitch)), vfov: view.vfov };
+    }
   }
   applyCamera(pose);
   pictures.tick(dt);
 
   // plates into their targets
-  const active = [...weights.entries()].filter(([n, w]) => w > 0.001 && plates.get(n)?.mesh).slice(0, 3);
+  const active = [...weights.entries()].filter(([n, w]) => w > 0.001 && stations.get(n)?.uploaded).slice(0, 3);
   const wv = new THREE.Vector3();
   renderer.autoClear = false;
   active.forEach(([n, w], i) => {
-    const pl = plates.get(n)!;
+    const st = stations.get(n)!;
+    st.used = performance.now();
     const sc = plateScenes[i];
-    sc.clear(); sc.add(pl.mesh!);
+    sc.clear(); sc.add(st.group);
     renderer.setRenderTarget(rts[i]);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
@@ -862,12 +1112,15 @@ function arrive() {
   comp.material.uniforms.uReveal.value = 1;
   comp.material.uniforms.uWash.value = 1;
   comp.material.uniforms.uColour.value = 1;
-  pose = plate('hero').pose;
+  at = 'hero';
+  pose = stationPose(def.stations.hero);
+  { const a = anglesOf(pose.target.clone().sub(pose.pos)); view.yaw = viewT.yaw = a.yaw; view.pitch = viewT.pitch = a.pitch; view.vfov = viewT.vfov = pose.vfov; }
+  weights.clear(); weights.set('hero', 1);
   $('film').hidden = true;
   $('skip').hidden = true;
   document.body.classList.add('arrived');
   if (HUD) { $('top').hidden = false; compass.hidden = false; $('textlink').hidden = false; }
-  setPlace('pavilion', false);
+  setPlace('hero', false);
   prefetch();
   if (audio.on) audio.startLoop(0);
   window.__museum = { ...window.__museum, state: 'ready' };
@@ -879,16 +1132,25 @@ function arrive() {
 function parseHash(hash: string): [string, string | undefined] {
   const h = hash.replace(/^#\/?/, '');
   if (h.includes('/')) { const [a, b] = h.split('/'); return [a, b]; }
-  const m = /^(works|architecture)-(.+)$/.exec(h);
+  const m = /^(works|architecture|art|concepts)-(.+)$/.exec(h);
   return m ? [m[1], m[2]] : [h, undefined];
 }
 const isWork = (hash: string) => parseHash(hash)[0] === 'works';
+/** a frame from a project's, artwork's or house's id, or the slot's own */
+function slotOf(id: string) {
+  if (pictures.items.has(id)) return id;
+  for (const [slot, it] of itemAt) {
+    if ((it.kind === 'project' && it.p.id === id) || (it.kind === 'art' && it.a.id === id) || (it.kind === 'house' && it.h.id === id)) return slot;
+  }
+  return undefined;
+}
 function route0(hash = location.hash) {
   const [a, b] = parseHash(hash);
-  if (a === 'architecture' && b) travel(`close:${b}` as Place);
+  if ((a === 'architecture' || a === 'art' || a === 'concepts') && b) { const s = slotOf(b); if (s) focusFrame(s); }
   else if (a === 'architecture' || a === 'art') travel(a);
-  else if (a === 'concepts' || a === 'vision') travel('vision');      // the right wing: Concepts & Houses
-  else if (a === 'works' && b) { const p = content.projects.find((q) => q.id === b); if (p) openProject(p.frame); }
+  else if (a === 'concepts' || a === 'vision') travel('vision');
+  else if (a === 'pavilion') travel('pavilion');
+  else if (a === 'works' && b) { const s = slotOf(b); if (s) openItem(s); }
   else if (a === 'about' || a === 'services' || a === 'contact') openSheet(a);
   else if (a === 'text') renderText();
 }
@@ -902,68 +1164,81 @@ addEventListener('hashchange', () => {
 });
 addEventListener('popstate', () => { if (project && !isWork(location.hash)) closeProject(); });
 
-/** The title loses its definition grain by grain (an SVG erosion and drift on the letters), then the quote appears once,
- *  alone on black, and the film begins. */
-const QUOTE = 'Architecture is not meant to grab our attention but to seduce our emotions.';
-async function opening(sound: boolean) {
-  const v = $<HTMLVideoElement>('filmv');
-  // unlock playback inside the click (Safari): play, pause, rewind
-  v.muted = !sound;
-  v.play().then(() => { v.pause(); v.currentTime = 0; }).catch(() => undefined);
-  for (const id of ['gate-sound', 'gate-quiet', 'gate-skip']) ($(id) as HTMLButtonElement).disabled = true;
+/** The threshold: the film's own first frame (the paused film behind the gate, so its first frame of playback is
+ *  this frame), the title emerging, then turning to fine dust, then ENTER THE FILM. */
+let dust: Dust | undefined;
+let gateReady = false;
+async function gateIntro() {
   const gate = $('gate');
-  gate.classList.add('leaving');
-  const thr = document.getElementById('dz-thr')!, disp = document.getElementById('dz-disp')!, blur = document.getElementById('dz-blur')!;
   const mark = gate.querySelector('.g-mark') as HTMLElement;
-  const D = reduced ? 0.6 : 3.2;
-  await tw(D, (t) => {
-    const e = t * t;
-    const thresh = -0.05 + e * 1.15;                     // the erosion front passes through the grain
-    thr.setAttribute('values', `0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  9 0 0 0 ${(-9 * thresh + 1).toFixed(3)}`);
-    disp.setAttribute('scale', String(4 + 46 * e));
-    blur.setAttribute('stdDeviation', (2.2 * e).toFixed(2));
-    mark.style.letterSpacing = `${0.62 + 0.1 * t}em`;
-    mark.style.opacity = String(1 - smooth(0.55, 1.0, t));
-  });
-  const q = $('quote');
-  q.textContent = QUOTE;
-  if (!reduced) {
-    await new Promise((r) => setTimeout(r, 350));
-    q.classList.add('on');
-    await new Promise((r) => setTimeout(r, 4300));
-    q.classList.remove('on');
-    await new Promise((r) => setTimeout(r, 1200));
+  dust = new Dust($<HTMLCanvasElement>('dust'), mark);
+  let live = true;
+  if (dust.ok && !reduced) {
+    await document.fonts.ready.catch(() => undefined);
+    dust.layout();
+    mark.classList.add('ghost');                    // the word stays in the page for readers; the dust draws it
+    addEventListener('resize', () => { if (live) dust!.layout(); });
+    const loop = () => { if (!live) return; dust!.draw(); requestAnimationFrame(loop); };
+    loop();
+    await tw(2.8, (t) => { dust!.emerge = t; });
+    await new Promise((r) => setTimeout(r, 1500));
+    await linear(4.6, (t) => { dust!.dissolve = t; });
+    live = false;
+    dust.dispose();
+    $('dust').remove();
+  } else {
+    mark.classList.add('still');
+    await new Promise((r) => setTimeout(r, reduced ? 600 : 3200));
+    mark.classList.add('faded');
   }
-  q.textContent = '';
-  playFilm(sound);
+  gate.classList.add('enter');
+  gateReady = true;
+  const enter = $<HTMLButtonElement>('gate-enter');
+  enter.disabled = false;
+  enter.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
 }
+const linear = (dur: number, f: (t: number) => void) => new Promise<void>((res) => {
+  const t0 = performance.now();
+  const step = () => { const t = Math.min(1, (performance.now() - t0) / 1000 / dur); f(t); if (t < 1) requestAnimationFrame(step); else res(); };
+  step();
+});
 
-function playFilm(sound: boolean) {
+function playFilm() {
   const f = $('film'), v = $<HTMLVideoElement>('filmv');
   phase = 'film';
   $('gate').classList.add('gone');
   f.hidden = false; f.style.opacity = '1';
-  v.muted = !sound;
+  // the film with its own soundtrack (the click allows sound); the control stays quiet in a corner
+  v.muted = false;
+  v.volume = 1;
+  const snd = $('filmsound');
+  snd.hidden = !HUD;
+  const setSnd = () => { snd.setAttribute('aria-pressed', String(!v.muted)); snd.textContent = v.muted ? 'Sound off' : 'Sound on'; };
+  snd.onclick = () => { v.muted = !v.muted; audio.on = !v.muted; setSnd(); };
+  setSnd();
   const skip = $('skip');
   skip.hidden = !HUD;
   let ended = false;
   const end = (skipped: boolean) => {
     if (ended) return; ended = true;
-    skip.hidden = true;
+    skip.hidden = true; snd.hidden = true;
+    audio.on = !v.muted;
     if (skipped) { v.pause(); f.hidden = true; arrive(); revealQuick(); return; }
     startLine();
   };
   skip.onclick = () => end(true);
   v.onended = () => end(false);
-  v.play().catch(() => { v.muted = true; v.play().catch(() => end(true)); });
-  setTimeout(() => { if (v.currentTime === 0) end(true); }, 8000);
+  v.currentTime = 0;
+  v.play().catch(() => { v.muted = true; setSnd(); v.play().catch(() => end(true)); });
+  setTimeout(() => { if (v.currentTime === 0 && v.paused) end(true); }, 8000);
 }
 
-function startLine() {
+/** the film has ended on its line: the museum continues it (the atrium is loaded and on the GPU before this starts) */
+async function startLine() {
+  await ensure('hero').catch(() => undefined);
   calibrateLine();
   phase = 'line';
   lineT = 0;
-  audio.line();
   $('skip').hidden = !HUD;
   $('skip').onclick = () => { arrive(); revealQuick(); };
 }
@@ -986,74 +1261,104 @@ async function boot() {
   resize();
   addEventListener('resize', resize);
 
-  [def, content] = await Promise.all([(await fetch(BASE + 'museum.json')).json(), (await fetch(BASE + 'projects.json')).json()]);
-  const extra = def as MuseumDef & { signs?: Record<string, number[]>; line_cams?: Record<string, { loc: number[]; target: number[]; vfov: number }> };
-  if (extra.signs) SIGN_AT = extra.signs;
-  if (extra.line_cams) {
-    const c0 = extra.line_cams.c0, c1 = extra.line_cams.c1;
+  [def, content, exhibits] = await Promise.all(['museum.json', 'projects.json', 'exhibits.json'].map(async (f) => (await fetch(BASE + f)).json()));
+  [artItems, houseItems] = await Promise.all([
+    fetch(BASE + exhibits.art.source).then((r) => r.json()).then((j) => j.items as ArtItem[]).catch(() => []),
+    fetch(BASE + exhibits.concepts.source).then((r) => r.json()).then((j) => (Array.isArray(j) ? j : j.items) as HouseItem[]).catch(() => []),
+  ]);
+  if (def.signs) SIGN_AT = def.signs;
+  if (def.line_cams) {
+    const c0 = def.line_cams.c0, c1 = def.line_cams.c1;
     C0 = P(c0.loc, c0.target, c0.vfov, 0);
     C1 = P(c1.loc, c1.target, c1.vfov, 0);
   }
-  ARCH_ORDER.push(...def.frames.filter((f) => !f.id.startsWith('art') && !f.id.startsWith('vision')).map((f) => f.id)
-    .sort((a, b) => def.frames.find((f) => f.id === a)!.centre[0] - def.frames.find((f) => f.id === b)!.centre[0]));
-  const viewerFor = (id: string) => def.cameras[id.startsWith('art') ? 'art' : id.startsWith('vision') ? 'vision' : 'arch'].loc;
-  pictures = new Pictures(def.frames, viewerFor);
+  buildGraph();
+  pictures = new Pictures(def.frames, (id) => def.stations[def.frames.find((f) => f.id === id)!.station].loc);
   picScene.add(pictures.group);
+  // what hangs where (exhibits.json)
+  for (const e of exhibits.architecture) {
+    const p = e.project ? content.projects.find((q) => q.id === e.project) : undefined;
+    if (p) { p.frame = e.slot; itemAt.set(e.slot, { kind: 'project', p }); ARCH_SLOTS.push(e.slot); }
+    else if (e.reserved) itemAt.set(e.slot, { kind: 'reserved', r: e.reserved });
+  }
+  exhibits.art.slots.forEach((e, i) => { const a = artItems.find((q) => q.id === e.item); if (a) itemAt.set(e.slot, { kind: 'art', a, n: i + 1 }); });
+  exhibits.concepts.slots.forEach((e, i) => { const h = houseItems.find((q) => q.id === e.item); if (h) itemAt.set(e.slot, { kind: 'house', h, n: i + 1 }); });
+  ARCH_SLOTS.sort((x, y) => (x === 'arch_end' ? 1 : y === 'arch_end' ? -1 : def.frames.find((f) => f.id === x)!.centre[1] - def.frames.find((f) => f.id === y)!.centre[1]));
   for (const f of def.frames) {
     const el = document.createElement('p');
     el.className = 'label';
-    const p = content.projects.find((q) => q.frame === f.id);
-    const w = [...content.art, ...content.vision].find((q) => q.id === f.id);
-    el.innerHTML = p ? `<b>${esc(p.short)}</b>${esc(p.location)}<br />${esc(p.type)}` : w ? `<b>${esc(w.title)}</b>${esc(w.note)}` : '';
+    const it = itemAt.get(f.id);
+    el.innerHTML = !it ? '' : it.kind === 'project' ? `<b>${esc(it.p.short)}</b>${esc(it.p.location)}<br />${esc(it.p.type)}`
+      : it.kind === 'reserved' ? `<b>${esc(it.r.name)}</b>${esc(it.r.location)}<br />In preparation`
+        : it.kind === 'art' ? `<b>${esc(it.a.title)}</b>${esc(it.a.artist)}, ${esc(it.a.date)}<br />Placeholder · The Met, CC0`
+          : `<b>${esc(it.h.title)}</b>${esc(it.h.type)}<br />Placeholder concept`;
     labelsEl.appendChild(el);
     labelEls.set(f.id, el);
   }
-  // the drawings on the wall (each loads on its own)
-  for (const p of content.projects) study(p).then((s) => { if (s) pictures.set(p.frame, s.sketch, s.paper); else labelEls.get(p.frame)?.classList.add('pending'); });
-  for (const w of content.vision) if (w.image) loadTexture(BASE + w.image).then((t) => pictures.set(w.id, t, [1, 1, 1])).catch(() => undefined);
+  // the works on the walls (each loads on its own)
+  for (const [slot, it] of itemAt) {
+    const fd = def.frames.find((f) => f.id === slot);
+    if (!fd) continue;
+    if (it.kind === 'project') study(it.p).then((s) => { if (s) pictures.set(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); });
+    else if (it.kind === 'reserved') pictures.set(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
+    else if (it.kind === 'art') loadTexture(BASE + it.a.thumb).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
+    else loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg')).catch(() => loadTexture(BASE + it.h.src)).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
+  }
 
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openProject, closeProject, place: () => place };
-  const hero = plate('hero');
-  const bar = $('gate-bar');
-  let loaded = 0;
-  const tick = () => { loaded++; bar.style.width = `${Math.min(100, loaded * 34)}%`; };
-  hero.ready.then(tick);
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, walk, openItem, closeProject, focusFrame, at: () => at, view: () => view, stations: () => [...stations.keys()] };
+  const hero = { ready: ensure('hero') };
   const v = $<HTMLVideoElement>('filmv');
-  const h264 = v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '';
-  const vp9 = v.canPlayType('video/webm; codecs="vp9, opus"') !== '';
   filmCfg = await fetch(FILM + 'film.json').then((r) => r.json()).then((c) => ({ ...filmCfg, ...c, line: { ...filmCfg.line, ...c.line } })).catch(() => filmCfg);
-  const fs = filmCfg.sources;
-  v.src = FILM + (small && h264 ? fs.mp4_720 : vp9 ? fs.webm_1080 : fs.mp4_1080);
+  if (filmCfg.first_frame) v.poster = FILM + filmCfg.first_frame;
+  v.src = FILM + (filmCfg.sources.mp4 ?? Object.values(filmCfg.sources)[0]);
   v.addEventListener('loadedmetadata', () => calibrateLine());
   addEventListener('resize', () => { if (phase === 'line' || phase === 'film') calibrateLine(); });
   v.load();
+  const bar = $('gate-bar');
+  let loaded = 0;
+  const tick = () => { loaded++; bar.style.width = `${Math.min(100, loaded * 50)}%`; if (loaded >= 2) $('gate').classList.add('loaded'); };
+  hero.ready.then(tick);
   v.addEventListener('canplaythrough', tick, { once: true });
-  setTimeout(tick, 2500);
-  await hero.ready;
-  pose = hero.pose;
-  weights.set('hero', 1);
-  lines = new Lines(lineSegments());
-  lineScene.add(lines.mesh);
-  resize();
-  requestAnimationFrame(frame);
+  setTimeout(() => { if (loaded < 2) tick(); }, 6000);
 
   const deep = parseHash(location.hash)[0];
   const intro = Q.get('intro') !== '0' && !(deep && deep !== 'text' && deep !== 'pavilion');
+  // the threshold starts at once, over the film's first frame; the museum goes on loading behind it
+  if (intro && frozenT === undefined) {
+    $('film').hidden = false;
+    window.__museum = { ...window.__museum, state: 'gate' };
+    $<HTMLButtonElement>('gate-enter').onclick = () => { if (gateReady) { audio.on = true; playFilm(); } };
+    $<HTMLButtonElement>('gate-skip').onclick = async () => { $('gate').classList.add('gone'); $('film').hidden = true; await hero.ready.catch(() => undefined); arrive(); revealQuick(); };
+    gateIntro();
+  }
+  await hero.ready;
+  pose = stationPose(def.stations.hero);
+  weights.set('hero', 1);
+  calibrateLine();
+  resize();
+  requestAnimationFrame(frame);
+  prefetchFirst();
+
   if (frozenT !== undefined) {               // a still of the line sequence
+    $('gate').classList.add('gone');
     calibrateLine();
     phase = 'line'; lineT = frozenT;
-    $('gate').classList.add('gone');
-    if (frozenT < 1.3) { $('film').hidden = false; v.addEventListener('loadeddata', () => { v.currentTime = 10.6; }, { once: true }); }
+    if (frozenT < 4.4) {
+      $('film').hidden = false;
+      const seek = () => { v.currentTime = Math.max(0, (filmCfg.duration ?? v.duration) - 0.04); };
+      if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true });
+    }
     window.__museum = { ...window.__museum, state: 'ready' };
     return;
   }
-  if (!intro) { $('gate').classList.add('gone'); arrive(); if (!reduced) revealQuick(); return; }
-  for (const id of ['gate-sound', 'gate-quiet', 'gate-skip']) ($(id) as HTMLButtonElement).disabled = false;
-  window.__museum = { ...window.__museum, state: 'gate' };
-  $('gate-sound').onclick = () => { audio.set(true); opening(true); };
-  $('gate-quiet').onclick = () => { opening(false); };
-  $('gate-skip').onclick = () => { $('gate').classList.add('gone'); arrive(); revealQuick(); };
-  $('gate-sound').focus({ preventScroll: true });
+  if (!intro) { $('gate').classList.add('gone'); arrive(); if (!reduced) revealQuick(); }
+}
+
+/** while the visitor is at the threshold and in the film, the first stations of each room load, one after another */
+function prefetchFirst() {
+  const list = ['a0', 'g0', 'c0'].filter((n) => def.stations[n]);
+  const step = () => { const n = list.shift(); if (!n) return; ensure(n).catch(() => undefined).then(() => setTimeout(step, 300)); };
+  setTimeout(step, 1500);
 }
 
 boot().catch((e) => {

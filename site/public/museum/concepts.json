@@ -1,0 +1,110 @@
+[
+ {
+  "id": "house_01",
+  "title": "Casa Lineal",
+  "type": "Minimalist concrete residence",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_01.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_02",
+  "title": "Terrace House on the Slope",
+  "type": "Modern hillside house",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_02.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_03",
+  "title": "Meadow Pavilion",
+  "type": "Glass pavilion residence",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_03.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_04",
+  "title": "Dune House",
+  "type": "Coastal house",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_04.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_05",
+  "title": "Casa Onda",
+  "type": "Sculptural residence",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_05.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_06",
+  "title": "Court of the Jacaranda",
+  "type": "Courtyard house",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_06.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_07",
+  "title": "Long Span House",
+  "type": "Cantilevered residence",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_07.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_08",
+  "title": "Hill House",
+  "type": "House integrated into the landscape (earth-sheltered, green roof)",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_08.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_09",
+  "title": "House among the Firs",
+  "type": "Timber-and-concrete forest house",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_09.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_10",
+  "title": "Wall House in the Desert",
+  "type": "Desert house (rammed earth)",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_10.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_11",
+  "title": "Lake House",
+  "type": "Lake house",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_11.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ },
+ {
+  "id": "house_12",
+  "title": "Four Brick Houses",
+  "type": "Terraced urban townhouses",
+  "note": "Placeholder: an original render made for this site, to be replaced by the owner's work.",
+  "src": "concepts/house_12.jpg",
+  "aspect": 1.6,
+  "placeholder": true
+ }
+]

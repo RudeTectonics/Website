@@ -1,0 +1,15 @@
+{
+ "_note": "The opening film (the owner's footage, kept exactly: repackaged for streaming with the video and sound streams copied, not re-encoded). To replace it: put the new file here, update 'sources', 'duration' and the measurements below (first.jpg and last.jpg are its first and last frames).",
+ "sources": { "mp4": "parallax_film.mp4" },
+ "first_frame": "first.jpg",
+ "last_frame": "last.jpg",
+ "duration": 30.05,
+ "size": [1280, 720],
+ "line": {
+  "_note": "the luminous line in the last frame, as fractions of the frame: it runs up the paper from the bottom edge toward the vanishing point; 'horizon' is the paper's vanishing line",
+  "type": "vertical",
+  "bottom": [0.505, 1.0],
+  "top": [0.499, 0.45],
+  "horizon": 0.333
+ }
+}

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>PARALLAX — Gustavo Bustamante, architecture</title>
-  <meta name="claude:search" content="An architectural portfolio staged as a museum. A short monochrome film of an architect drawing ends on a pencil line that draws a concrete pavilion in space; the visitor walks its galleries, where each project hangs as a graphite drawing that turns into its photograph, with its facts and the architect's role beside it." />
+  <title>PARALLAX — Architecture</title>
+  <meta name="claude:search" content="An architectural portfolio staged as a museum. A short film of an architect at work ends on one luminous line that draws the museum in space; the visitor walks its halls, where each project hangs as a graphite drawing that turns into its photograph, with its facts and the architect's role beside it, past a garden gallery of drawings and a room of house concepts." />
   <meta name="description" content="From imagination to reality: the architectural work of Gustavo Bustamante, from the first pencil line to the built building — the Javits Center expansion, Mercedes-Benz Stadium, Beverly Hills High School, and convention centers and competitions in Panama and China." />
   <meta name="theme-color" content="#060606" />
   <meta property="og:title" content="PARALLAX — From imagination to reality" />
@@ -14,40 +14,30 @@
 <body class="m">
   <canvas id="gl" aria-hidden="true"></canvas>
 
-  <!-- the opening film: an architect's studio, a hand, a pencil, one long line -->
+  <!-- the opening film; paused on its first frame, it is also the background of the threshold -->
   <div id="film" hidden>
-    <video id="filmv" playsinline preload="auto" muted aria-label="Opening film: an architect at work. A hand draws; the drawing ends in one long horizontal pencil line."></video>
+    <video id="filmv" playsinline preload="auto" aria-label="Opening film: a city at night, an architect at work, a hand drawing; the drawing ends in one luminous line."></video>
   </div>
 
-  <!-- the threshold: sound or silence, while the film and the pavilion load -->
+  <!-- the threshold: the title, which turns to dust, then the way in -->
   <div id="gate">
-    <!-- the title's dissolve: the letters erode grain by grain and lose their definition (no particles, no glow) -->
-    <svg class="g-defs" width="0" height="0" aria-hidden="true" focusable="false">
-      <filter id="dissolve" x="-10%" y="-80%" width="120%" height="260%" color-interpolation-filters="sRGB">
-        <feTurbulence id="dz-turb" type="fractalNoise" baseFrequency="0.85 0.55" numOctaves="3" seed="11" result="grain" />
-        <feColorMatrix id="dz-thr" in="grain" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  9 0 0 0 1" result="mask" />
-        <feComposite in="SourceGraphic" in2="mask" operator="in" result="eroded" />
-        <feDisplacementMap id="dz-disp" in="eroded" in2="grain" scale="0" xChannelSelector="R" yChannelSelector="G" result="drift" />
-        <feGaussianBlur id="dz-blur" in="drift" stdDeviation="0" />
-      </filter>
-    </svg>
+    <canvas id="dust" aria-hidden="true"></canvas>
     <div class="gate-in">
       <h1 class="g-mark" aria-label="PARALLAX"><span>P</span><span>A</span><span>R</span><span>A</span><span>L</span><span>L</span><span>A</span><span>X</span></h1>
-      <p class="g-name">Gustavo Bustamante &nbsp;·&nbsp; Architecture</p>
-      <div class="g-actions">
-        <button id="gate-sound" disabled>Enter with sound</button>
-        <button id="gate-quiet" disabled>Enter in silence</button>
+      <div class="g-enter">
+        <p class="g-quote">Architecture is not meant to grab our attention but to seduce our emotions.</p>
+        <button id="gate-enter" disabled>Enter the film</button>
+        <button id="gate-skip" class="g-skip">Enter the museum without the film</button>
       </div>
-      <button id="gate-skip" class="g-skip" disabled>Skip the film</button>
       <div class="g-load" aria-hidden="true"><span id="gate-bar"></span></div>
     </div>
-    <p id="quote" class="g-quote" aria-live="polite"></p>
   </div>
+  <button id="filmsound" class="m-sound" hidden aria-pressed="true">Sound on</button>
   <button id="skip" class="m-skip" hidden>Skip</button>
 
   <!-- persistent access -->
   <header id="top" hidden>
-    <a class="t-brand" href="#pavilion" aria-label="PARALLAX: return to the pavilion"><span class="t-mark">PARALLAX</span><span class="t-name">Gustavo Bustamante</span></a>
+    <a class="t-brand" href="#pavilion" aria-label="PARALLAX: return to the atrium"><span class="t-mark">PARALLAX</span></a>
     <nav aria-label="Site">
       <button data-sheet="works">Selected Works</button>
       <button data-sheet="about">About</button>
@@ -61,7 +51,7 @@
   <div id="signs" aria-hidden="true">
     <span class="sign" data-sign="architecture">Architecture</span>
     <span class="sign" data-sign="art">Art</span>
-    <span class="sign" data-sign="vision">Concepts &amp; Houses</span>
+    <span class="sign" data-sign="vision">Concepts</span>
   </div>
   <!-- wall labels beside the frames -->
   <div id="labels" aria-hidden="true"></div>
@@ -71,8 +61,8 @@
     <button class="c-n" data-go="architecture">Architecture</button>
     <button class="c-w" data-go="art">Art</button>
     <span class="c-ring" aria-hidden="true"><svg viewBox="-20 -20 40 40"><circle r="15" /><path class="c-tick" d="M0-15v-4M0 15v4M-15 0h-4M15 0h4" /><circle class="c-dot" r="2.4" /></svg></span>
-    <button class="c-e" data-go="vision">Concepts &amp; Houses</button>
-    <button class="c-s" data-go="pavilion">Pavilion</button>
+    <button class="c-e" data-go="vision">Concepts</button>
+    <button class="c-s" data-go="pavilion">Atrium</button>
     <p class="c-here" aria-live="polite"></p>
   </nav>
   <p id="hint" hidden></p>
@@ -97,7 +87,7 @@
 
   <noscript>
     <main class="noscript">
-      <h1>PARALLAX — Gustavo Bustamante</h1>
+      <h1>PARALLAX</h1>
       <p>This portfolio is a walk through a museum drawn in pencil and built in light, and needs JavaScript. Selected work:
         Jacob K. Javits Convention Center Expansion (New York), Mercedes-Benz Stadium premium spaces (Atlanta), Beverly Hills
         High School, Zhumadian International Convention and Exhibition Center, Amador Convention Center (Panama), Longgang

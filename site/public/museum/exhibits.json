@@ -1,0 +1,252 @@
+{
+ "_note": "What hangs where. Slots are the frames rendered into the museum (tools/museum/museum4.py writes their positions into museum.json). Any slot can take another work: change the entries here, no new render needed. Architecture: 'project' names an entry of projects.json (with its graphite study and photographs); 'reserved' hangs a title card until the drawings are supplied. A slot with neither stays empty. Art and Concepts: 'item' names an entry of the source file.",
+ "architecture": [
+  {
+   "slot": "arch_end",
+   "project": "javits"
+  },
+  {
+   "slot": "arch_w1",
+   "project": "mbs"
+  },
+  {
+   "slot": "arch_e1",
+   "project": "zmd"
+  },
+  {
+   "slot": "arch_w2",
+   "project": "amador"
+  },
+  {
+   "slot": "arch_e2",
+   "project": "longgang"
+  },
+  {
+   "slot": "arch_w3",
+   "project": "gz"
+  },
+  {
+   "slot": "arch_e3",
+   "project": "bhhs"
+  },
+  {
+   "slot": "arch_w4",
+   "reserved": {
+    "name": "Las Vegas Convention Center – West Hall Expansion",
+    "location": "Las Vegas, NV",
+    "type": "Convention center"
+   },
+   "portfolio_id": "lvcc-west-hall"
+  },
+  {
+   "slot": "arch_e4",
+   "reserved": {
+    "name": "Charleston Coliseum & Convention Center",
+    "location": "Charleston, WV",
+    "type": "Coliseum and convention center"
+   },
+   "portfolio_id": "charleston-coliseum"
+  },
+  {
+   "slot": "arch_w5",
+   "reserved": {
+    "name": "Charlotte Convention Center Expansion",
+    "location": "Charlotte, NC",
+    "type": "Convention center"
+   },
+   "portfolio_id": "charlotte-cc"
+  },
+  {
+   "slot": "arch_e5",
+   "reserved": {
+    "name": "Governors Lake Arena, Practice Facility and Mixed-Use District",
+    "location": "Peachtree Corners, GA",
+    "type": "Arena and mixed-use district"
+   },
+   "portfolio_id": "governors-lake"
+  },
+  {
+   "slot": "arch_w6",
+   "reserved": {
+    "name": "St. Anthony Athletic Complex",
+    "location": "Long Beach, CA",
+    "type": "Athletic facilities (renovation)"
+   },
+   "portfolio_id": "st-anthony"
+  },
+  {
+   "slot": "arch_e6",
+   "reserved": {
+    "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
+    "location": "Marietta, GA",
+    "type": "Sports training facility"
+   },
+   "portfolio_id": "atlanta-united-training"
+  },
+  {
+   "slot": "arch_w7",
+   "reserved": {
+    "name": "Tysons Galleria – Anchor Store Redevelopment",
+    "location": "McLean, VA",
+    "type": "Retail redevelopment"
+   },
+   "portfolio_id": "tysons-galleria"
+  },
+  {
+   "slot": "arch_e7",
+   "reserved": {
+    "name": "Marriott Marquis Washington, DC",
+    "location": "Washington, DC",
+    "type": "Hotel"
+   },
+   "portfolio_id": "marriott-marquis-dc"
+  },
+  {
+   "slot": "arch_w8",
+   "reserved": {
+    "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
+    "location": "Washington, DC",
+    "type": "Hotel and residential"
+   },
+   "portfolio_id": "courtyard-residence-inn-dc"
+  },
+  {
+   "slot": "arch_e8",
+   "reserved": {
+    "name": "Benton Convention Center – Renovation and Expansion",
+    "location": "Winston-Salem, NC",
+    "type": "Convention center (renovation and expansion)"
+   },
+   "portfolio_id": "benton-cc"
+  },
+  {
+   "slot": "arch_w9",
+   "reserved": {
+    "name": "Foothill Recovery Outpatient Center",
+    "location": "Location not stated",
+    "type": "Healthcare – outpatient recovery"
+   },
+   "portfolio_id": "foothill-recovery"
+  },
+  {
+   "slot": "arch_e9",
+   "reserved": {
+    "name": "1200 Peachtree Street – Promenade Central",
+    "location": "Atlanta, GA",
+    "type": "Commercial (renovation)"
+   },
+   "portfolio_id": "1200-peachtree"
+  },
+  {
+   "slot": "arch_w10",
+   "reserved": {
+    "name": "Penn Street Withdrawal and Recovery Center",
+    "location": "Location not stated",
+    "type": "Healthcare – residential withdrawal"
+   },
+   "portfolio_id": "penn-street-recovery"
+  },
+  {
+   "slot": "arch_e10",
+   "_note": "free for a future project"
+  }
+ ],
+ "art": {
+  "source": "art/art.json",
+  "slots": [
+   {
+    "slot": "art_s1",
+    "item": "art_01"
+   },
+   {
+    "slot": "art_s2",
+    "item": "art_02"
+   },
+   {
+    "slot": "art_s3",
+    "item": "art_09"
+   },
+   {
+    "slot": "art_s4",
+    "item": "art_03"
+   },
+   {
+    "slot": "art_s5",
+    "item": "art_05"
+   },
+   {
+    "slot": "art_s6",
+    "item": "art_04"
+   },
+   {
+    "slot": "art_s7",
+    "item": "art_10"
+   },
+   {
+    "slot": "art_s8",
+    "item": "art_06"
+   },
+   {
+    "slot": "art_s9",
+    "item": "art_08"
+   },
+   {
+    "slot": "art_s10",
+    "item": "art_07"
+   }
+  ]
+ },
+ "concepts": {
+  "source": "concepts.json",
+  "slots": [
+   {
+    "slot": "con_e1",
+    "item": "house_01"
+   },
+   {
+    "slot": "con_e2",
+    "item": "house_02"
+   },
+   {
+    "slot": "con_e3",
+    "item": "house_03"
+   },
+   {
+    "slot": "con_e4",
+    "item": "house_04"
+   },
+   {
+    "slot": "con_s1",
+    "item": "house_05"
+   },
+   {
+    "slot": "con_s2",
+    "item": "house_06"
+   },
+   {
+    "slot": "con_s3",
+    "item": "house_07"
+   },
+   {
+    "slot": "con_s4",
+    "item": "house_08"
+   },
+   {
+    "slot": "con_s5",
+    "item": "house_09"
+   },
+   {
+    "slot": "con_n1",
+    "item": "house_10"
+   },
+   {
+    "slot": "con_n2",
+    "item": "house_11"
+   },
+   {
+    "slot": "con_n3",
+    "item": "house_12"
+   }
+  ]
+ }
+}

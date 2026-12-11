@@ -13,13 +13,16 @@ export type Pose = { pos: THREE.Vector3; target: THREE.Vector3; vfov: number };
 export const PAPER = new THREE.Color(0xf1eee8);
 
 export interface CamDef { loc: number[]; target: number[]; vfov: number; aspect: number }
-export interface FrameDef { id: string; picture: number[][]; outer: number[][]; w: number; h: number; centre: number[] }
+export interface FrameDef { id: string; room: string; picture: number[][]; outer: number[][]; w: number; h: number; centre: number[]; normal: number[]; station: string }
+export interface StationDef { loc: number[]; look: number[]; vfov: number; room: string; faces: Record<string, { forward: number[]; up: number[]; image?: string; image_small?: string; depth?: string; w?: number; h?: number }> }
 export interface MuseumDef {
-  cameras: Record<string, CamDef>; frames: FrameDef[]; lines: (number | string)[][]; depth_range: number;
-  grid: [number, number]; plates: Record<string, { image: string; image_small: string; depth: string; w: number; h: number }>;
+  version: number; stations: Record<string, StationDef>; frames: FrameDef[]; lines: (number | string)[][]; depth_range: number;
+  face_fov: number; grid: [number, number]; rooms: Record<string, string[]>; routes: Record<string, { loc: number[]; target: number[]; vfov: number }[]>;
+  signs: Record<string, number[]>; line_cams: Record<string, { loc: number[]; target: number[]; vfov: number }>;
 }
 
 export const poseOf = (c: CamDef): Pose => ({ pos: b2t(c.loc), target: b2t(c.target), vfov: c.vfov });
+export const stationPose = (s: StationDef): Pose => ({ pos: b2t(s.loc), target: b2t(s.look), vfov: s.vfov });
 export const lerpPose = (a: Pose, b: Pose, t: number): Pose => ({
   pos: a.pos.clone().lerp(b.pos, t), target: a.target.clone().lerp(b.target, t), vfov: a.vfov + (b.vfov - a.vfov) * t,
 });
@@ -56,76 +59,98 @@ const PLATE_FS = /* glsl */`
 uniform sampler2D map; varying vec3 vUvw; varying float vConf;
 void main(){ gl_FragColor = vec4(texture2D(map, vUvw.xy / vUvw.z).rgb, 0.5 + 0.5 * vConf); }`;   // alpha >= 0.5: covered; above: confidence
 
-export class Plate {
-  mesh?: THREE.Mesh;
+/** One face of a station: a 92-degree square render and its view-space depth, rebuilt as a mesh in the world. */
+function buildFace(depth: ImageBitmap, pos: THREE.Vector3, f: THREE.Vector3, u: THREE.Vector3, vfov: number, W: number, H: number,
+  grid: number, R: number, tex: THREE.Texture) {
+  const G = grid;
+  const cv = document.createElement('canvas');
+  cv.width = G + 1; cv.height = G + 1;
+  const g = cv.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(depth, 0, 0);
+  const px = g.getImageData(0, 0, G + 1, G + 1).data;
+  const r = f.clone().cross(u).normalize();
+  const ty = Math.tan(THREE.MathUtils.degToRad(vfov) / 2), tx = ty * (W / H);
+  const N = (G + 1) * (G + 1);
+  const P = new Float32Array(N * 3), UV = new Float32Array(N * 2), Z = new Float32Array(N);
+  const p = new THREE.Vector3();
+  for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
+    const k = j * (G + 1) + i;
+    const d16 = px[k * 4] * 256 + px[k * 4 + 1];
+    const z = d16 > 0 ? (d16 / 65535) * R : R * 1.6;          // the sky: far away
+    // grid points span the whole face (edge to edge), so neighbouring faces meet; the faces overlap by 2 degrees
+    const nx = (i / G) * 2 - 1, ny = 1 - (j / G) * 2;
+    p.copy(pos).addScaledVector(f, z).addScaledVector(r, nx * tx * z).addScaledVector(u, ny * ty * z);
+    P.set([p.x, p.y, p.z], k * 3);
+    UV.set([i / G, 1 - j / G], k * 2);
+    Z[k] = z;
+  }
+  const T = G * G * 2;
+  const pos3 = new Float32Array(T * 9), uv = new Float32Array(T * 6), conf = new Float32Array(T * 3);
+  let t = 0;
+  const tri = (a: number, b: number, d: number) => {
+    const za = Z[a], zb = Z[b], zd = Z[d];
+    const lo = Math.min(za, zb, zd), hi = Math.max(za, zb, zd);
+    const ok = hi - lo < 0.035 * lo + 0.04 ? 1 : 0;
+    for (const [n, v] of [a, b, d].entries()) {
+      pos3.set(P.subarray(v * 3, v * 3 + 3), (t * 3 + n) * 3);
+      uv.set(UV.subarray(v * 2, v * 2 + 2), (t * 3 + n) * 2);
+      conf[t * 3 + n] = ok;
+    }
+    t++;
+  };
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    const a = j * (G + 1) + i, b = a + 1, c2 = a + G + 1, d = c2 + 1;
+    tri(a, c2, b); tri(b, c2, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos3, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('conf', new THREE.BufferAttribute(conf, 1));
+  const mat = new THREE.ShaderMaterial({ vertexShader: PLATE_VS, fragmentShader: PLATE_FS, uniforms: { map: { value: tex } }, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(geo, mat);
+  m.frustumCulled = false;
+  return m;
+}
+
+/** A viewing station: the room rendered in all directions from one place (six faces of a cube, with depth). Seen from
+ *  the station it is the render, pixel for pixel, whichever way the visitor looks; from nearby it moves with parallax. */
+export class Station {
+  group = new THREE.Group();
   pose: Pose;
-  tex?: THREE.Texture;
-  ready: Promise<Plate>;
+  textures: THREE.Texture[] = [];
+  ready: Promise<Station>;
+  uploaded = false;
+  used = 0;
   constructor(public name: string, readonly def: MuseumDef, base: string, small: boolean) {
-    const c = def.cameras[name];
-    this.pose = poseOf(c);
-    const p = def.plates[name];
+    const s = def.stations[name];
+    this.pose = stationPose(s);
+    const pos = b2t(s.loc);
     this.ready = (async () => {
-      const [tex, depth] = await Promise.all([loadTexture(base + (small ? p.image_small : p.image)), bitmap(base + p.depth)]);
-      this.tex = tex;
-      this.mesh = this.build(depth, c, p.w, p.h);
+      const faces = Object.entries(s.faces).filter(([, f]) => f.image && f.depth);
+      if (!faces.length) throw new Error(`station ${name} has no faces`);
+      await Promise.all(faces.map(async ([, f]) => {
+        const [tex, depth] = await Promise.all([loadTexture(base + (small ? f.image_small! : f.image!)), bitmap(base + f.depth!)]);
+        const fw = b2t(f.forward).sub(b2t([0, 0, 0])).normalize(), up = b2t(f.up).sub(b2t([0, 0, 0])).normalize();
+        this.group.add(buildFace(depth, pos, fw, up, def.face_fov, f.w ?? 1, f.h ?? 1, def.grid[0], def.depth_range, tex));
+        this.textures.push(tex);
+        depth.close?.();
+      }));
       return this;
     })();
   }
-
-  private build(depth: ImageBitmap, c: CamDef, W: number, H: number) {
-    const [GX, GY] = this.def.grid;
-    const cv = document.createElement('canvas');
-    cv.width = GX + 1; cv.height = GY + 1;
-    const g = cv.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(depth, 0, 0);
-    const px = g.getImageData(0, 0, GX + 1, GY + 1).data;
-    const R = this.def.depth_range;
-    const pose = this.pose;
-    const f = pose.target.clone().sub(pose.pos).normalize();
-    const r = f.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
-    const u = r.clone().cross(f);
-    const ty = Math.tan(THREE.MathUtils.degToRad(c.vfov) / 2), tx = ty * c.aspect;
-    const N = (GX + 1) * (GY + 1);
-    const P = new Float32Array(N * 3), UV = new Float32Array(N * 2), Z = new Float32Array(N);
-    for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) {
-      const k = j * (GX + 1) + i;
-      const d16 = px[k * 4] * 256 + px[k * 4 + 1];
-      const z = d16 > 0 ? (d16 / 65535) * R : R * 1.5;
-      const sx = (i / GX) * (W - 1) + 0.5, sy = (j / GY) * (H - 1) + 0.5;      // pixel centre, rows from the top
-      const nx = (sx / W) * 2 - 1, ny = 1 - (sy / H) * 2;
-      const p = pose.pos.clone().addScaledVector(f, z).addScaledVector(r, nx * tx * z).addScaledVector(u, ny * ty * z);
-      P.set([p.x, p.y, p.z], k * 3);
-      UV.set([sx / W, 1 - sy / H], k * 2);
-      Z[k] = z;
+  /** upload the textures to the GPU before the station is first seen (no hitch, no blank frame) */
+  async upload(renderer: THREE.WebGLRenderer) {
+    if (this.uploaded) return;
+    for (const t of this.textures) {
+      renderer.initTexture(t);
+      await new Promise((r) => requestAnimationFrame(r));      // one texture per frame
     }
-    // unshared triangles so each can carry its own confidence (0 where it bridges a depth discontinuity)
-    const T = GX * GY * 2;
-    const pos = new Float32Array(T * 9), uv = new Float32Array(T * 6), conf = new Float32Array(T * 3);
-    let t = 0;
-    const tri = (a: number, b: number, d: number) => {
-      const za = Z[a], zb = Z[b], zd = Z[d];
-      const lo = Math.min(za, zb, zd), hi = Math.max(za, zb, zd);
-      const ok = hi - lo < 0.035 * lo + 0.04 ? 1 : 0;
-      for (const [n, v] of [a, b, d].entries()) {
-        pos.set(P.subarray(v * 3, v * 3 + 3), (t * 3 + n) * 3);
-        uv.set(UV.subarray(v * 2, v * 2 + 2), (t * 3 + n) * 2);
-        conf[t * 3 + n] = ok;
-      }
-      t++;
-    };
-    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
-      const a = j * (GX + 1) + i, b = a + 1, c2 = a + GX + 1, d = c2 + 1;
-      tri(a, c2, b); tri(b, c2, d);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setAttribute('conf', new THREE.BufferAttribute(conf, 1));
-    const mat = new THREE.ShaderMaterial({ vertexShader: PLATE_VS, fragmentShader: PLATE_FS, uniforms: { map: { value: this.tex } }, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(geo, mat);
-    m.frustumCulled = false;
-    return m;
+    this.uploaded = true;
+  }
+  dispose() {
+    for (const t of this.textures) { (t.image as ImageBitmap)?.close?.(); t.dispose(); }
+    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.textures = [];
   }
 }
 
@@ -134,9 +159,12 @@ export class Plate {
 const PIC_VS = /* glsl */`
 varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const PIC_FS = /* glsl */`
-uniform sampler2D map; uniform float uLift, uHas, uFade; uniform vec3 uPaper; varying vec2 vUv;
+uniform sampler2D map; uniform float uLift, uHas, uFade; uniform vec3 uPaper; uniform vec4 uFit; varying vec2 vUv;
 void main(){
-  vec3 s = uHas > 0.5 ? texture2D(map, vUv).rgb / uPaper : vec3(1.0);
+  // the image is set within the paper at its own proportions (uFit: scale, offset); the paper shows around it
+  vec2 q = (vUv - uFit.zw) / uFit.xy;
+  float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+  vec3 s = uHas > 0.5 && inside > 0.5 ? texture2D(map, clamp(q, 0.0, 1.0)).rgb / uPaper : vec3(1.0);
   s = min(vec3(1.0), s * (1.0 + 0.07 * uLift));
   s = mix(vec3(1.0), s, uFade);
   gl_FragColor = vec4(s, 1.0);
@@ -158,7 +186,7 @@ export class Pictures {
       geo.setIndex([0, 1, 2, 0, 2, 3]);
       const mat = new THREE.ShaderMaterial({
         vertexShader: PIC_VS, fragmentShader: PIC_FS, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-        uniforms: { map: { value: null }, uLift: { value: 0 }, uHas: { value: 0 }, uFade: { value: 1 }, uPaper: { value: new THREE.Vector3(0.95, 0.94, 0.91) } },
+        uniforms: { map: { value: null }, uLift: { value: 0 }, uHas: { value: 0 }, uFade: { value: 1 }, uPaper: { value: new THREE.Vector3(0.95, 0.94, 0.91) }, uFit: { value: new THREE.Vector4(1, 1, 0, 0) } },
         blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
         blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
@@ -170,13 +198,20 @@ export class Pictures {
       this.items.set(f.id, { mesh, mat, def: f, lift: 0, target: 0 });
     }
   }
-  set(id: string, tex: THREE.Texture, paper?: [number, number, number]) {
+  /** lay an image into a frame; inset (0..1) leaves a margin of paper; the image keeps its own proportions */
+  set(id: string, tex: THREE.Texture, paper?: [number, number, number], inset = 0) {
     const it = this.items.get(id);
     if (!it) return;
     it.mat.uniforms.map.value = tex;
     it.mat.uniforms.uHas.value = 1;
     if (paper) it.mat.uniforms.uPaper.value.set(...paper);
+    const im = tex.image as { width: number; height: number };
+    const a = im.width / im.height, fa = it.def.w / it.def.h;
+    let sx = 1 - inset, sy = 1 - inset;
+    if (a > fa) sy *= fa / a; else sx *= a / fa;
+    it.mat.uniforms.uFit.value.set(sx, sy, (1 - sx) / 2, (1 - sy) / 2);
   }
+  clear(id: string) { const it = this.items.get(id); if (it) { it.mat.uniforms.uHas.value = 0; it.mat.uniforms.map.value = null; } }
   tick(dt: number) {
     for (const it of this.items.values()) {
       it.lift += (it.target - it.lift) * Math.min(1, dt * 8);

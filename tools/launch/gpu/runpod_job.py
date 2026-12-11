@@ -108,7 +108,7 @@ def main():
         t0 = time.time()
         while True:
             try:
-                req = urllib.request.Request(f"https://{s['pod_id']}-8888.proxy.runpod.net/ping")
+                req = urllib.request.Request(f"https://{s['pod_id']}-8888.proxy.runpod.net/ping", headers={"User-Agent": "launch-gpu/1.0"})
                 if urllib.request.urlopen(req, timeout=20).read() == b"ok":
                     break
             except Exception:  # noqa: BLE001

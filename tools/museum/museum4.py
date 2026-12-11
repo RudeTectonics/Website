@@ -1,0 +1,1462 @@
+"""
+The museum, fourth design (owner's brief "Architectural Refinement and Cinematic Integration", 11 December 2026).
+
+    blender-python museum4.py OUT_DIR TEX_DIR VEG_DIR [--stations hero,a0,...] [--face 2048] [--samples 128] [--preview]
+                              [--gpu] [--no-depth]
+
+One light, almost white polished concrete floor throughout. Five places:
+  ATRIUM        the hall of light from the third design (28 x 34 m, 18 m, lantern, corner slits), kept.
+  ARCHITECTURE  a long vaulted hall, 16 x 64 m, 11 m at the crown, a light slit along the crown; twenty frames on
+                the two long walls, the featured project (Javits) large on the end wall; five sculptural tables with
+                white models along the axis.
+  ART           the garden gallery: a long gallery whose south wall carries ten framed works, glazed floor to ceiling
+                on the north onto a linear garden courtyard (shallow reflecting pools, moss, ferns, rocks, trees)
+                under a concrete canopy with rectangular openings, landscape beyond; at its end a concrete drum with
+                a circular oculus over a monumental rock, moss and a tree (the two reference images).
+  CONCEPTS      the long white room with one curved wall, twelve houses on three walls, a table of models.
+Each viewing station is rendered as six 92-degree faces (a cube with overlap) with view-space depth, so the site can
+rebuild the room in every direction: NAME_FACE.png, NAME_FACE_depth.png (16-bit z / DEPTH_RANGE), museum.json.
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Euler, Vector
+
+import glob
+import random
+
+import numpy as np
+from mathutils import Matrix
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+OUT, TEX, VEG = args[0], args[1], args[2]
+opt = lambda k, d: args[args.index(k) + 1] if k in args else d
+SAMPLES = int(opt("--samples", 128))
+FACE = int(opt("--face", 1024))
+FACE_TB = int(opt("--face-tb", FACE))
+STATIONS_ONLY = opt("--stations", "all").split(",")
+PREVIEW = "--preview" in args
+NO_DEPTH = "--no-depth" in args
+GPU = "--gpu" in args
+DEPTH_RANGE = 120.0
+FOV_FACE = 92.0
+os.makedirs(OUT, exist_ok=True)
+random.seed(11)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"
+if GPU:
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = kind
+            prefs.get_devices()
+            if any(d.type == kind for d in prefs.devices):
+                for d in prefs.devices:
+                    d.use = d.type == kind
+                sc.cycles.device = "GPU"
+                print("[gpu]", kind, flush=True)
+                break
+        except Exception as e:
+            print("[gpu] no", kind, e)
+sc.cycles.samples = SAMPLES
+sc.cycles.use_denoising = True
+sc.cycles.max_bounces = 10
+sc.cycles.diffuse_bounces = 5
+sc.cycles.glossy_bounces = 4
+sc.cycles.transmission_bounces = 8
+sc.cycles.volume_bounces = 1
+sc.cycles.volume_step_rate = 4.0
+sc.cycles.sample_clamp_indirect = 8.0
+sc.cycles.use_adaptive_sampling = True
+sc.cycles.adaptive_threshold = 0.015
+sc.render.resolution_x = sc.render.resolution_y = FACE
+sc.render.film_transparent = False
+# ------------------------------------------------------------------ materials
+
+def new_mat(name):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    return m, nt, nt.nodes["Principled BSDF"]
+
+
+def link(nt, a, b):
+    nt.links.new(a, b)
+
+
+def node(nt, kind, **kw):
+    n = nt.nodes.new(kind)
+    for k, v in kw.items():
+        setattr(n, k, v)
+    return n
+
+
+def math_n(nt, op, a=None, b=None):
+    n = node(nt, "ShaderNodeMath", operation=op)
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            link(nt, v, n.inputs[i])
+    return n.outputs[0]
+
+
+def world_coords(nt, scale):
+    """World position / scale (box projection with world-aligned objects)."""
+    g = node(nt, "ShaderNodeNewGeometry")
+    mp = node(nt, "ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1 / scale, 1 / scale, 1 / scale)
+    link(nt, g.outputs["Position"], mp.inputs["Vector"])
+    return mp.outputs[0]
+
+
+def img(nt, path, coords, colour=True):
+    t = node(nt, "ShaderNodeTexImage", projection="BOX", projection_blend=0.25)
+    t.image = bpy.data.images.load(path, check_existing=True)
+    if not colour:
+        t.image.colorspace_settings.name = "Non-Color"
+    link(nt, coords, t.inputs["Vector"])
+    return t
+
+
+def concrete(name="concrete", tone=1.0):
+    """Board-formed concrete after Ando: pale warm grey, horizontal boards, a grid of tie holes."""
+    m, nt, b = new_mat(name)
+    d = os.path.join(TEX, "concrete_slab_wall")
+    co = world_coords(nt, 2.4)
+    diff = img(nt, os.path.join(d, "diff.jpg"), co)
+    rough = img(nt, os.path.join(d, "rough.jpg"), co, False)
+    nor = img(nt, os.path.join(d, "nor.jpg"), co, False)
+    hsv = node(nt, "ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 0.28
+    hsv.inputs["Value"].default_value = 1.32 * tone
+    link(nt, diff.outputs["Color"], hsv.inputs["Color"])
+    warm = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    warm.inputs[0].default_value = 1.0
+    warm.inputs[7].default_value = (1.0, 0.98, 0.955, 1)
+    link(nt, hsv.outputs["Color"], warm.inputs[6])
+    # tie holes: 0.9 m x 0.6 m grid on the wall plane (u = x + y works for both wall orientations)
+    g = node(nt, "ShaderNodeNewGeometry")
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    link(nt, g.outputs["Position"], sep.inputs[0])
+    u = math_n(nt, "ADD", sep.outputs[0], sep.outputs[1])
+    fu = math_n(nt, "SUBTRACT", math_n(nt, "FRACT", math_n(nt, "DIVIDE", u, 0.9)), 0.5)
+    fv = math_n(nt, "SUBTRACT", math_n(nt, "FRACT", math_n(nt, "DIVIDE", math_n(nt, "ADD", sep.outputs[2], 0.3), 0.6)), 0.5)
+    r = math_n(nt, "SQRT", math_n(nt, "ADD", math_n(nt, "MULTIPLY", math_n(nt, "MULTIPLY", fu, 0.9), math_n(nt, "MULTIPLY", fu, 0.9)),
+                                   math_n(nt, "MULTIPLY", math_n(nt, "MULTIPLY", fv, 0.6), math_n(nt, "MULTIPLY", fv, 0.6))))
+    hole = math_n(nt, "SUBTRACT", 1.0, math_n(nt, "SMOOTH_MIN", math_n(nt, "DIVIDE", r, 0.022), 1.0))
+    hole = node(nt, "ShaderNodeMapRange")
+    hole.inputs["From Min"].default_value = 0.016
+    hole.inputs["From Max"].default_value = 0.026
+    hole.inputs["To Min"].default_value = 0.55
+    hole.inputs["To Max"].default_value = 1.0
+    link(nt, r, hole.inputs["Value"])
+    dark = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    link(nt, hole.outputs[0], dark.inputs[0])
+    dark.inputs[0].default_value = 1.0
+    link(nt, warm.outputs[2], dark.inputs[6])
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, hole.outputs[0], gray.inputs[i])
+    link(nt, gray.outputs[0], dark.inputs[7])
+    link(nt, dark.outputs[2], b.inputs["Base Color"])
+    rr = node(nt, "ShaderNodeMapRange")
+    rr.inputs["To Min"].default_value = 0.62
+    rr.inputs["To Max"].default_value = 0.95
+    link(nt, rough.outputs["Color"], rr.inputs["Value"])
+    link(nt, rr.outputs[0], b.inputs["Roughness"])
+    nm = node(nt, "ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = 0.55
+    link(nt, nor.outputs["Color"], nm.inputs["Color"])
+    link(nt, nm.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def limestone(name="limestone"):
+    """Warm honed limestone slabs."""
+    m, nt, b = new_mat(name)
+    d = os.path.join(TEX, "marble_01")
+    co = world_coords(nt, 3.2)
+    diff = img(nt, os.path.join(d, "diff.jpg"), co)
+    rough = img(nt, os.path.join(d, "rough.jpg"), co, False)
+    nor = img(nt, os.path.join(d, "nor.jpg"), co, False)
+    hsv = node(nt, "ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 0.62
+    hsv.inputs["Value"].default_value = 1.05
+    link(nt, diff.outputs["Color"], hsv.inputs["Color"])
+    link(nt, hsv.outputs["Color"], b.inputs["Base Color"])
+    rr = node(nt, "ShaderNodeMapRange")
+    rr.inputs["To Min"].default_value = 0.22
+    rr.inputs["To Max"].default_value = 0.42
+    link(nt, rough.outputs["Color"], rr.inputs["Value"])
+    link(nt, rr.outputs[0], b.inputs["Roughness"])
+    nm = node(nt, "ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = 0.3
+    link(nt, nor.outputs["Color"], nm.inputs["Color"])
+    link(nt, nm.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def plain(name, colour, rough=0.6, metal=0.0, emit=None, strength=0.0):
+    m, nt, b = new_mat(name)
+    b.inputs["Base Color"].default_value = (*colour, 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    if emit:
+        b.inputs["Emission Color"].default_value = (*emit, 1)
+        b.inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def light_emitter(name, colour, strength):
+    """Emission that lights the room but is never seen by the camera (the sky glow inside a skylight well)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    e = node(nt, "ShaderNodeEmission")
+    e.inputs["Color"].default_value = (*colour, 1)
+    e.inputs["Strength"].default_value = strength
+    o = node(nt, "ShaderNodeOutputMaterial")
+    link(nt, e.outputs[0], o.inputs["Surface"])
+    return m
+
+
+def haze(density):
+    m = bpy.data.materials.new("haze")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    v = node(nt, "ShaderNodeVolumeScatter")
+    v.inputs["Density"].default_value = density
+    v.inputs["Anisotropy"].default_value = 0.55
+    v.inputs["Color"].default_value = (1.0, 0.97, 0.92, 1)
+    o = node(nt, "ShaderNodeOutputMaterial")
+    link(nt, v.outputs[0], o.inputs["Volume"])
+    return m
+
+
+def plaster(name="lime_plaster"):
+    """Warm lime plaster: almost white, a soft cloud of trowel marks."""
+    m, nt, b = new_mat(name)
+    co = world_coords(nt, 1.0)
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.6
+    n.inputs["Detail"].default_value = 6
+    n.inputs["Roughness"].default_value = 0.55
+    link(nt, co, n.inputs["Vector"])
+    ramp = node(nt, "ShaderNodeMapRange")
+    ramp.inputs["To Min"].default_value = 0.88
+    ramp.inputs["To Max"].default_value = 1.0
+    link(nt, n.outputs["Fac"], ramp.inputs["Value"])
+    mix = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mix.inputs[0].default_value = 1.0
+    mix.inputs[6].default_value = (0.86, 0.83, 0.78, 1)
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, ramp.outputs[0], gray.inputs[i])
+    link(nt, gray.outputs[0], mix.inputs[7])
+    link(nt, mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.85
+    bump = node(nt, "ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    link(nt, n.outputs["Fac"], bump.inputs["Height"])
+    link(nt, bump.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def polished_concrete(name="polished_concrete"):
+    m, nt, b = new_mat(name)
+    d = os.path.join(TEX, "smooth_concrete_floor")
+    co = world_coords(nt, 3.0)
+    diff = img(nt, os.path.join(d, "diff.jpg"), co)
+    hsv = node(nt, "ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 0.25
+    hsv.inputs["Value"].default_value = 1.55
+    link(nt, diff.outputs["Color"], hsv.inputs["Color"])
+    link(nt, hsv.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.2
+    b.inputs["Coat Weight"].default_value = 0.25
+    return m
+
+
+def oak(name="oak_floor"):
+    """Wide white-oiled oak boards running along the room."""
+    m, nt, b = new_mat(name)
+    g = node(nt, "ShaderNodeNewGeometry")
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    link(nt, g.outputs["Position"], sep.inputs[0])
+    board = math_n(nt, "FLOOR", math_n(nt, "DIVIDE", sep.outputs[1], 0.24))       # boards 24 cm wide, along x
+    seam = math_n(nt, "SUBTRACT", 1.0, math_n(nt, "GREATER_THAN", math_n(nt, "FRACT", math_n(nt, "DIVIDE", sep.outputs[1], 0.24)), 0.985))
+    w = node(nt, "ShaderNodeTexWave")
+    w.wave_type = "BANDS"; w.bands_direction = "X"
+    w.inputs["Scale"].default_value = 0.9; w.inputs["Distortion"].default_value = 6.0; w.inputs["Detail"].default_value = 4
+    comb = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, sep.outputs[0], comb.inputs[0])
+    link(nt, math_n(nt, "MULTIPLY", sep.outputs[1], 9.0), comb.inputs[1])
+    link(nt, math_n(nt, "MULTIPLY", board, 3.7), comb.inputs[2])
+    link(nt, comb.outputs[0], w.inputs["Vector"])
+    tone = node(nt, "ShaderNodeMapRange")
+    tone.inputs["To Min"].default_value = 0.86; tone.inputs["To Max"].default_value = 1.0
+    link(nt, w.outputs["Fac"], tone.inputs["Value"])
+    f = math_n(nt, "MULTIPLY", tone.outputs[0], math_n(nt, "ADD", math_n(nt, "MULTIPLY", seam, 0.35), 0.65))
+    mix = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mix.inputs[0].default_value = 1.0
+    mix.inputs[6].default_value = (0.62, 0.5, 0.37, 1)
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, f, gray.inputs[i])
+    link(nt, gray.outputs[0], mix.inputs[7])
+    link(nt, mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.42
+    return m
+
+
+# ------------------------------------------------------------------ geometry
+
+LINES = []          # [x0,y0,z0, x1,y1,z1, group, order]
+
+
+def box(name, x0, x1, y0, y1, z0, z1, mat, lines=None, order=0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    o = bpy.context.object
+    o.name = name
+    o.scale = (x1 - x0, y1 - y0, z1 - z0)
+    bpy.ops.object.transform_apply(scale=True)
+    o.data.materials.append(mat)
+    if lines:
+        box_lines(x0, x1, y0, y1, z0, z1, lines, order)
+    return o
+
+
+def seg(a, b, group, order):
+    LINES.append([round(v, 4) for v in (*a, *b)] + [group, order])
+
+
+def box_lines(x0, x1, y0, y1, z0, z1, group, order):
+    for z in (z0, z1):
+        seg((x0, y0, z), (x1, y0, z), group, order); seg((x1, y0, z), (x1, y1, z), group, order)
+        seg((x1, y1, z), (x0, y1, z), group, order); seg((x0, y1, z), (x0, y0, z), group, order)
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        seg((x, y, z0), (x, y, z1), group, order)
+
+
+def rect_lines(pts, group, order):
+    for i in range(len(pts)):
+        seg(pts[i], pts[(i + 1) % len(pts)], group, order)
+
+
+def plane(name, x0, x1, y0, y1, z, mat, camera_visible=False):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, z))
+    o = bpy.context.object
+    o.name = name
+    o.scale = (x1 - x0, y1 - y0, 1)
+    bpy.ops.object.transform_apply(scale=True)
+    o.data.materials.append(mat)
+    o.visible_camera = camera_visible
+    o.visible_shadow = False
+    return o
+
+
+
+def tint(m_fn, name, value, sat=None):
+    m = m_fn(name)
+    return m
+
+def mesh_obj(name, verts, faces, mat, smooth=False, solidify=0.0):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    if smooth:
+        for p in me.polygons:
+            p.use_smooth = True
+    if solidify:
+        md = o.modifiers.new("solid", "SOLIDIFY")
+        md.thickness = solidify
+        md.offset = 1.0
+    return o
+
+
+def white_plaster(name, value=1.0, dirt=0.0):
+    """Refined white lime plaster: a soft cloud of trowel marks; optional weathering near the ground (outdoors)."""
+    m, nt, b = new_mat(name)
+    co = world_coords(nt, 1.0)
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.3
+    n.inputs["Detail"].default_value = 7
+    n.inputs["Roughness"].default_value = 0.55
+    link(nt, co, n.inputs["Vector"])
+    ramp = node(nt, "ShaderNodeMapRange")
+    ramp.inputs["To Min"].default_value = 0.93
+    ramp.inputs["To Max"].default_value = 1.0
+    link(nt, n.outputs["Fac"], ramp.inputs["Value"])
+    base = (0.86 * value, 0.85 * value, 0.82 * value)
+    mix = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mix.inputs[0].default_value = 1.0
+    mix.inputs[6].default_value = (*base, 1)
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, ramp.outputs[0], gray.inputs[i])
+    link(nt, gray.outputs[0], mix.inputs[7])
+    out = mix.outputs[2]
+    if dirt > 0:
+        g = node(nt, "ShaderNodeNewGeometry")
+        sep = node(nt, "ShaderNodeSeparateXYZ")
+        link(nt, g.outputs["Position"], sep.inputs[0])
+        streak = node(nt, "ShaderNodeTexNoise")
+        streak.inputs["Scale"].default_value = 0.6
+        streak.inputs["Detail"].default_value = 4
+        mp = node(nt, "ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (2.5, 2.5, 0.25)      # vertical rain streaks
+        link(nt, g.outputs["Position"], mp.inputs["Vector"])
+        link(nt, mp.outputs[0], streak.inputs["Vector"])
+        low = math_n(nt, "SUBTRACT", 1.0, math_n(nt, "MINIMUM", math_n(nt, "DIVIDE", sep.outputs[2], 1.6), 1.0))
+        amt = math_n(nt, "MULTIPLY", math_n(nt, "ADD", math_n(nt, "MULTIPLY", low, 0.7), math_n(nt, "MULTIPLY", streak.outputs["Fac"], 0.5)), dirt)
+        d = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+        link(nt, amt, d.inputs[0])
+        link(nt, out, d.inputs[6])
+        d.inputs[7].default_value = (0.72, 0.69, 0.63, 1)
+        out = d.outputs[2]
+    link(nt, out, b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.88
+    bump = node(nt, "ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.06
+    link(nt, n.outputs["Fac"], bump.inputs["Height"])
+    link(nt, bump.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def textured_stone(name, tid, scale, value=1.0, sat=0.6, rough=(0.55, 0.9), bumpk=0.6):
+    m, nt, b = new_mat(name)
+    d = os.path.join(TEX, tid)
+    co = world_coords(nt, scale)
+    diff = img(nt, os.path.join(d, "diff.jpg"), co)
+    hsv = node(nt, "ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = sat
+    hsv.inputs["Value"].default_value = value
+    link(nt, diff.outputs["Color"], hsv.inputs["Color"])
+    link(nt, hsv.outputs["Color"], b.inputs["Base Color"])
+    if os.path.exists(os.path.join(d, "rough.jpg")):
+        r = img(nt, os.path.join(d, "rough.jpg"), co, False)
+        rr = node(nt, "ShaderNodeMapRange")
+        rr.inputs["To Min"].default_value, rr.inputs["To Max"].default_value = rough
+        link(nt, r.outputs["Color"], rr.inputs["Value"])
+        link(nt, rr.outputs[0], b.inputs["Roughness"])
+    if os.path.exists(os.path.join(d, "nor.jpg")):
+        nimg = img(nt, os.path.join(d, "nor.jpg"), co, False)
+        nm = node(nt, "ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = bumpk
+        link(nt, nimg.outputs["Color"], nm.inputs["Color"])
+        link(nt, nm.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def gravel(name="raked_gravel"):
+    """Fine pale granite gravel raked in long parallel lines (y), with grain."""
+    m, nt, b = new_mat(name)
+    g = node(nt, "ShaderNodeNewGeometry")
+    w = node(nt, "ShaderNodeTexWave")
+    w.wave_type = "BANDS"; w.bands_direction = "Y"
+    w.inputs["Scale"].default_value = 9.0; w.inputs["Distortion"].default_value = 0.35; w.inputs["Detail"].default_value = 1
+    link(nt, g.outputs["Position"], w.inputs["Vector"])
+    v = node(nt, "ShaderNodeTexVoronoi")
+    v.inputs["Scale"].default_value = 160.0
+    link(nt, g.outputs["Position"], v.inputs["Vector"])
+    grain = node(nt, "ShaderNodeMapRange")
+    grain.inputs["To Min"].default_value = 0.82; grain.inputs["To Max"].default_value = 1.0
+    link(nt, v.outputs["Distance"], grain.inputs["Value"])
+    col = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    col.inputs[0].default_value = 1.0
+    col.inputs[6].default_value = (0.66, 0.645, 0.61, 1)
+    gray = node(nt, "ShaderNodeCombineColor")
+    f = math_n(nt, "MULTIPLY", grain.outputs[0], math_n(nt, "ADD", math_n(nt, "MULTIPLY", w.outputs["Fac"], 0.12), 0.88))
+    for i in range(3):
+        link(nt, f, gray.inputs[i])
+    link(nt, gray.outputs[0], col.inputs[7])
+    link(nt, col.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.95
+    bump = node(nt, "ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.9
+    bump.inputs["Distance"].default_value = 0.05
+    hsum = math_n(nt, "ADD", math_n(nt, "MULTIPLY", w.outputs["Fac"], 0.7), math_n(nt, "MULTIPLY", v.outputs["Distance"], 0.6))
+    link(nt, hsum, bump.inputs["Height"])
+    link(nt, bump.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def moss(name="moss"):
+    m, nt, b = new_mat(name)
+    g = node(nt, "ShaderNodeNewGeometry")
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 9.0; n.inputs["Detail"].default_value = 8
+    link(nt, g.outputs["Position"], n.inputs["Vector"])
+    cr = node(nt, "ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].color = (0.03, 0.06, 0.015, 1)
+    cr.color_ramp.elements[1].color = (0.10, 0.16, 0.04, 1)
+    link(nt, n.outputs["Fac"], cr.inputs["Fac"])
+    link(nt, cr.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.95
+    try:
+        b.inputs["Sheen Weight"].default_value = 0.15
+    except KeyError:
+        pass
+    bump = node(nt, "ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.8
+    link(nt, n.outputs["Fac"], bump.inputs["Height"])
+    link(nt, bump.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def bronze_patina(name="bronze_patina"):
+    m, nt, b = new_mat(name)
+    g = node(nt, "ShaderNodeNewGeometry")
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 3.0; n.inputs["Detail"].default_value = 8
+    link(nt, g.outputs["Position"], n.inputs["Vector"])
+    cr = node(nt, "ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].color = (0.16, 0.10, 0.06, 1)
+    cr.color_ramp.elements[1].color = (0.24, 0.27, 0.20, 1)
+    link(nt, n.outputs["Fac"], cr.inputs["Fac"])
+    link(nt, cr.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Metallic"].default_value = 0.75
+    b.inputs["Roughness"].default_value = 0.42
+    return m
+
+
+PLAST = white_plaster("hall_plaster", 1.0)
+
+
+# ======================================================================================================================
+# materials of the fourth design
+# ======================================================================================================================
+
+def light_polished_concrete(name="light_polished_concrete"):
+    """One floor throughout: very light, almost white polished concrete. A faint cloud of aggregate and trowel tone,
+    a soft satin reflection (roughness ~0.16, varying a little) under a thin clear coat."""
+    m, nt, b = new_mat(name)
+    d = os.path.join(TEX, "smooth_concrete_floor")
+    co = world_coords(nt, 3.6)
+    diff = img(nt, os.path.join(d, "diff.jpg"), co)
+    hsv = node(nt, "ShaderNodeHueSaturation")
+    hsv.inputs["Saturation"].default_value = 0.12
+    hsv.inputs["Value"].default_value = 1.0
+    link(nt, diff.outputs["Color"], hsv.inputs["Color"])
+    # lift toward white but keep a quarter of the texture's variation
+    lift = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MIX")
+    lift.inputs[0].default_value = 0.82
+    link(nt, hsv.outputs["Color"], lift.inputs[6])
+    lift.inputs[7].default_value = (0.87, 0.865, 0.85, 1)
+    cloud = node(nt, "ShaderNodeTexNoise")
+    cloud.inputs["Scale"].default_value = 0.35
+    cloud.inputs["Detail"].default_value = 6
+    link(nt, co, cloud.inputs["Vector"])
+    cr = node(nt, "ShaderNodeMapRange")
+    cr.inputs["To Min"].default_value = 0.95
+    cr.inputs["To Max"].default_value = 1.03
+    link(nt, cloud.outputs["Fac"], cr.inputs["Value"])
+    mul = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mul.inputs[0].default_value = 1.0
+    link(nt, lift.outputs[2], mul.inputs[6])
+    gray = node(nt, "ShaderNodeCombineColor")
+    for i in range(3):
+        link(nt, cr.outputs[0], gray.inputs[i])
+    link(nt, gray.outputs[0], mul.inputs[7])
+    link(nt, mul.outputs[2], b.inputs["Base Color"])
+    rr = node(nt, "ShaderNodeMapRange")
+    rr.inputs["To Min"].default_value = 0.13
+    rr.inputs["To Max"].default_value = 0.22
+    link(nt, cloud.outputs["Fac"], rr.inputs["Value"])
+    link(nt, rr.outputs[0], b.inputs["Roughness"])
+    b.inputs["Coat Weight"].default_value = 0.18
+    b.inputs["Coat Roughness"].default_value = 0.06
+    nor = os.path.join(d, "nor.jpg")
+    if os.path.exists(nor):
+        nimg = img(nt, nor, co, False)
+        nm = node(nt, "ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 0.08
+        link(nt, nimg.outputs["Color"], nm.inputs["Color"])
+        link(nt, nm.outputs[0], b.inputs["Normal"])
+    return m
+
+
+def glass(name="clear_glass"):
+    m, nt, b = new_mat(name)
+    b.inputs["Base Color"].default_value = (0.96, 0.98, 0.97, 1)
+    b.inputs["Transmission Weight"].default_value = 1.0
+    b.inputs["Roughness"].default_value = 0.0
+    b.inputs["IOR"].default_value = 1.5
+    return m
+
+
+def water(name="pool_water"):
+    """Still, shallow water over dark stone: almost all reflection."""
+    m, nt, b = new_mat(name)
+    b.inputs["Base Color"].default_value = (0.012, 0.014, 0.013, 1)
+    b.inputs["Roughness"].default_value = 0.015
+    b.inputs["IOR"].default_value = 1.33
+    b.inputs["Specular IOR Level"].default_value = 0.5
+    g = node(nt, "ShaderNodeNewGeometry")
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.2
+    n.inputs["Detail"].default_value = 3
+    link(nt, g.outputs["Position"], n.inputs["Vector"])
+    bump = node(nt, "ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.02
+    link(nt, n.outputs["Fac"], bump.inputs["Height"])
+    link(nt, bump.outputs[0], b.inputs["Normal"])
+    return m
+
+
+FLOOR = light_polished_concrete()
+PLAST = white_plaster("hall_plaster", 1.0)
+PLAST_CEIL = white_plaster("ceiling_plaster", 0.96)
+CONC = concrete("board_concrete", 1.22)
+CONC_LIGHT = textured_stone("light_concrete", "concrete_slab_wall", 2.4, value=1.45, sat=0.15, rough=(0.55, 0.85), bumpk=0.35)
+MASS_STONE = textured_stone("mass_stone", "cliff_side", 3.2, value=1.0, sat=0.15, rough=(0.6, 0.95), bumpk=1.1)
+DARK_STONE = textured_stone("dark_basin_stone", "granite_tile", 1.2, value=0.28, sat=0.1, rough=(0.3, 0.5), bumpk=0.2)
+PAVER = textured_stone("pale_granite", "granite_tile", 1.6, value=1.15, sat=0.2, rough=(0.5, 0.8), bumpk=0.3)
+SOIL = textured_stone("garden_soil", "dry_ground_rocks", 2.0, value=0.55, sat=0.5, rough=(0.8, 1.0), bumpk=0.8)
+LAWN = textured_stone("lawn", "sparse_grass", 3.0, value=0.8, sat=0.9, rough=(0.8, 1.0), bumpk=0.6)
+GRAVEL = gravel()
+MOSS = moss()
+BRONZE_P = bronze_patina()
+GLASS = glass()
+WATER = water()
+FRAME_BLACK = plain("frame_black", (0.012, 0.012, 0.013), 0.32)
+MAT_WHITE = plain("mat_white", (0.88, 0.875, 0.86), 0.9)
+PAPER = plain("paper", (0.83, 0.81, 0.76), 0.95)
+MULLION = plain("mullion_black", (0.02, 0.02, 0.021), 0.4, 0.6)
+MODELW = plain("model_white", (0.90, 0.895, 0.88), 0.7)
+GLOW = light_emitter("sky_glow", (1.0, 0.97, 0.92), 9.0)
+LUMINOUS = light_emitter("luminous_ceiling", (1.0, 0.985, 0.96), 2.6)
+GLASS_OBJ = []          # hidden in the depth pass: depth is what lies behind the glass
+HAZE_OBJ = []
+
+T = 1.0
+
+
+def obox(name, cx, cy, cz, sx, sy, sz, ang, mat):
+    """A box of size (sx along its local x, sy, sz) centred at (cx, cy, cz), turned ang radians about z."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    o = bpy.context.object
+    o.name = name
+    o.scale = (sx, sy, sz)
+    bpy.ops.object.transform_apply(scale=True)
+    o.rotation_euler = (0, 0, ang)
+    o.location = (cx, cy, cz)
+    o.data.materials.append(mat)
+    return o
+
+
+def cyl(name, cx, cy, z0, z1, r, mat, verts=48):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=z1 - z0, location=(cx, cy, (z0 + z1) / 2))
+    o = bpy.context.object
+    o.name = name
+    o.data.materials.append(mat)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+def ring(name, cx, cy, r0, r1, z0, z1, mat, a0=0.0, a1=2 * math.pi, n=128, smooth=True):
+    """An annular solid (or a sector of one) from angle a0 to a1."""
+    verts, faces = [], []
+    k = max(2, int(n * (a1 - a0) / (2 * math.pi)))
+    for i in range(k + 1):
+        a = a0 + (a1 - a0) * i / k
+        c, s = math.cos(a), math.sin(a)
+        for r in (r0, r1):
+            for z in (z0, z1):
+                verts.append((cx + r * c, cy + r * s, z))
+    for i in range(k):
+        b0, b1 = 4 * i, 4 * (i + 1)
+        faces += [(b0 + 0, b1 + 0, b1 + 1, b0 + 1),      # inner face
+                  (b0 + 2, b0 + 3, b1 + 3, b1 + 2),      # outer
+                  (b0 + 1, b1 + 1, b1 + 3, b0 + 3),      # top
+                  (b0 + 0, b0 + 2, b1 + 2, b1 + 0)]      # bottom
+    if a1 - a0 < 2 * math.pi - 1e-6:
+        e = 4 * k
+        faces += [(0, 1, 3, 2), (e + 0, e + 2, e + 3, e + 1)]
+    o = mesh_obj(name, verts, faces, mat, smooth=smooth)
+    return o
+
+
+# ======================================================================================================================
+# ATRIUM (the third design's hall of light, kept; floor now the one polished concrete)
+# ======================================================================================================================
+HX, HY, HZ = 14.0, 17.0, 18.0
+PN = (3.0, 10.4)                            # north portal: half-width, height (meets the Architecture vault)
+PSY = (0.0, 6.0)                            # side portals: y0, y1
+PSH_W, PSH_E = 6.0, 8.0                     # west (Art) and east (Concepts) portal heights
+SLIT = 0.6
+
+
+def gap_strip(name, x0, x1, y0, y1):
+    box(name, x0, x1, y0, y1, 0.0, 0.004, plain("shadow_gap", (0.02, 0.018, 0.016), 0.9) if "shadow_gap" not in bpy.data.materials else bpy.data.materials["shadow_gap"])
+
+
+box("floor_all", -80.0, 56.0, -20.0, 86.0, -0.3, 0.0, FLOOR)          # one floor under every room
+box("hall_wall_s", -HX + SLIT, HX - SLIT, -HY - T, -HY, 0, HZ, PLAST)
+box("hall_wall_n_l", -HX + SLIT, -PN[0], HY, HY + T, 0, HZ, PLAST)
+box("hall_wall_n_r", PN[0], HX - SLIT, HY, HY + T, 0, HZ, PLAST)
+box("hall_wall_n_top", -PN[0], PN[0], HY, HY + T, PN[1], HZ, PLAST)
+for sx, nm, psh in ((-1, "w", PSH_W), (1, "e", PSH_E)):
+    x0, x1 = (-HX - T, -HX) if sx < 0 else (HX, HX + T)
+    box(f"hall_wall_{nm}_s", x0, x1, -HY + SLIT, PSY[0], 0, HZ, PLAST)
+    box(f"hall_wall_{nm}_n", x0, x1, PSY[1], HY - SLIT, 0, HZ, PLAST)
+    box(f"hall_wall_{nm}_top", x0, x1, PSY[0], PSY[1], psh, HZ, PLAST)
+LX, LY0, LY1 = 6.0, 6.5, 15.8
+for nm, (x0, x1, y0, y1) in {"s": (-HX - T, HX + T, -HY - T, LY0), "n": (-HX - T, HX + T, LY1, HY + T),
+                             "w": (-HX - T, -LX, LY0, LY1), "e": (LX, HX + T, LY0, LY1)}.items():
+    box(f"hall_ceiling_{nm}", x0, x1, y0, y1, HZ, HZ + 0.9, PLAST)
+for nm, (x0, x1, y0, y1) in {"s": (-LX - 0.4, LX + 0.4, LY0 - 0.4, LY0), "n": (-LX - 0.4, LX + 0.4, LY1, LY1 + 0.4),
+                             "w": (-LX - 0.4, -LX, LY0, LY1), "e": (LX, LX + 0.4, LY0, LY1)}.items():
+    box(f"lantern_wall_{nm}", x0, x1, y0, y1, HZ + 0.9, HZ + 4.6, PLAST)
+FINS = [LY0 + 0.55 + 0.9 * i for i in range(12) if LY0 + 0.55 + 0.9 * i < LY1 - 0.3]
+for i, fy in enumerate(FINS):
+    box(f"lantern_fin_{i}", -LX, LX, fy - 0.05, fy + 0.05, HZ + 1.2, HZ + 4.2, PLAST)
+plane("glow_lantern", -LX, LX, LY0, LY1, HZ + 5.0, GLOW)
+g = 0.004
+gap_strip("gap_s", -HX + SLIT, HX - SLIT, -HY, -HY + g)
+gap_strip("gap_n_l", -HX + SLIT, -PN[0], HY - g, HY)
+gap_strip("gap_n_r", PN[0], HX - SLIT, HY - g, HY)
+for sx in (-1, 1):
+    xx = (-HX, -HX + g) if sx < 0 else (HX - g, HX)
+    gap_strip(f"gap_{sx}_s", xx[0], xx[1], -HY + SLIT, PSY[0])
+    gap_strip(f"gap_{sx}_n", xx[0], xx[1], PSY[1], HY - SLIT)
+box("hall_bench", -3.2, 3.2, -1.4, -0.6, 0, 0.46, CONC_LIGHT)
+# the outside beyond the corner slits: a ground plane and the sky, so the slits never open onto nothing
+box("outside_ground", -140.0, 120.0, -90.0, -20.0, -0.32, -0.02, LAWN)
+
+# ======================================================================================================================
+# ARCHITECTURE: the long vaulted hall
+# ======================================================================================================================
+AW, AY0, AY1 = 8.0, HY + T, 82.0            # half-width, south face (the atrium's north wall), end wall
+ASPR, ARISE, ACROWN = 7.0, 4.0, 0.6         # springing, rise, half-width of the crown slit
+AH = ASPR + ARISE
+box("arch_wall_w", -AW - T, -AW, AY0, AY1 + T, 0, ASPR + 0.4, PLAST)
+box("arch_wall_e", AW, AW + T, AY0, AY1 + T, 0, ASPR + 0.4, PLAST)
+box("arch_wall_n", -AW - T, AW + T, AY1, AY1 + T, 0, AH + 1.0, PLAST)
+VAULT = []
+for side in (0, 1):
+    N = 40
+    prof = []
+    for i in range(N + 1):
+        t = i / N
+        x = -AW + t * (AW - ACROWN) if side == 0 else ACROWN + t * (AW - ACROWN)
+        u = x / AW
+        prof.append((x, ASPR + ARISE * max(0.0, 1 - u * u) ** 0.62))
+    verts, faces = [], []
+    for (x, z) in prof:
+        verts += [(x, AY0, z), (x, AY1, z)]
+    for i in range(N):
+        a = 2 * i
+        faces.append((a, a + 2, a + 3, a + 1))
+    mesh_obj(f"arch_vault_{side}", verts, faces, PLAST_CEIL, smooth=True, solidify=0.25)
+    VAULT.append(prof)
+# the crown slit: a deep well, light falling along the whole hall; cross fins every 2 m soften the sun
+for sx in (-1, 1):
+    box(f"crown_well_{sx}", sx * ACROWN - (0.12 if sx > 0 else 0), sx * ACROWN + (0.12 if sx < 0 else 0), AY0, AY1, AH - 0.2, AH + 1.6, PLAST)
+yy, i = AY0 + 1.0, 0
+while yy < AY1 - 0.5:
+    box(f"crown_fin_{i}", -ACROWN, ACROWN, yy - 0.04, yy + 0.04, AH + 0.2, AH + 1.4, PLAST)
+    yy += 2.0; i += 1
+plane("glow_crown", -ACROWN, ACROWN, AY0, AY1, AH + 1.8, light_emitter("crown_glow", (1.0, 0.97, 0.92), 34.0))
+box("arch_roof", -AW - T, AW + T, AY0, AY1 + T, AH + 1.62, AH + 1.9, PLAST) if False else None
+# shadow gaps at the wall bases
+gap_strip("agap_w", -AW, -AW + g, AY0, AY1)
+gap_strip("agap_e", AW - g, AW, AY0, AY1)
+gap_strip("agap_n", -AW, AW, AY1 - g, AY1)
+
+# sculptural tables, white models (abstractions of the projects; the models are interpretive, not survey models)
+TABLES = [("javits", 29.0), ("mbs", 41.0), ("longgang", 53.0), ("zmd", 65.0), ("gz", 75.0)]
+SCULPT = []
+
+
+def table(i, cy, L=3.4, W=1.25):
+    obox(f"table_{i}_top", 0, cy, 0.84, W, L, 0.12, 0, CONC_LIGHT)
+    obox(f"table_{i}_base", 0, cy, 0.39, W * 0.42, L * 0.62, 0.78, 0, CONC_LIGHT)
+    SCULPT.append((0, cy, W, L))
+    return 0.90
+
+
+def model(kind, cy, z):
+    M = MODELW
+    if kind == "javits":            # the long low hall with its glass grid and the crystal pavilion at the end
+        obox("m_javits_hall", 0, cy - 0.25, z + 0.09, 0.7, 2.2, 0.18, 0, M)
+        for k in range(12):
+            obox(f"m_javits_rib_{k}", 0, cy - 1.3 + k * 0.18, z + 0.19, 0.72, 0.012, 0.02, 0, M)
+        obox("m_javits_crystal", 0, cy + 1.15, z + 0.17, 0.62, 0.55, 0.34, 0, M)
+        obox("m_javits_roof", 0, cy - 0.25, z + 0.205, 0.5, 1.9, 0.01, 0, M)
+    elif kind == "mbs":             # the stadium bowl and its roof of leaves around an aperture
+        ring("m_mbs_bowl", 0, cy, 0.26, 0.55, z, z + 0.16, M, n=8, smooth=False)
+        for k in range(8):
+            a = k * math.pi / 4 + 0.2
+            o = obox(f"m_mbs_leaf_{k}", 0.38 * math.cos(a), cy + 0.38 * math.sin(a), z + 0.2 + 0.02 * (k % 2), 0.36, 0.2, 0.015, a + 0.5, M)
+            o.rotation_euler[1] = 0.12
+    elif kind == "longgang":        # terraced volumes under one floating roof
+        for k, (w, d, h) in enumerate(((1.0, 1.6, 0.12), (0.8, 1.2, 0.22), (0.55, 0.8, 0.3))):
+            obox(f"m_lg_{k}", 0.05 * k, cy - 0.1 * k, z + h / 2, w, d, h, 0, M)
+        obox("m_lg_roof", 0, cy, z + 0.38, 1.12, 1.9, 0.02, 0.05, M)
+        for (px, py) in ((-0.45, -0.8), (0.45, -0.8), (-0.45, 0.8), (0.45, 0.8)):
+            cyl(f"m_lg_col_{px}_{py}", px, cy + py, z, z + 0.37, 0.012, M, 12)
+    elif kind == "zmd":             # the exhibition halls and the great entrance canopy
+        for k in range(4):
+            obox(f"m_zmd_hall_{k}", -0.2, cy - 1.1 + k * 0.55, z + 0.07, 0.62, 0.46, 0.14, 0, M)
+        verts, faces = [], []
+        for i in range(21):
+            t = i / 20
+            yv = cy - 1.3 + 2.6 * t
+            zz = z + 0.26 + 0.05 * math.sin(t * math.pi * 2)
+            verts += [(0.18, yv, zz), (0.52, yv, zz + 0.03)]
+        for i in range(20):
+            a = 2 * i
+            faces.append((a, a + 2, a + 3, a + 1))
+        mesh_obj("m_zmd_canopy", verts, faces, M, smooth=True, solidify=0.012)
+    elif kind == "gz":              # the long folded canopy
+        verts, faces = [], []
+        for i in range(25):
+            t = i / 24
+            yv = cy - 1.45 + 2.9 * t
+            zz = z + 0.2 + (0.04 if i % 2 else 0.0)
+            verts += [(-0.45, yv, zz), (0.45, yv, zz + 0.02)]
+        for i in range(24):
+            a = 2 * i
+            faces.append((a, a + 2, a + 3, a + 1))
+        mesh_obj("m_gz_canopy", verts, faces, M, solidify=0.01)
+        obox("m_gz_hall", 0, cy, z + 0.08, 0.7, 2.6, 0.16, 0, M)
+
+
+for i, (kind, cy) in enumerate(TABLES):
+    model(kind, cy, table(i, cy))
+
+# ======================================================================================================================
+# ART: the garden gallery, the linear garden courtyard, the oculus drum (reference images 1 and 2)
+# ======================================================================================================================
+GX0, GX1 = -HX - T, -58.0                   # gallery from the atrium's west wall to its end wall
+GY0, GY1, GH = -4.0, 6.6, 6.5               # art wall (south), glazing (north), ceiling
+KY1 = 17.4                                  # the courtyard's north edge (the canopy on columns), beyond: landscape
+DC, DR, DH, OC = (-68.0, 2.5), 8.0, 9.0, 2.7   # drum centre, radius, height, oculus radius
+OPY = (DC[1] - 2.45, DC[1] + 2.45)          # the opening from the gallery into the drum
+OPH = 4.6
+box("gal_wall_s", GX1 - T, GX0, GY0 - T, GY0, 0, GH + 0.6, CONC)
+box("gal_wall_end_s", GX1 - T, GX1, GY0, OPY[0], 0, GH, CONC)
+box("gal_wall_end_n", GX1 - T, GX1, OPY[1], GY1, 0, GH, CONC)
+box("gal_wall_end_top", GX1 - T, GX1, OPY[0], OPY[1], OPH, GH, CONC)
+# the ceiling, with a light slot washing the art wall
+SL = (GY0 + 0.1, GY0 + 0.75)
+box("gal_ceiling_a", GX1 - T, GX0, SL[1], GY1, GH, GH + 0.6, CONC)
+box("gal_ceiling_b", GX1 - T, GX0, GY0, SL[0], GH, GH + 0.6, CONC)
+box("gal_slot_well", GX1 - T, GX0, SL[1], SL[1] + 0.15, GH + 0.6, GH + 1.8, CONC)
+plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 22.0))
+gap_strip("ggap_s", GX1, GX0, GY0, GY0 + g)
+# the glazing, floor to ceiling, slender black mullions
+gx = GX0
+k = 0
+while gx > GX1 + 0.1:
+    nx = max(GX1, gx - 3.0)
+    o = box(f"glazing_{k}", nx + 0.03, gx - 0.03, GY1 - 0.012, GY1 + 0.012, 0.0, GH, GLASS)
+    GLASS_OBJ.append(o)
+    box(f"mullion_{k}", gx - 0.035, gx + 0.035, GY1 - 0.06, GY1 + 0.06, 0.0, GH, MULLION)
+    gx = nx
+    k += 1
+box("glazing_head", GX1, GX0, GY1 - 0.07, GY1 + 0.07, GH - 0.08, GH, MULLION)
+box("glazing_sill", GX1, GX0, GY1 - 0.07, GY1 + 0.07, 0.0, 0.03, MULLION)
+# the courtyard canopy, with its rectangular openings to the sky
+OPENINGS = [(-18.5, -26.5, 8.6, 15.4), (-30.5, -35.5, 9.4, 14.6), (-39.5, -47.5, 8.2, 15.8), (-50.5, -54.5, 9.6, 14.2)]
+CX_A, CX_B = GX1 + 2.0, GX0
+cuts = sorted(OPENINGS, key=lambda o: -o[0])
+xa = CX_B
+for (x0, x1, y0, y1) in cuts:
+    box(f"canopy_full_{x0}", x0, xa, GY1, KY1, GH, GH + 0.55, CONC)
+    box(f"canopy_s_{x0}", x1, x0, GY1, y0, GH, GH + 0.55, CONC)
+    box(f"canopy_n_{x0}", x1, x0, y1, KY1, GH, GH + 0.55, CONC)
+    xa = x1
+box("canopy_end", CX_A, xa, GY1, KY1, GH, GH + 0.55, CONC)
+for x in (-17.0, -28.5, -38.0, -49.0, -55.5):
+    cyl(f"canopy_col_{x}", x, KY1 - 0.4, 0.0, GH, 0.16, CONC_LIGHT, 32)
+box("court_wall_w", GX1 - T + 2.0, GX1 + 2.0, GY1, KY1 + 4.0, 0, GH + 0.55, CONC)
+# the courtyard ground: soil and moss, two long reflecting pools in dark stone, a pale granite path along the glass
+box("court_soil", GX1 + 2.0, GX0, GY1 + 0.1, KY1 + 0.0, -0.02, 0.04, SOIL)
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=200, y_subdivisions=60, size=1, location=((GX1 + 2.0 + GX0) / 2, (GY1 + 1.5 + KY1) / 2, 0.05))
+carpet = bpy.context.object; carpet.name = "moss_carpet"
+carpet.scale = (GX0 - GX1 - 2.0, KY1 - GY1 - 1.5, 1)
+bpy.ops.object.transform_apply(scale=True)
+tx = bpy.data.textures.new("carpetnoise", "CLOUDS"); tx.noise_scale = 0.8
+md = carpet.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.16; md.mid_level = 0.3
+carpet.data.materials.append(MOSS)
+for p in carpet.data.polygons:
+    p.use_smooth = True
+box("court_path", GX1 + 2.0, GX0, GY1 + 0.1, GY1 + 1.5, 0.0, 0.08, PAVER)
+POOLS = [(-17.0, -31.0, 9.0, 12.6), (-37.0, -53.0, 11.2, 15.4)]
+for i, (x0, x1, y0, y1) in enumerate(POOLS):
+    for nm, (a0, a1, b0, b1) in {"s": (x1 - 0.3, x0 + 0.3, y0 - 0.3, y0), "n": (x1 - 0.3, x0 + 0.3, y1, y1 + 0.3),
+                                 "e": (x0, x0 + 0.3, y0, y1), "w": (x1 - 0.3, x1, y0, y1)}.items():
+        box(f"pool_{i}_edge_{nm}", a0, a1, b0, b1, -0.05, 0.1, DARK_STONE)
+    box(f"pool_{i}_bed", x1, x0, y0, y1, -0.35, -0.2, DARK_STONE)
+    plane(f"pool_{i}_water", x1, x0, y0, y1, 0.04, WATER, camera_visible=True).visible_shadow = True
+# moss: low irregular mounds over the soil, between the pools and around the rocks
+MOSS_BEDS = [(-22.0, 14.6, 4.5, 1.8), (-34.0, 10.6, 3.0, 2.4), (-44.0, 9.4, 5.2, 1.4), (-55.0, 11.0, 1.8, 3.6),
+             (-27.0, 15.8, 3.2, 1.0), (-48.5, 16.4, 4.8, 0.9), (-19.0, 8.6, 1.6, 0.8)]
+for i, (cx, cy, rx, ry) in enumerate(MOSS_BEDS):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=24, radius=1.0, location=(cx, cy, -0.05))
+    o = bpy.context.object; o.name = f"moss_bed_{i}"; o.scale = (rx, ry, 0.28)
+    tx = bpy.data.textures.new(f"mossnoise_{i}", "CLOUDS"); tx.noise_scale = 0.6
+    md = o.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.18
+    o.modifiers.new("sub", "SUBSURF").levels = 1
+    o.data.materials.append(MOSS)
+    for p in o.data.polygons:
+        p.use_smooth = True
+# stepping stones across the garden between the pools
+for k, (sx_, sy_) in enumerate(((-32.2, 8.4), (-33.1, 9.6), (-34.3, 10.7), (-35.0, 12.0), (-35.6, 13.4), (-36.6, 14.6))):
+    obox(f"step_{k}", sx_, sy_, 0.05, 0.84, 0.64, 0.1, random.uniform(-0.25, 0.25), PAVER)
+
+# ---------------------------------------------------------------- the drum with its oculus
+DA = math.asin(2.45 / DR)                    # half-angle of the opening, seen from the drum's centre
+ring("drum_wall", DC[0], DC[1], DR, DR + 0.9, 0.0, DH, CONC, a0=DA, a1=2 * math.pi - DA, n=160)
+ring("drum_lintel", DC[0], DC[1], DR, DR + 0.9, OPH, DH, CONC, a0=-DA - 0.002, a1=DA + 0.002, n=24)
+ring("drum_roof", DC[0], DC[1], OC, DR + 0.9, DH, DH + 0.7, CONC, n=160)
+ring("oculus_lip", DC[0], DC[1], OC, OC + 0.12, DH - 0.25, DH, CONC, n=96)
+# the short passage from the gallery's end wall to the drum
+PX0, PX1 = GX1 - T, DC[0] + DR * math.cos(DA) - 0.4
+box("passage_wall_s", PX1, PX0, OPY[0] - 0.5, OPY[0], 0, OPH + 0.5, CONC)
+box("passage_wall_n", PX1, PX0, OPY[1], OPY[1] + 0.5, 0, OPH + 0.5, CONC)
+box("passage_ceiling", PX1, PX0, OPY[0] - 0.5, OPY[1] + 0.5, OPH, OPH + 0.5, CONC)
+gap_strip("dgap", DC[0] - 0.5, DC[0] + 0.5, DC[1] - 0.5, DC[1] - 0.5 + g) if False else None
+
+# the outside of everything west and north: a landscape, so no window and no opening looks onto nothing
+box("land_north", -150.0, -12.0, KY1, 150.0, -0.3, -0.04, LAWN)
+box("land_west", -150.0, -78.0, -60.0, KY1, -0.3, -0.04, LAWN)
+
+# ---------------------------------------------------------------- plants and rocks (CC0 Poly Haven models)
+PROTOS = {}
+TRI_BUDGET = {"island_tree_01": 260000, "island_tree_02": 220000, "tree_small_02": 200000, "jacaranda_tree": 200000,
+              "searsia_lucida": 80000}
+
+
+def proto(asset):
+    if asset in PROTOS:
+        return PROTOS[asset]
+    cands = glob.glob(os.path.join(VEG, asset, "**", "*.gltf"), recursive=True)
+    if not cands:
+        print("[veg] missing", asset, flush=True)
+        PROTOS[asset] = None
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=sorted(cands)[-1])
+    new = [o for o in bpy.data.objects if o not in before]
+    new_names = [o.name for o in new]
+    meshes = [o for o in new if o.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    budget = TRI_BUDGET.get(asset, 120000)
+    if len(ob.data.polygons) > budget:
+        md = ob.modifiers.new("dec", "DECIMATE")
+        md.ratio = budget / len(ob.data.polygons)
+        bpy.ops.object.modifier_apply(modifier="dec")
+    keep = ob.name
+    for nm in new_names:
+        o = bpy.data.objects.get(nm)
+        if o is not None and nm != keep:
+            bpy.data.objects.remove(o, do_unlink=True)
+    vs = np.array([v.co[:] for v in ob.data.vertices])
+    lo, hi = vs.min(0), vs.max(0)
+    ob.data.transform(Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
+    ob.name = "proto_" + asset
+    ob["h"] = float(hi[2] - lo[2])
+    ob.hide_render = True
+    ob.hide_viewport = True
+    PROTOS[asset] = ob
+    return ob
+
+
+def put(asset, x, y, height, rot_deg=None, z=0.0, squash=1.0):
+    p = proto(asset)
+    if p is None:
+        return None
+    o = p.copy()                     # a linked duplicate: shares the mesh
+    bpy.context.collection.objects.link(o)
+    o.hide_render = False
+    o.hide_viewport = False
+    s = height / max(0.01, p["h"])
+    o.scale = (s, s, s * squash)
+    o.rotation_euler = (0, 0, math.radians(rot_deg if rot_deg is not None else random.uniform(0, 360)))
+    o.location = (x, y, z)
+    return o
+
+
+# the courtyard: a tree in each roof opening, rising toward the light; understorey of ferns and shrubs in moss;
+# rocks half sunk in moss at the pools' edges. Heights and turns vary so no two are alike.
+put("island_tree_01", -22.5, 12.4, 8.6, 30)
+put("tree_small_02", -33.0, 12.2, 5.4, 200)
+put("island_tree_02", -43.5, 12.6, 8.0, 115)
+put("tree_small_02", -52.5, 11.8, 4.6, 75)
+for (x, y, h, r) in ((-20.0, 14.8, 0.9, None), (-24.6, 15.6, 1.1, None), (-28.0, 14.0, 0.7, None), (-41.0, 9.0, 1.0, None),
+                     (-46.8, 9.6, 0.8, None), (-55.3, 9.2, 1.2, None), (-54.6, 13.4, 0.9, None), (-35.6, 9.0, 0.7, None),
+                     (-49.8, 16.4, 1.0, None), (-18.2, 9.2, 0.6, None)):
+    put("fern_02", x, y, h, r)
+for (x, y, h) in ((-26.5, 15.9, 1.1), (-45.5, 16.6, 1.3), (-56.0, 15.6, 1.0), (-31.6, 15.6, 0.8)):
+    put(random.choice(["shrub_02", "shrub_03", "shrub_04"]), x, y, h)
+for k in range(26):
+    x, y = random.uniform(GX1 + 3.0, GX0 - 1.0), random.uniform(GY1 + 1.8, KY1 - 0.3)
+    if any(x1 - 0.4 < x < x0 + 0.4 and y0 - 0.4 < y < y1 + 0.4 for (x0, x1, y0, y1) in POOLS):
+        continue
+    put("grass_medium_01" if k % 3 else "fern_02", x, y, random.uniform(0.3, 0.55) if k % 3 else random.uniform(0.5, 0.9))
+put("boulder_01", -30.6, 13.5, 1.15, 40, z=-0.25)
+put("namaqualand_boulder_02", -38.4, 10.4, 0.9, 160, z=-0.2)
+put("rock_moss_set_01", -24.8, 8.9, 0.5, 300, z=-0.05)
+put("namaqualand_boulder_04", -54.0, 15.0, 1.3, 20, z=-0.3)
+put("rock_moss_set_01", -47.0, 10.2, 0.45, 90, z=-0.05)
+# beyond the canopy: a planted landscape and hills, never empty
+for (x, y, h, a) in ((-20.0, 24.0, 9.5, "island_tree_02"), (-31.0, 28.0, 11.0, "island_tree_01"), (-42.0, 23.0, 8.0, "tree_small_02"),
+                     (-50.0, 30.0, 12.0, "island_tree_02"), (-61.0, 25.0, 9.0, "island_tree_01"), (-26.0, 38.0, 13.0, "island_tree_01"),
+                     (-38.0, 42.0, 12.0, "island_tree_02"), (-57.0, 44.0, 14.0, "island_tree_01"), (-15.0, 34.0, 8.5, "tree_small_02"),
+                     (-68.0, 34.0, 11.0, "island_tree_02"), (-46.0, 52.0, 15.0, "island_tree_01"), (-72.0, 22.0, 7.0, "tree_small_02")):
+    put(a, x, y, h)
+for (x, y, h) in ((-24.0, 20.5, 1.6), (-36.0, 21.0, 1.4), (-47.0, 20.0, 1.8), (-57.0, 21.5, 1.5), (-64.0, 19.5, 1.3)):
+    put(random.choice(["shrub_02", "shrub_03", "shrub_04", "searsia_lucida"]), x, y, h)
+for (x, y, h, r) in ((-29.0, 21.0, 1.2, 10), (-52.0, 23.5, 1.6, 220)):
+    put("namaqualand_boulder_02", x, y, h, r, z=-0.3)
+m = put("mountainside", -40.0, 140.0, 38.0, 0, z=-2.0)
+if m is not None:
+    m.scale = (m.scale[0] * 2.2, m.scale[1] * 1.2, m.scale[2])
+    m.data.materials.clear() if False else None
+
+# the drum: a monumental rock in a mound of moss, a small tree and ferns, lit from the oculus
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=32, radius=1.0, location=(DC[0] - 2.2, DC[1] + 1.2, -0.1))
+o = bpy.context.object; o.name = "drum_moss"; o.scale = (4.4, 3.6, 0.55)
+tx = bpy.data.textures.new("drummoss", "CLOUDS"); tx.noise_scale = 0.5
+md = o.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.22
+o.modifiers.new("sub", "SUBSURF").levels = 2
+o.data.materials.append(MOSS)
+for p in o.data.polygons:
+    p.use_smooth = True
+rock = put("boulder_01", DC[0] - 2.6, DC[1] + 1.6, 4.2, 250, z=-0.45)
+if rock is not None:
+    rock.data = rock.data.copy()
+    rock.data.materials.clear()
+    rock.data.materials.append(MASS_STONE)
+bpy.ops.object.light_add(type="AREA", location=(DC[0], DC[1], DH + 0.6))
+sky_o = bpy.context.object
+sky_o.name = "oculus_sky"
+sky_o.data.shape = "DISK"
+sky_o.data.size = 2 * OC
+sky_o.data.energy = 2600.0
+sky_o.data.color = (0.92, 0.95, 1.0)
+sky_o.visible_camera = False
+put("tree_small_02", DC[0] + 1.8, DC[1] + 3.6, 4.8, 140)
+for (dx, dy, h) in ((-4.6, 0.4, 0.9), (-0.6, 3.6, 0.8), (-3.8, 3.4, 1.0), (0.4, 0.2, 0.6), (-5.0, 2.6, 0.7)):
+    put("fern_02", DC[0] + dx, DC[1] + dy, h)
+put("rock_moss_set_01", DC[0] + 0.6, DC[1] - 0.8, 0.55, 30, z=-0.05)
+if not PREVIEW:
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=DR - 0.05, depth=DH - 0.1, location=(DC[0], DC[1], DH / 2))
+    hz = bpy.context.object; hz.name = "drum_haze"; hz.data.materials.append(haze(0.012)); HAZE_OBJ.append(hz)
+
+# ======================================================================================================================
+# CONCEPTS: the long white room with one curved wall
+# ======================================================================================================================
+CX0, CX1, CY0, CY1, CH, CA = HX + T, 51.0, -10.0, 16.0, 9.0, 3.8
+box("concepts_wall_s", CX0, CX1 + T, CY0 - T, CY0, 0, CH, PLAST)
+box("concepts_wall_e", CX1, CX1 + T, CY0 - T, CY1 + T, 0, CH, PLAST)
+cy_of = lambda x: CY1 - CA * math.sin(math.pi * (x - CX0) / (CX1 - CX0))
+NC = 72
+verts, faces = [], []
+for i in range(NC + 1):
+    x = CX0 + (CX1 - CX0) * i / NC
+    y = cy_of(x)
+    verts += [(x, y, 0), (x, y, CH), (x, CY1 + T, 0), (x, CY1 + T, CH)]
+for i in range(NC):
+    a, b2 = 4 * i, 4 * (i + 1)
+    faces += [(a, b2, b2 + 1, a + 1), (a + 2, a + 3, b2 + 3, b2 + 2), (a + 1, b2 + 1, b2 + 3, a + 3)]
+mesh_obj("concepts_curved_wall", verts, faces, PLAST, smooth=True)
+FINZ = (CH - 1.25, CH)
+xx, i = CX0 + 0.8, 0
+while xx < CX1:
+    box(f"cfin_x_{i}", xx - 0.04, xx + 0.04, CY0, CY1, FINZ[0], FINZ[1], PLAST); xx += 1.6; i += 1
+yy, i = CY0 + 0.8, 0
+while yy < CY1:
+    box(f"cfin_y_{i}", CX0, CX1, yy - 0.04, yy + 0.04, FINZ[0], FINZ[1], PLAST); yy += 1.6; i += 1
+lum = plane("concepts_luminous", CX0, CX1, CY0, CY1, CH + 0.05, LUMINOUS, camera_visible=True)
+lum.visible_shadow = False
+box("concepts_roof", CX0, CX1 + T, CY0 - T, CY1 + T, CH + 0.3, CH + 0.6, PLAST)
+gap_strip("cgap_s", CX0, CX1, CY0, CY0 + g)
+gap_strip("cgap_e", CX1 - g, CX1, CY0, CY1)
+# one long table of white house models
+cyT = 1.0
+obox("ctable_top", 34.0, cyT, 0.84, 6.0, 1.3, 0.12, 0, CONC_LIGHT)
+obox("ctable_base", 34.0, cyT, 0.39, 3.8, 0.5, 0.78, 0, CONC_LIGHT)
+SCULPT.append((34.0, cyT, 6.0, 1.3))
+for k, (cx, w, d, h, ang) in enumerate(((31.6, 0.7, 0.42, 0.16, 0.0), (32.8, 0.46, 0.7, 0.3, 0.3), (34.0, 0.8, 0.36, 0.12, 0.0),
+                                        (35.2, 0.5, 0.55, 0.24, -0.2), (36.4, 0.66, 0.4, 0.2, 0.1))):
+    obox(f"cmodel_{k}", cx, cyT, 0.9 + h / 2, w, d, h, ang, MODELW)
+    obox(f"cmodel_{k}_b", cx + 0.12, cyT - 0.1, 0.9 + h * 0.75, w * 0.6, d * 0.7, h * 0.5, ang, MODELW)
+
+# ======================================================================================================================
+# frames: thin black frames, white mats; the site lays the drawing or artwork onto the paper (any proportion fits:
+# it is set within the paper, so a slot can take a different project without a new render)
+# ======================================================================================================================
+FRAMES = []
+
+
+def frame(fid, cx, cy, cz, w, h, nx, ny, room, depth=0.036, border=0.024, mat_frac=0.075):
+    r = (-ny, nx)                                   # the viewer's right, facing the wall
+    ang = math.atan2(r[1], r[0])
+    mat_w = max(0.08, mat_frac * max(w, h))
+    W, H = w + 2 * (mat_w + border), h + 2 * (mat_w + border)
+
+    def part(name, off, zc, sx, sz, d, m):
+        px_, py_ = cx + r[0] * off + nx * d / 2, cy + r[1] * off + ny * d / 2
+        return obox(name, px_, py_, cz + zc, sx, d, sz, ang, m)
+    part(f"{fid}_frame_t", 0, H / 2 - border / 2, W, border, depth, FRAME_BLACK)
+    part(f"{fid}_frame_b", 0, -H / 2 + border / 2, W, border, depth, FRAME_BLACK)
+    part(f"{fid}_frame_l", -W / 2 + border / 2, 0, border, H - 2 * border, depth, FRAME_BLACK)
+    part(f"{fid}_frame_r", W / 2 - border / 2, 0, border, H - 2 * border, depth, FRAME_BLACK)
+    part(f"{fid}_mat", 0, 0, W - 2 * border, H - 2 * border, depth * 0.45, MAT_WHITE)
+    part(f"{fid}_paper", 0, 0, w, h, depth * 0.45 + 0.002, PAPER)
+    d = depth * 0.45 + 0.003
+
+    def pt(off, zc, dd):
+        return [round(cx + r[0] * off + nx * dd, 4), round(cy + r[1] * off + ny * dd, 4), round(cz + zc, 4)]
+    q = [pt(-w / 2, -h / 2, d), pt(w / 2, -h / 2, d), pt(w / 2, h / 2, d), pt(-w / 2, h / 2, d)]
+    o = [pt(-W / 2, -H / 2, depth), pt(W / 2, -H / 2, depth), pt(W / 2, H / 2, depth), pt(-W / 2, H / 2, depth)]
+    FRAMES.append({"id": fid, "room": room, "picture": q, "outer": o, "w": round(w, 4), "h": round(h, 4),
+                   "centre": pt(0, 0, d), "normal": [nx, ny, 0]})
+    return o
+
+
+def row(sizes, a0, a1):
+    """centres along a wall from a0 to a1, even gaps; sizes are picture (w, h)"""
+    outer = [w + 2 * (max(0.08, 0.075 * max(w, h)) + 0.024) for (w, h) in sizes]
+    gap = (abs(a1 - a0) - sum(outer)) / (len(sizes) + 1)
+    s = 1 if a1 > a0 else -1
+    x, cs = a0 + s * gap, []
+    for ow in outer:
+        cs.append(x + s * ow / 2)
+        x += s * (ow + gap)
+    return cs, gap
+
+
+# Architecture: twenty slots on the long walls (L: landscape 4.6 x 1.95 m, P: portrait 1.75 x 3.9 m), the featured
+# slot (Javits) on the end wall, 2.7 x 7.03 m. Slot order runs from the entrance toward the end wall.
+L_, P_ = (4.6, 1.95), (1.75, 3.9)
+WEST = "LPLLLPLLPL"
+EAST = "LLLPLLPLLP"
+ACZ = 2.8
+for side, pattern, nx in (("w", WEST, 1.0), ("e", EAST, -1.0)):
+    sizes = [L_ if c == "L" else P_ for c in pattern]
+    cs, gap = row(sizes, AY0 + 2.6, AY1 - 2.0)
+    print(f"[frames] arch {side} gap {gap:.2f} m", flush=True)
+    for k, ((w, h), cyy) in enumerate(zip(sizes, cs)):
+        frame(f"arch_{side}{k + 1}", -AW * nx * -1 if False else (-AW if side == "w" else AW), cyy, ACZ, w, h, nx, 0.0, "architecture")
+frame("arch_end", 0.0, AY1, 4.75, 2.7, 2.7 / 0.3843, 0.0, -1.0, "architecture")
+
+# Art: ten works on the gallery's south wall, sized by their own proportions (art/art.json)
+ART_ASPECTS = [1.327, 0.656, 1.57, 0.726, 1.301, 0.647, 1.316, 0.682, 0.771, 0.546]
+sizes = []
+for a in ART_ASPECTS:
+    w, h = math.sqrt(3.6 * a), math.sqrt(3.6 / a)
+    if h > 2.75:
+        h, w = 2.75, 2.75 * a
+    sizes.append((w, h))
+cs, gap = row(sizes, GX0 - 2.2, GX1 + 1.6)
+print(f"[frames] art gap {gap:.2f} m", flush=True)
+for k, ((w, h), cxx) in enumerate(zip(sizes, cs)):
+    frame(f"art_s{k + 1}", cxx, GY0, 2.2, w, h, 0.0, 1.0, "art")
+
+# Concepts: twelve houses (picture 3.0 x 1.875 m) on the east wall, the south wall and the curved north wall
+HW, HH = 3.0, 1.875
+cs, _ = row([(HW, HH)] * 4, CY1 - 1.0, CY0 + 1.0)
+for k, cyy in enumerate(cs):
+    frame(f"con_e{k + 1}", CX1, cyy, 2.5, HW, HH, -1.0, 0.0, "vision")
+cs, _ = row([(HW, HH)] * 5, CX1 - 1.0, CX0 + 4.0)
+for k, cxx in enumerate(cs):
+    frame(f"con_s{k + 1}", cxx, CY0, 2.5, HW, HH, 0.0, 1.0, "vision")
+Lc = CX1 - CX0
+for k, cxx in enumerate((CX0 + 0.3 * Lc, CX0 + 0.5 * Lc, CX0 + 0.7 * Lc)):
+    dydx = -CA * math.pi / Lc * math.cos(math.pi * (cxx - CX0) / Lc)
+    nrm = math.hypot(dydx, 1.0)
+    frame(f"con_n{k + 1}", cxx, cy_of(cxx), 2.5, HW, HH, dydx / nrm, -1.0 / nrm, "vision")
+
+# ======================================================================================================================
+# lines: the museum as the site draws it, in the order of the brief (regulating line, grid, floor, walls, ceiling,
+# openings, roof apertures, glazing, proportions); the film's last line becomes the first, the axis of the floor
+# ======================================================================================================================
+seg((0, -HY, 0), (0, AY1, 0), "first", 0)
+for x in (-7.0, 7.0):                                         # the structural grid on the floor
+    seg((x, -HY, 0), (x, HY, 0), "grid", 1)
+for y in (-11.0, -5.0, 1.0, 7.0, 13.0):
+    seg((-HX, y, 0), (HX, y, 0), "grid", 1)
+rect_lines([(-HX, -HY, 0), (HX, -HY, 0), (HX, HY, 0), (-HX, HY, 0)], "floor", 2)
+for x in (-AW, AW):
+    seg((x, AY0, 0), (x, AY1, 0), "floor", 2)
+seg((-AW, AY1, 0), (AW, AY1, 0), "floor", 2)
+for xs, ys in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+    for dx, dy in ((xs * (HX - SLIT), ys * HY), (xs * HX, ys * (HY - SLIT))):
+        seg((dx, dy, 0), (dx, dy, HZ), "walls", 3)
+for x in (-AW, AW):
+    seg((x, AY1, 0), (x, AY1, ASPR), "walls", 3)
+rect_lines([(-HX, -HY, HZ), (HX, -HY, HZ), (HX, HY, HZ), (-HX, HY, HZ)], "ceiling", 4)
+for x in (-AW, AW):
+    seg((x, AY0, ASPR), (x, AY1, ASPR), "ceiling", 4)
+for prof in VAULT:
+    for (x0, z0), (x1, z1) in zip(prof[::4], prof[4::4]):
+        seg((x0, AY1, z0), (x1, AY1, z1), "ceiling", 4)
+for yy in (HY, HY + T):
+    rect_lines([(-PN[0], yy, 0), (PN[0], yy, 0), (PN[0], yy, PN[1]), (-PN[0], yy, PN[1])], "openings", 5)
+for sx, psh in ((-1, PSH_W), (1, PSH_E)):
+    for xx in ((-HX, -HX - T) if sx < 0 else (HX, HX + T)):
+        rect_lines([(xx, PSY[0], 0), (xx, PSY[1], 0), (xx, PSY[1], psh), (xx, PSY[0], psh)], "openings", 5)
+rect_lines([(-LX, LY0, HZ), (LX, LY0, HZ), (LX, LY1, HZ), (-LX, LY1, HZ)], "apertures", 6)
+for fy in FINS[::2]:
+    seg((-LX, fy, HZ + 1.2), (LX, fy, HZ + 1.2), "apertures", 6)
+for x in (-ACROWN, ACROWN):
+    seg((x, AY0, AH), (x, AY1, AH), "apertures", 6)
+for xs in (-1, 1):                                            # the corner slits of light, as glazing lines
+    for ys in (-1, 1):
+        seg((xs * (HX - SLIT / 2), ys * HY, 0), (xs * (HX - SLIT / 2), ys * HY, HZ), "glazing", 7)
+for f in FRAMES:                                              # proportions: the frames on the walls in view
+    if f["room"] == "architecture" and (f["id"] == "arch_end" or f["centre"][1] < 50):
+        rect_lines(f["outer"], "proportions", 8)
+box_lines(-3.2, 3.2, -1.4, -0.6, 0, 0.46, "proportions", 8)
+
+# ======================================================================================================================
+# light: one sun, high in the south-south-east (55 degrees), and a soft sky
+# ======================================================================================================================
+w = bpy.data.worlds.new("sky")
+sc.world = w
+w.use_nodes = True
+wn = w.node_tree
+bg = wn.nodes["Background"]
+tc = node(wn, "ShaderNodeTexCoord")
+sep = node(wn, "ShaderNodeSeparateXYZ")
+link(wn, tc.outputs["Generated"], sep.inputs[0])
+ramp = node(wn, "ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].position = 0.5
+ramp.color_ramp.elements[0].color = (0.93, 0.93, 0.92, 1)
+ramp.color_ramp.elements[1].position = 1.0
+ramp.color_ramp.elements[1].color = (0.30, 0.50, 0.86, 1)
+el = ramp.color_ramp.elements.new(0.62)
+el.color = (0.70, 0.78, 0.90, 1)
+mapz = node(wn, "ShaderNodeMapRange")
+mapz.inputs["From Min"].default_value = -1.0
+link(wn, sep.outputs[2], mapz.inputs["Value"])
+link(wn, mapz.outputs[0], ramp.inputs["Fac"])
+link(wn, ramp.outputs["Color"], bg.inputs["Color"])
+SKY_STRENGTH = 1.35
+bg.inputs["Strength"].default_value = SKY_STRENGTH
+
+el_s = math.radians(55.0)
+hz = Vector((-0.447, 0.894, 0.0)).normalized()
+sun_d = Vector((hz.x * math.cos(el_s), hz.y * math.cos(el_s), -math.sin(el_s))).normalized()
+bpy.ops.object.light_add(type="SUN")
+sun = bpy.context.object
+sun.data.energy = 7.0
+sun.data.angle = math.radians(0.55)
+sun.data.color = (1.0, 0.95, 0.87)
+sun.rotation_euler = sun_d.to_track_quat("-Z", "Y").to_euler()
+sc.view_settings.view_transform = "AgX"
+sc.view_settings.look = "AgX - Medium High Contrast"
+
+# ======================================================================================================================
+# stations: where the visitor stands; each is rendered in every direction
+# ======================================================================================================================
+EYE = 1.65
+
+
+def st(loc, look, vfov=54, exposure=0.3, room="pavilion"):
+    return {"loc": [loc[0], loc[1], EYE], "look": list(look), "vfov": vfov, "exposure": exposure, "room": room}
+
+
+STATIONS = {
+    "hero": st((0, -12.0), (0, HY, 6.4), 56, 0.8, "pavilion"),
+    "a0": st((0, 22.0), (0, AY1, 3.6), 56, 0.85, "architecture"),
+    "a1": st((0, 35.0), (0, AY1, 3.4), 56, 0.85, "architecture"),
+    "a2": st((0, 47.0), (0, AY1, 3.4), 56, 0.85, "architecture"),
+    "a3": st((0, 59.0), (0, AY1, 3.6), 56, 0.85, "architecture"),
+    "a4": st((0, 70.0), (0, AY1, 4.6), 58, 0.85, "architecture"),
+    "g0": st((-19.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
+    "g1": st((-31.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
+    "g2": st((-43.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
+    "g3": st((-54.0, 2.5), (DC[0], DC[1], 2.0), 56, 0.45, "art"),
+    "d0": st((-62.6, 1.6), (DC[0] - 2.2, DC[1] + 4.0, 2.2), 58, 0.25, "art"),
+    "c0": st((19.5, 3.0), (CX1, 3.0, 2.6), 56, 0.25, "vision"),
+    "c1": st((32.0, -4.0), (32.0, CY0, 2.5), 56, 0.25, "vision"),
+    "c2": st((44.0, 5.0), (CX1, 0.0, 2.5), 56, 0.25, "vision"),
+}
+FACES = {   # name: (forward, up) in Blender coordinates
+    "px": ((1, 0, 0), (0, 0, 1)), "nx": ((-1, 0, 0), (0, 0, 1)), "py": ((0, 1, 0), (0, 0, 1)),
+    "ny": ((0, -1, 0), (0, 0, 1)), "pz": ((0, 0, 1), (0, -1, 0)), "nz": ((0, 0, -1), (0, 1, 0)),
+}
+
+
+def wp(loc, target, vfov=56):
+    return {"loc": list(loc), "target": list(target), "vfov": vfov}
+
+
+ROUTES = {
+    "hero>a0": [wp((0, 0.0, EYE), (0, AY1, 4.0)), wp((0, HY + 0.6, EYE), (0, AY1, 3.8))],
+    "a0>hero": [wp((0, HY + 0.6, EYE), (0, -HY, 4.0)), wp((0, 2.0, EYE), (0, -HY, 5.0))],
+    "hero>g0": [wp((-3.0, -6.0, EYE), (-45, 3.0, 2.6)), wp((-HX + 1.2, 2.8, EYE), (GX1, 2.5, 2.4))],
+    "g0>hero": [wp((-HX + 1.2, 2.8, EYE), (HX, 2.8, 3.0)), wp((-3.0, -4.0, EYE), (0, HY, 5.0))],
+    "hero>c0": [wp((3.0, -6.0, EYE), (45, 3.0, 2.6)), wp((HX - 1.2, 3.0, EYE), (CX1, 3.0, 2.6))],
+    "c0>hero": [wp((HX - 1.2, 3.0, EYE), (-HX, 3.0, 3.0)), wp((3.0, -4.0, EYE), (0, HY, 5.0))],
+}
+seq = ["a0", "a1", "a2", "a3", "a4"]
+for i in range(len(seq) - 1):                      # around the tables, left and right in turn
+    a, b = STATIONS[seq[i]]["loc"], STATIONS[seq[i + 1]]["loc"]
+    ty = TABLES[i][1]
+    sx = -2.3 if i % 2 == 0 else 2.3
+    ROUTES[f"{seq[i]}>{seq[i + 1]}"] = [wp((sx, ty, EYE), (0, AY1, 3.6))]
+    ROUTES[f"{seq[i + 1]}>{seq[i]}"] = [wp((sx, ty, EYE), (0, AY0 - 20, 3.0))]
+gseq = ["g0", "g1", "g2", "g3", "d0"]
+for i in range(len(gseq) - 1):
+    a, b = STATIONS[gseq[i]]["loc"], STATIONS[gseq[i + 1]]["loc"]
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, EYE)
+    ROUTES[f"{gseq[i]}>{gseq[i + 1]}"] = [wp(mid, (DC[0], DC[1], 2.2))]
+    ROUTES[f"{gseq[i + 1]}>{gseq[i]}"] = [wp(mid, (GX0, 2.5, 2.4))]
+ROUTES["c0>c1"] = [wp((26.0, -0.5, EYE), (32.0, CY0, 2.5))]
+ROUTES["c1>c0"] = [wp((26.0, -0.5, EYE), (CX0, 3.0, 2.6))]
+ROUTES["c1>c2"] = [wp((39.0, -3.0, EYE), (CX1, 0.0, 2.5))]
+ROUTES["c2>c1"] = [wp((39.0, -3.0, EYE), (32.0, CY0, 2.5))]
+ROUTES["c0>c2"] = [wp((31.0, 5.5, EYE), (CX1, 3.0, 2.5))]
+ROUTES["c2>c0"] = [wp((31.0, 5.5, EYE), (CX0, 3.0, 2.6))]
+
+# for each frame, the station it is seen from
+def nearest_station(f):
+    c = Vector(f["centre"])
+    n = Vector(f["normal"])
+    best, bd = None, 1e9
+    for k, s in STATIONS.items():
+        if s["room"] != f["room"]:
+            continue
+        v = Vector(s["loc"]) - c
+        if v.dot(n) <= 0.5:
+            continue
+        d = v.length + 0.4 * abs(v.normalized().cross(n).length) * v.length
+        if d < bd:
+            best, bd = k, d
+    return best
+
+
+for f in FRAMES:
+    f["station"] = nearest_station(f)
+
+# ======================================================================================================================
+# render
+# ======================================================================================================================
+bpy.ops.object.camera_add()
+cam = bpy.context.object
+sc.camera = cam
+cam.data.sensor_fit = "VERTICAL"
+cam.data.angle = math.radians(FOV_FACE)
+cam.data.clip_start = 0.03
+cam.data.clip_end = 600
+
+depth_mat = bpy.data.materials.new("depth")
+depth_mat.use_nodes = True
+nt = depth_mat.node_tree
+for n in list(nt.nodes):
+    nt.nodes.remove(n)
+cd = node(nt, "ShaderNodeCameraData")
+em = node(nt, "ShaderNodeEmission")
+link(nt, math_n(nt, "DIVIDE", cd.outputs["View Z Depth"], DEPTH_RANGE), em.inputs["Strength"])
+em.inputs["Color"].default_value = (1, 1, 1, 1)
+mo = node(nt, "ShaderNodeOutputMaterial")
+link(nt, em.outputs[0], mo.inputs["Surface"])
+
+glows = [o for o in bpy.data.objects if o.name.startswith("glow")]
+meta = {"version": 4, "stations": {}, "frames": FRAMES, "lines": LINES, "depth_range": DEPTH_RANGE, "face_fov": FOV_FACE,
+        "face": FACE, "sun_dir": list(sun_d), "units": "metres, z up, y north (Blender); three.js = (x, z, -y)",
+        "rooms": {"pavilion": ["hero"], "architecture": seq, "art": gseq, "vision": ["c0", "c1", "c2"]},
+        "room_boxes": {"pavilion": [-HX, HX, -HY, HY, HZ], "architecture": [-AW, AW, AY0, AY1, AH], "art": [GX1, GX0, GY0, KY1, GH],
+                       "vision": [CX0, CX1, CY0, CY1, CH]},
+        "signs": {"architecture": [0, HY, PN[1] + 1.1], "art": [-HX, (PSY[0] + PSY[1]) / 2, PSH_W + 1.0], "vision": [HX, (PSY[0] + PSY[1]) / 2, PSH_E + 1.0]},
+        "line_cams": {"c0": wp((0, -HY + 0.25, 0.16), (0, AY1, 0.0), 52), "c1": wp((0, -14.6, 0.9), (0, AY1, 2.6), 54)},
+        "routes": ROUTES, "sculptures": SCULPT}
+
+todo = list(STATIONS) if STATIONS_ONLY == ["all"] else STATIONS_ONLY
+FACES_ONLY = opt("--faces", "all").split(",")
+for name, s in STATIONS.items():
+    meta["stations"][name] = {**s, "faces": {}}
+    for fn, (fwd, up) in FACES.items():
+        meta["stations"][name]["faces"][fn] = {"forward": list(fwd), "up": list(up)}
+json.dump(meta, open(os.path.join(OUT, "museum.json"), "w"), indent=1)
+
+
+def aim(loc, fwd, up):
+    f, u = Vector(fwd), Vector(up)
+    r = f.cross(u)
+    m = Matrix((r, u, -f)).transposed()
+    cam.location = loc
+    cam.rotation_euler = m.to_euler()
+
+
+for name in todo:
+    s = STATIONS[name]
+    for fn, (fwd, up) in FACES.items():
+        if FACES_ONLY != ["all"] and fn not in FACES_ONLY:
+            continue
+        aim(s["loc"], fwd, up)
+        tag = f"{name}_{fn}"
+        sc.render.resolution_x = sc.render.resolution_y = FACE_TB if fn in ("pz", "nz") else FACE
+        sc.view_layers[0].material_override = None
+        sc.cycles.samples = SAMPLES
+        sc.cycles.use_denoising = True
+        sc.view_settings.view_transform = "AgX"
+        sc.view_settings.look = "AgX - Medium High Contrast"
+        sc.view_settings.exposure = s["exposure"]
+        sc.render.image_settings.file_format = "PNG"
+        sc.render.image_settings.color_depth = "8"
+        sc.render.filepath = os.path.join(OUT, tag + ".png")
+        bpy.ops.render.render(write_still=True)
+        print("[render]", tag, flush=True)
+        if NO_DEPTH:
+            continue
+        sc.view_layers[0].material_override = depth_mat
+        hidden = glows + GLASS_OBJ + HAZE_OBJ + [lum]
+        for o in hidden:
+            o.hide_render = True
+        bg.inputs["Strength"].default_value = 0.0
+        sc.cycles.samples = 1
+        sc.cycles.use_denoising = False
+        sc.cycles.filter_width = 0.01
+        sc.view_settings.view_transform = "Standard"
+        sc.view_settings.look = "None"
+        sc.view_settings.exposure = 0.0
+        sc.render.dither_intensity = 0.0
+        sc.render.image_settings.color_depth = "16"
+        sc.render.image_settings.color_management = "OVERRIDE"
+        sc.render.image_settings.view_settings.view_transform = "Raw"
+        sc.render.filepath = os.path.join(OUT, tag + "_depth.png")
+        bpy.ops.render.render(write_still=True)
+        sc.render.image_settings.color_management = "FOLLOW_SCENE"
+        for o in hidden:
+            o.hide_render = False
+        bg.inputs["Strength"].default_value = SKY_STRENGTH
+        sc.cycles.filter_width = 1.5
+        sc.render.dither_intensity = 1.0
+        print("[depth]", tag, flush=True)
+
+if "--save" in args:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "museum4.blend"))
+print("[done]", flush=True)
