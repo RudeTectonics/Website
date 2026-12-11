@@ -508,7 +508,7 @@ def line_fit(y):
     return a, b
 
 
-def clean_end(y, a, b, x_clean=(120, 800), band=14):
+def clean_end(y, a, b, x_clean=(120, 800)):
     """The out-of-focus hand leaving the upper right of the last source frame, replaced by the backdrop continued
     row by row from the clean left part (everything there is far out of focus); the line itself is kept."""
     X = np.arange(W, dtype=np.float32)
@@ -526,9 +526,19 @@ def clean_end(y, a, b, x_clean=(120, 800), band=14):
     k = np.clip((X - x_clean[1]) / 400.0, 0, 1)[None, :]
     fill = np.clip(edge[:, None] * (1 - k) + med[:, None] * k, 0, 1).astype(np.float32)
     fill[:8] = fill[8]
-    ly = a * X + b
+    # the stroke's envelope (its strands fan out a little): top and bottom dark rows on the clean left, extended
+    xs, tops, bots = [], [], []
+    for x in range(100, 900, 10):
+        c0 = int(a * x + b)
+        col = y[c0 - 60:c0 + 60, x - 2:x + 3].mean(1)
+        paper = np.median(np.r_[col[:15], col[-15:]])
+        dark = np.nonzero(col < paper - 0.12)[0]
+        if len(dark) > 2:
+            xs.append(x); tops.append(c0 - 60 + dark[0]); bots.append(c0 - 60 + dark[-1])
+    ta, tb = np.polyfit(xs, tops, 1); ba, bb = np.polyfit(xs, bots, 1)
     yy = np.arange(H, dtype=np.float32)[:, None]
-    keep_line = np.abs(yy - ly[None, :]) < band
+    keep_line = (yy > (ta * X + tb)[None, :] - 6) & (yy < (ba * X + bb)[None, :] + 6)
+    ly = ba * X + bb
     diff = cv2.GaussianBlur(np.abs(y - fill), (0, 0), 6)
     m = (diff > 0.035) & (X[None, :] > x_clean[1] - 60) & ~keep_line & (yy < ly[None, :] + 40)
     m = cv2.GaussianBlur(cv2.dilate(m.astype(np.uint8), ell(20)).astype(np.float32), (0, 0), 25)
