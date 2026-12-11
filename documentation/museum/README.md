@@ -274,3 +274,26 @@ Slots are the frames rendered into the museum. Which work hangs in which slot is
      apertures, glazing, proportions. The lines are luminous over the film's frame and turn graphite as it dissolves
      into paper.
   4. Graphite shading, restrained watercolour, the photograph, and arrival at the atrium station.
+
+### Known limits (fourth design)
+- **Owner material.** The owner's folder `Desktop\Test` (about 20 projects, own artwork, references) was still not
+  reachable from this cloud session. So 13 Architecture slots show title cards, Art shows Met placeholders, and Concepts
+  shows renders made for this site.
+- **Javits photograph.** A full photograph of the Javits Center is still needed.
+- **Film resolution.** The film supplied is a 1280×720 "browser preview". A full-resolution export would be sharper.
+  It is MP4 (H.264/AAC) only. Every current browser plays it, but the open-source Chromium used for testing here does
+  not, so playback itself was checked by stills at fixed times (`?t=`) rather than by watching.
+- **Hall capacity.** More than 21 Architecture slots, or moved frames, need a re-render of the hall: positions come from
+  `museum4.py`. Changing which work hangs where does not.
+- **Away from a station.** The view is exact at each station and approximate in between; parallax across about 12 m
+  between stations shows slight stretching at depth edges, mostly hidden by the blend.
+- **Moves.** Free walking is deliberately not offered (the brief: not like a video game). Key presses made during a walk
+  are ignored, not queued.
+- **Performance measurement.** Performance was measured with a software renderer (swiftshader). Frame rate on real
+  GPUs and phones has not been measured here. GPU memory per station is about 60 MB (desktop textures); the cache
+  holds 5.
+- **Vegetation.** The trees and plants are CC0 scans and procedural moss, not specific Japanese species.
+- **The quote.** "Architecture is not meant to grab our attention…" appears once, quietly, above ENTER THE FILM. The new
+  brief's opening sequence does not mention it, so it can be removed by deleting one line of `index.html`.
+- **GPU spend.** One RunPod RTX 5090 at $1.39/h for 1.13 h, $1.58 at most; within the $6 approved. The pod is deleted.
+  The pod's proxy host is still in the environment's network allowlist and does nothing now.
