@@ -88,7 +88,7 @@ The project data is `site/public/museum/projects.json`.
 | Rooms | `tools/museum/museum.py` (Blender 5.3, Cycles CPU, ~10 min a view at 2560×1440, 96 spp) | beauty PNG, 16-bit view-space depth, `museum.json` (cameras, frame rectangles, architectural lines) |
 | Web | `tools/museum/export_web.py` | JPEG (full and half), depth sampled on a 256×144 grid packed into RG bytes, `museum.json` |
 | Studies | `tools/museum/sketch.py` | graphite study layers (sketch, lines, tone) registered pixel-for-pixel to the photograph, plus stroke JSON (kept in `/home/user/parallax_private/museum/sketches/`) |
-| Studies, web | `tools/museum/pack_study.py` | `sketch.jpg`, `layers.png` (red lines, green tone), `photo.jpg`, ≤ 2048 px: Javits 1.8 MB instead of 9.5 MB |
+| Studies, web | `tools/museum/pack_study.py` | `sketch.jpg` + `layers.png` (red lines, green tone) ≤ 3072 px (the strokes are vector-rendered at 2x, so they hold up), `photo.jpg` ≤ 2048 px (a 2x upsample of a ~1600 px original; registered in uv space): Javits 2.7 MB instead of 9.5 MB |
 | Film | `tools/film/opening_v2.py`, `tools/film/sound/v2_build.py` | `site/public/film2/opening_{1080.webm,1080.mp4,720.mp4}`, `site/public/museum/sound/` |
 
 **In the browser** (`site/src/museum/engine.ts`):
