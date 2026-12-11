@@ -54,6 +54,7 @@ SHOTS = [
 ]
 TOTAL = sum(s[4] for s in SHOTS)          # 396
 FADE_IN = 12                              # frames of fade-up at the start of A
+H_DRAW, H_EXIT = 57, 6                    # shot H: output frames of drawing (flow) and of the hand's exit
 
 
 # ------------------------------------------------------------------ io
@@ -512,10 +513,15 @@ def clean_end(y, a, b, x_clean=(120, 800), band=14):
     row by row from the clean left part (everything there is far out of focus); the line itself is kept."""
     X = np.arange(W, dtype=np.float32)
     sel = np.arange(*x_clean)
+    # the reference columns without the line: bridge its band vertically, so no row inherits its darkness
+    ref = y.copy()
+    for x in sel:
+        r0, r1 = int(a * x + b - 34), int(a * x + b + 34)      # the stroke is several strands, ~40 px tall here
+        ref[r0:r1, x] = np.linspace(np.median(y[r0 - 8:r0, x]), np.median(y[r1:r1 + 8, x]), r1 - r0)
     A = np.stack([np.ones_like(sel), sel / 1000.0], 1).astype(np.float32)
-    co = np.linalg.lstsq(A, y[:, sel].T, rcond=None)[0]
+    co = np.linalg.lstsq(A, ref[:, sel].T, rcond=None)[0]
     co = np.stack([np.convolve(c, np.ones(21) / 21, "same") for c in co])
-    med = np.median(y[:, sel], axis=1); med = np.convolve(np.pad(med, 15, mode="edge"), np.ones(31) / 31, "valid")
+    med = np.median(ref[:, sel], axis=1); med = np.convolve(np.pad(med, 15, mode="edge"), np.ones(31) / 31, "valid")
     edge = co[0] + co[1] * (x_clean[1] / 1000.0)
     k = np.clip((X - x_clean[1]) / 400.0, 0, 1)[None, :]
     fill = np.clip(edge[:, None] * (1 - k) + med[:, None] * k, 0, 1).astype(np.float32)
@@ -689,24 +695,26 @@ def shot_times(sid, n_src, n_out):
     return [j * (n_src - 1) / (n_out - 1) for j in range(n_out)]
 
 
-def stage_shots(src, work):
+def stage_shots(src, work, only=None):
     os.makedirs(os.path.join(work, "shots"), exist_ok=True)
     for sid, _, a, b, n_out, method in SHOTS:
-        if sid in ("BLACK", "A"):
+        if sid in ("BLACK", "A") or (only and sid not in only):
             continue
         path = os.path.join(work, "shots", sid + ".mkv")
         Y = [luma(f) for f in read_range(src, a, b)]
         n = len(Y)
         if sid == "H":
-            # uniform 8x slow motion; flow while the pencil draws (257-263), a dissolve through the blurred exit
-            # (263-265), then the cleaned last frame takes over as the hand leaves
-            frames = retime(Y, shot_times(sid, n, n_out), dissolve_from=6)
+            # ~9.5x slow motion with flow while the pencil draws (257-263, output 0-57); the hand's motion-blurred
+            # exit (263-265) is a quick dissolve (57-63) while the cleaned last frame takes over (59-65); the camera
+            # keeps drifting along the clean line to the end
+            times = [6 * j / H_DRAW if j <= H_DRAW else min(8.0, 6 + 2 * (j - H_DRAW) / H_EXIT) for j in range(n_out)]
+            frames = retime(Y, times, dissolve_from=6)
             la, lb = line_fit(Y[-1])
             clean = clean_end(Y[-1], la, lb)
             cy = la * W / 2 + lb
             out = []
             for j, f in enumerate(frames):
-                k = ease((j - 60) / 9.0)
+                k = ease((j - H_DRAW - 2) / 6.0)
                 f = f * (1 - k) + clean * k
                 out.append(camera_move(f, j / (n_out - 1), cy))
             frames = out
@@ -774,6 +782,7 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--out", default=None)
     ap.add_argument("--stage", default="all", choices=["all", "a", "shots", "master"])
+    ap.add_argument("--only", default="", help="comma-separated shot ids for --stage shots (e.g. H)")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     out = a.out or a.work
@@ -781,7 +790,7 @@ def main():
     if a.stage in ("all", "a"):
         stage_a(a.src, a.sky, a.work, out)
     if a.stage in ("all", "shots"):
-        stage_shots(a.src, a.work)
+        stage_shots(a.src, a.work, [x for x in a.only.split(",") if x])
     if a.stage in ("all", "master"):
         stage_master(a.work, out)
 
