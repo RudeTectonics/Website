@@ -1182,6 +1182,15 @@ cs, gap = row(sizes, GX0 - 2.2, GX1 + 1.6)
 print(f"[frames] art gap {gap:.2f} m", flush=True)
 for k, ((w, h), cxx) in enumerate(zip(sizes, cs)):
     frame(f"art_s{k + 1}", cxx, GY0, 2.2, w, h, 0.0, 1.0, "art")
+# six more square frames for the owner's drawings (12 December): the long wall is full, so one on each end wall of the
+# gallery and four on the oculus room's curved wall, on its south side, away from the rock and the tree
+SQ = 1.85
+frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 2.2, SQ, SQ, -1.0, 0.0, "art")             # east end wall, beside the entrance
+frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 2.2, SQ, SQ, 1.0, 0.0, "art")              # west end wall, beside the opening
+for k, adeg in enumerate((315.0, 285.0, 255.0, 225.0)):                                # drum: planar frames on standoffs
+    a = math.radians(adeg)
+    rr = DR - 0.07                                                                      # the frame's edges just reach the curve
+    frame(f"art_d{k + 1}", DC[0] + rr * math.cos(a), DC[1] + rr * math.sin(a), 2.2, SQ, SQ, -math.cos(a), -math.sin(a), "art")
 
 # Concepts: twelve houses (picture 3.0 x 1.875 m) on the east wall, the south wall and the curved north wall
 HW, HH = 3.0, 1.875

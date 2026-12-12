@@ -703,13 +703,19 @@ function fillInfo(item: Item) {
       <p class="i-src">Project name and location: the owner's project list.</p>`;
   } else if (item.kind === 'art') {
     const a = item.a;
-    infoBody.innerHTML = `
+    const meta = [a.artist, a.date].filter(Boolean).map(esc).join('<br />');
+    infoBody.innerHTML = a.placeholder ? `
       <p class="i-kicker">Art · ${item.n} / ${artItems.length}</p>
       <h2 id="info-title">${esc(a.title)}</h2>
-      <p class="i-meta">${esc(a.artist)}<br />${esc(a.date)}</p>
+      <p class="i-meta">${meta}</p>
       ${facts([['Medium', a.medium]])}
       <p class="i-note">Shown in place of the owner's own work, which will replace it: a public-domain drawing from The Metropolitan Museum of Art's Open Access collection (CC0).</p>
-      <p class="i-credits">${esc(a.credit)}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">The Met</a>` : ''}</p>`;
+      <p class="i-credits">${esc(a.credit)}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">The Met</a>` : ''}</p>` : `
+      <p class="i-kicker">Art · ${item.n} / ${artItems.length}</p>
+      <h2 id="info-title">${esc(a.title || 'Untitled')}</h2>
+      ${meta ? `<p class="i-meta">${meta}</p>` : ''}
+      ${a.medium ? facts([['Medium', a.medium]]) : ''}
+      <p class="i-note">Original work.</p>`;
   } else {
     const h = item.h;
     infoBody.innerHTML = `
@@ -1290,7 +1296,8 @@ async function boot() {
     const it = itemAt.get(f.id);
     el.innerHTML = !it ? '' : it.kind === 'project' ? `<b>${esc(it.p.short)}</b>${esc(it.p.location)}<br />${esc(it.p.type)}`
       : it.kind === 'reserved' ? `<b>${esc(it.r.name)}</b>${esc(it.r.location)}<br />In preparation`
-        : it.kind === 'art' ? `<b>${esc(it.a.title)}</b>${esc(it.a.artist)}, ${esc(it.a.date)}<br />Placeholder · The Met, CC0`
+        : it.kind === 'art' ? (it.a.placeholder ? `<b>${esc(it.a.title)}</b>${esc(it.a.artist)}, ${esc(it.a.date)}<br />Placeholder · The Met, CC0`
+          : `<b>${esc(it.a.title || 'Untitled')}</b>${[it.a.medium, it.a.date].filter(Boolean).map(esc).join(', ') || 'Original work'}`)
           : `<b>${esc(it.h.title)}</b>${esc(it.h.type)}<br />Placeholder concept`;
     labelsEl.appendChild(el);
     labelEls.set(f.id, el);

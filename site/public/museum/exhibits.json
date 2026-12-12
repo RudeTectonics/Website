@@ -152,47 +152,71 @@
   }
  ],
  "art": {
-  "source": "art/art.json",
+  "source": "art/owner/works.json",
   "slots": [
    {
     "slot": "art_s1",
-    "item": "art_01"
+    "item": "work_01"
    },
    {
     "slot": "art_s2",
-    "item": "art_02"
+    "item": "work_04"
    },
    {
     "slot": "art_s3",
-    "item": "art_09"
+    "item": "work_05"
    },
    {
     "slot": "art_s4",
-    "item": "art_03"
+    "item": "work_02"
    },
    {
     "slot": "art_s5",
-    "item": "art_05"
+    "item": "work_06"
    },
    {
     "slot": "art_s6",
-    "item": "art_04"
+    "item": "work_03"
    },
    {
     "slot": "art_s7",
-    "item": "art_10"
+    "item": "work_10"
    },
    {
     "slot": "art_s8",
-    "item": "art_06"
+    "item": "work_08"
    },
    {
     "slot": "art_s9",
-    "item": "art_08"
+    "item": "work_16"
    },
    {
     "slot": "art_s10",
-    "item": "art_07"
+    "item": "work_12"
+   },
+   {
+    "slot": "art_x1",
+    "item": "work_07"
+   },
+   {
+    "slot": "art_x2",
+    "item": "work_11"
+   },
+   {
+    "slot": "art_d1",
+    "item": "work_13"
+   },
+   {
+    "slot": "art_d2",
+    "item": "work_14"
+   },
+   {
+    "slot": "art_d3",
+    "item": "work_09"
+   },
+   {
+    "slot": "art_d4",
+    "item": "work_15"
    }
   ]
  },
