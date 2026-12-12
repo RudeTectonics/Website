@@ -176,7 +176,10 @@ export class Pictures {
   items = new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; def: FrameDef; lift: number; target: number }>();
   constructor(frames: FrameDef[], viewerFor: (id: string) => number[]) {
     for (const f of frames) {
-      const q = f.picture.map(b2t);
+      // lifted 5 cm off the paper toward the room: the depth rebuilt from the render is exact only to a few mm, and a
+      // picture flush with its paper would lose the depth test where the frame is seen at a slant
+      const lift = b2t(f.normal ?? [0, 0, 0]).sub(b2t([0, 0, 0])).normalize().multiplyScalar(0.05);
+      const q = f.picture.map((v) => b2t(v).add(lift));
       // a frame seen from behind its own winding would show its drawing mirrored: flip u for those
       const n = q[1].clone().sub(q[0]).cross(q[3].clone().sub(q[0]));
       const flip = n.dot(b2t(viewerFor(f.id)).sub(q[0])) < 0;
