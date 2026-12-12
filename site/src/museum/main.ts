@@ -33,6 +33,8 @@ const FILM = new URL('./film3/', location.href).href;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // the half-size renders only where the screen itself is small in device pixels (phones), or on request
 const small = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) < 1400);
+/** a phone or small tablet: full-resolution rooms, but fewer held at once (mobile browsers end tabs at far lower memory) */
+const phone = small || (Q.get('tier') !== 'high' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900);
 const HUD = Q.get('hud') !== '0';
 window.__museum = { state: 'loading' };
 
@@ -72,7 +74,7 @@ try {
 } catch {
   renderer = undefined as unknown as THREE.WebGLRenderer;
 }
-const PR = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, small ? 1.5 : 2);
+const PR = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, phone ? 1.5 : 2);
 
 const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 300);
 const rts: THREE.WebGLRenderTarget[] = [];
@@ -147,7 +149,7 @@ let exhibits: Exhibits;
 const stations = new Map<string, Station>();
 let pictures: Pictures;
 let lines: Lines | undefined;
-const LRU = small ? 3 : 5;                 // stations kept in memory (textures and meshes)
+const LRU = phone ? 3 : 5;                 // stations kept in memory (textures and meshes): about 62 MB of GPU memory each
 const pinned = new Set<string>();           // the stations of the walk under way: never released
 
 /** a station, loaded on first use; the least recently used ones beyond LRU are released (never one in view) */
@@ -156,15 +158,31 @@ function station(name: string) {
   if (!s) {
     s = new Station(name, def, BASE, small);
     stations.set(name, s);
+    loadWalls(def.stations[name].room);
     s.ready.catch((e) => console.warn('station', name, e));
   }
   s.used = performance.now();
   if (stations.size > LRU) {
-    const keep = new Set([at, ...pinned, ...(move ? [move.a, move.b] : []), ...neighbours(at)]);
+    // desktops keep every neighbour ready; phones keep only where the visitor is, the walk under way and the most recent
+    const keep = new Set([at, ...pinned, ...(move ? [move.a, move.b] : []), ...(phone ? [] : neighbours(at))]);
     const old = [...stations.values()].filter((x) => !keep.has(x.name)).sort((a, b) => a.used - b.used);
     while (stations.size > LRU && old.length) { const o = old.shift()!; o.dispose(); stations.delete(o.name); }
   }
   return s;
+}
+/** the works on a room's walls: loaded once, when the visitor first heads for the room; on the GPU only */
+const wallsLoaded = new Set<string>();
+function loadWalls(room: string) {
+  if (wallsLoaded.has(room) || !def) return;
+  wallsLoaded.add(room);
+  for (const [slot, it] of itemAt) {
+    const fd = def.frames.find((f) => f.id === slot);
+    if (!fd || fd.room !== room) continue;
+    if (it.kind === 'project') wallStudy(it.p).then((s) => { if (s) pictures.set(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); });
+    else if (it.kind === 'reserved') pictures.set(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
+    else if (it.kind === 'art') loadTexture(BASE + it.a.thumb, true, true).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
+    else loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
+  }
 }
 /** ready to be seen: loaded, built and uploaded to the GPU. No move starts before its destination is ready. */
 async function ensure(name: string) {
@@ -289,7 +307,10 @@ async function walk(to: string, opts: { heading?: 'travel' | 'keep'; final?: { t
 let prefetchT = 0;
 function prefetch() {
   clearTimeout(prefetchT);
-  const next = neighbours(at).filter((n) => !stations.has(n));
+  // on a phone, only the next station along the room (or the Architecture hall from the atrium) is fetched ahead
+  const seq = def.rooms[roomOf(at)] ?? [];
+  const ahead = at === 'hero' ? 'a0' : seq[seq.indexOf(at) + 1];
+  const next = (phone ? [ahead].filter(Boolean) : neighbours(at)).filter((n) => !stations.has(n));
   const step = () => { const n = next.shift(); if (!n) return; ensure(n).catch(() => undefined).then(() => { prefetchT = window.setTimeout(step, 250); }); };
   prefetchT = window.setTimeout(step, 400);
 }
@@ -535,28 +556,45 @@ async function focusFrame(id: string) {
 // ------------------------------------------------------------------------------------------------ the works: architecture (stages A-G), art, concepts
 
 interface Study { sketch: THREE.Texture; lines: THREE.Texture; tone: THREE.Texture; photo: THREE.Texture; paper: [number, number, number]; aspect: number }
-const studies = new Map<string, Promise<Study | undefined>>();
-function study(p: Project) {
-  let s = studies.get(p.id);
+interface WallStudy { sketch: THREE.Texture; paper: [number, number, number]; aspect: number }
+/** the paper's colour, from the drawing's corner, so the paper reads as the wall's own light */
+function paperOf(img: ImageBitmap): [number, number, number] {
+  const c = document.createElement('canvas'); c.width = 24; c.height = 24;
+  const g = c.getContext('2d')!; g.drawImage(img, 4, 4, 24, 24, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data;
+  let r = 0, gg = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4 * 255;
+  return [r / n, gg / n, b / n];
+}
+/** the drawing as it hangs: sketch_wall.jpg (1536 px), enough for the wall at any distance the visitor stands */
+const wallStudies = new Map<string, Promise<WallStudy | undefined>>();
+function wallStudy(p: Project) {
+  let s = wallStudies.get(p.id);
   if (!s) {
     s = (async () => {
       try {
-        const [sketch, layers, photo] = await Promise.all(['sketch.jpg', 'layers.png', 'photo.jpg'].map((f) => loadTexture(BASE + p.sketch + f)));
+        const sketch = await loadTexture(BASE + p.sketch + 'sketch_wall.jpg', true, false).catch(() => loadTexture(BASE + p.sketch + 'sketch.jpg'));
         const img = sketch.image as unknown as ImageBitmap;
-        // the paper's colour, from the drawing's corner, so the paper reads as the wall's own light
-        const c = document.createElement('canvas'); c.width = 24; c.height = 24;
-        const g = c.getContext('2d')!; g.drawImage(img, 4, 4, 24, 24, 0, 0, 24, 24);
-        const d = g.getImageData(0, 0, 24, 24).data;
-        let r = 0, gg = 0, b = 0;
-        for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
-        const n = d.length / 4 * 255;
-        return { sketch, lines: layers, tone: layers, photo, paper: [r / n, gg / n, b / n] as [number, number, number], aspect: img.width / img.height };
+        const paper = paperOf(img), aspect = img.width / img.height;
+        sketch.onUpdate = () => { img.close(); };        // the wall's copy lives on the GPU only
+        return { sketch, paper, aspect };
       } catch { return undefined; }
     })();
-    studies.set(p.id, s);
+    wallStudies.set(p.id, s);
   }
   return s;
 }
+/** the full study for the sketch-to-photograph sequence (3072 px drawing, its layers, the photograph): loaded when the
+ *  project opens, released when it closes */
+async function study(p: Project): Promise<Study | undefined> {
+  try {
+    const [sketch, layers, photo] = await Promise.all(['sketch.jpg', 'layers.png', 'photo.jpg'].map((f) => loadTexture(BASE + p.sketch + f)));
+    const img = sketch.image as unknown as ImageBitmap;
+    return { sketch, lines: layers, tone: layers, photo, paper: paperOf(img), aspect: img.width / img.height };
+  } catch { return undefined; }
+}
+const disposeStudy = (s?: Study) => { if (!s) return; for (const t of new Set([s.sketch, s.lines, s.photo])) { (t.image as ImageBitmap)?.close?.(); t.dispose(); } };
 
 /** what hangs in a frame (exhibits.json): a project with its study, a reserved project, an artwork, a house */
 type Item = { kind: 'project'; p: Project } | { kind: 'reserved'; r: Reserved } | { kind: 'art'; a: ArtItem; n: number } | { kind: 'house'; h: HouseItem; n: number };
@@ -566,7 +604,7 @@ const ARCH_SLOTS: string[] = [];             // slots holding a project, in walk
 
 /** a sheet of paper with a project's name set on it, for a frame whose drawing is still to come */
 function titleCard(name: string, location: string, aspect: number) {
-  const w = 1400, h = Math.round(w / aspect);
+  const long = 1024, w = aspect >= 1 ? long : Math.round(long * aspect), h = aspect >= 1 ? Math.round(long / aspect) : long;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d')!;
   g.fillStyle = '#f2f0ec'; g.fillRect(0, 0, w, h);
@@ -778,6 +816,8 @@ async function closeProject() {
   }
   pictures.items.get(id)!.mat.uniforms.uFade.value = 1;
   viewer.on = false; viewer.flat = 0; viewerAlpha = 1;
+  disposeStudy(project.s);
+  for (const k of ['tSketch', 'tLines', 'tTone', 'tPhoto']) viewerMat.uniforms[k].value = null;
   if (project.flat && project.item.kind !== 'project') project.flat.dispose();
   project = undefined;
   document.body.classList.remove('in-project');
@@ -1065,7 +1105,7 @@ function frame() {
   pictures.tick(dt);
 
   // plates into their targets
-  const active = [...weights.entries()].filter(([n, w]) => w > 0.001 && stations.get(n)?.uploaded).slice(0, 3);
+  const active = [...weights.entries()].filter(([n, w]) => w > 0.001 && stations.get(n)?.uploaded).slice(0, 2);
   const wv = new THREE.Vector3();
   renderer.autoClear = false;
   active.forEach(([n, w], i) => {
@@ -1081,7 +1121,7 @@ function frame() {
     comp.material.uniforms[`t${i}`].value = rts[i].texture;
     wv.setComponent(i, w);
   });
-  for (let i = active.length; i < 3; i++) comp.material.uniforms[`t${i}`].value = rts[i].texture;
+  for (let i = active.length; i < 3; i++) comp.material.uniforms[`t${i}`].value = rts[Math.min(i, 1)].texture;   // unused slots: weight 0
   comp.material.uniforms.w.value.copy(wv);
   renderer.setRenderTarget(compRT);
   renderer.setClearColor(0x000000, 0);
@@ -1262,7 +1302,7 @@ async function boot() {
     return;
   }
   const opts = { type: THREE.UnsignedByteType, depthBuffer: true };
-  for (let i = 0; i < 3; i++) rts.push(new THREE.WebGLRenderTarget(1, 1, opts));
+  for (let i = 0; i < 2; i++) rts.push(new THREE.WebGLRenderTarget(1, 1, opts));   // a walk blends two stations at most
   compRT = new THREE.WebGLRenderTarget(1, 1, { ...opts, depthBuffer: false });
   resize();
   addEventListener('resize', resize);
@@ -1302,16 +1342,7 @@ async function boot() {
     labelsEl.appendChild(el);
     labelEls.set(f.id, el);
   }
-  // the works on the walls (each loads on its own)
-  for (const [slot, it] of itemAt) {
-    const fd = def.frames.find((f) => f.id === slot);
-    if (!fd) continue;
-    if (it.kind === 'project') study(it.p).then((s) => { if (s) pictures.set(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); });
-    else if (it.kind === 'reserved') pictures.set(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
-    else if (it.kind === 'art') loadTexture(BASE + it.a.thumb).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
-    else loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg')).catch(() => loadTexture(BASE + it.h.src)).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
-  }
-
+  // the works on the walls load room by room, as the room's stations are fetched (see station())
   window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, walk, openItem, closeProject, focusFrame, at: () => at, view: () => view, stations: () => [...stations.keys()] };
   const hero = { ready: ensure('hero') };
   const v = $<HTMLVideoElement>('filmv');
@@ -1363,7 +1394,7 @@ async function boot() {
 
 /** while the visitor is at the threshold and in the film, the first stations of each room load, one after another */
 function prefetchFirst() {
-  const list = ['a0', 'g0', 'c0'].filter((n) => def.stations[n]);
+  const list = (phone ? ['a0'] : ['a0', 'g0', 'c0']).filter((n) => def.stations[n]);
   const step = () => { const n = list.shift(); if (!n) return; ensure(n).catch(() => undefined).then(() => setTimeout(step, 300)); };
   setTimeout(step, 1500);
 }

@@ -1,6 +1,7 @@
 """
 A graphite study (tools/museum/sketch.py output) packed for the web:
   sketch.jpg   the full drawing on paper                                      <= --max px on its long side
+  sketch_wall.jpg  the same at 1536 px, for the wall
   layers.png   red = line coverage, green = tone (hatching) coverage; the ink colour is a constant in the
                shader                                                          same size as sketch.jpg
   photo.jpg    the photograph the drawing is registered to                    <= --photo-max px
@@ -37,6 +38,9 @@ def fit(im, m):
 
 sk = fit(Image.open(os.path.join(src, "sketch.png")).convert("RGB"), MAX)
 sk.save(os.path.join(dst, "sketch.jpg"), quality=90, optimize=True, progressive=True)
+# the drawing as it hangs on the wall (the site loads the full study only when the project is opened)
+ws = 1536 / max(sk.size)
+sk.resize((round(sk.width * ws), round(sk.height * ws)), Image.LANCZOS).save(os.path.join(dst, "sketch_wall.jpg"), quality=90, optimize=True, progressive=True)
 ps = min(1.0, PHOTO_MAX / max(sk.size))          # the drawing's frame, scaled: same aspect, same uv
 ph = Image.open(os.path.join(src, "photo.jpg")).convert("RGB").resize(
     (round(sk.width * ps), round(sk.height * ps)), Image.LANCZOS)

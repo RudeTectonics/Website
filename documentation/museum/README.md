@@ -297,3 +297,33 @@ Slots are the frames rendered into the museum. Which work hangs in which slot is
   brief's opening sequence does not mention it, so it can be removed by deleting one line of `index.html`.
 - **GPU spend.** One RunPod RTX 5090 at $1.39/h for 1.13 h, $1.58 at most; within the $6 approved. The pod is deleted.
   The pod's proxy host is still in the environment's network allowlist and does nothing now.
+
+### 12 December 2026: the crash entering the Art gallery (memory)
+- **Cause.** Graphics memory, not a code error. The console showed no exceptions and no missing assets on desktop or
+  phone. A counter on every WebGL upload measured:
+  - 615 MB of GPU texture memory in the atrium and 747 MB entering the Art gallery (the last stable version: 558 and
+    690). The browser also keeps a decoded copy of each image in main memory, so the tab used roughly twice that.
+  - Mobile browsers and many laptops end the tab at about that level. The sixteen larger artwork textures, about
+    75 MB, tipped it over.
+  - **Where the memory went:**
+    - every architecture study loaded its full 3072 px drawing, its line layer and its photograph at start-up (about
+      47 MB each), though walls show only the drawing;
+    - title cards were drawn at up to 1400×3100 px;
+    - phones were treated as desktops: five full rooms held at once, and every neighbouring room kept.
+- **Fix.** No visual reduction where anything is seen:
+  - walls show a 1536 px drawing (`sketch_wall.jpg`), and the full study loads when a project is opened and is freed
+    when it closes;
+  - title cards are at most 1024 px;
+  - each room's wall images load when the visitor first heads for that room;
+  - decoded copies are freed once an image is on the GPU;
+  - two render targets instead of three;
+  - phones hold three rooms and fetch only the next one ahead.
+- **Result.**
+
+  | Device | Atrium | Entering Art | Before |
+  |---|---|---|---|
+  | Desktop | 415 MB | 541 MB peak | 615 / 747 MB |
+  | Phone | 196 MB | 349 MB | — |
+
+  Opening and closing a project three times returns memory to the same figure (no leak). The stress run shows no
+  blank frames and no errors, and download to the Art gallery fell from 48 MB to 28 MB. No new render was needed.

@@ -34,9 +34,12 @@ async function bitmap(url: string, flip = false) {
   return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flip ? 'flipY' : 'from-image' });
 }
 
-export async function loadTexture(url: string, mips = true) {
+/** release: once the texture is on the GPU, free the decoded copy in main memory (the size stays in userData) */
+export async function loadTexture(url: string, mips = true, release = false) {
   const bm = await bitmap(url, true);
   const t = new THREE.Texture(bm as unknown as HTMLImageElement);
+  t.userData.w = bm.width; t.userData.h = bm.height;
+  if (release) t.onUpdate = () => { bm.close(); };
   t.colorSpace = THREE.NoColorSpace;      // everything stays in display (sRGB) values, written to the canvas as is
   t.generateMipmaps = mips;
   t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
@@ -129,7 +132,7 @@ export class Station {
       const faces = Object.entries(s.faces).filter(([, f]) => f.image && f.depth);
       if (!faces.length) throw new Error(`station ${name} has no faces`);
       await Promise.all(faces.map(async ([, f]) => {
-        const [tex, depth] = await Promise.all([loadTexture(base + (small ? f.image_small! : f.image!)), bitmap(base + f.depth!)]);
+        const [tex, depth] = await Promise.all([loadTexture(base + (small ? f.image_small! : f.image!), true, true), bitmap(base + f.depth!)]);
         const fw = b2t(f.forward).sub(b2t([0, 0, 0])).normalize(), up = b2t(f.up).sub(b2t([0, 0, 0])).normalize();
         this.group.add(buildFace(depth, pos, fw, up, def.face_fov, f.w ?? 1, f.h ?? 1, def.grid[0], def.depth_range, tex));
         this.textures.push(tex);
@@ -209,7 +212,7 @@ export class Pictures {
     it.mat.uniforms.uHas.value = 1;
     if (paper) it.mat.uniforms.uPaper.value.set(...paper);
     const im = tex.image as { width: number; height: number };
-    const a = im.width / im.height, fa = it.def.w / it.def.h;
+    const a = (tex.userData.w ?? im.width) / (tex.userData.h ?? im.height), fa = it.def.w / it.def.h;
     let sx = 1 - inset, sy = 1 - inset;
     if (a > fa) sy *= fa / a; else sx *= a / fa;
     it.mat.uniforms.uFit.value.set(sx, sy, (1 - sx) / 2, (1 - sy) / 2);
