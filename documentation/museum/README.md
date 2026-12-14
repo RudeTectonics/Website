@@ -368,6 +368,12 @@ Checkpoint before the work: tag `checkpoint-before-refinement-2-20261214` (commi
   dead time before ENTER.
 - **Rapid input.** During a walk along a room, each further step extends the walk from its destination; elsewhere the
   newest input follows the walk under way.
+- **Camera in motion** (seen in frame-by-frame captures of the crossings):
+  - setting off facing away, the view swung about 150 degrees in a quarter of a second. The camera now turns at most
+    about 80 degrees a second, and gathers speed only once it faces its way;
+  - walking a gallery, the gaze swayed about 20 degrees side to side, because the path weaves around the model tables
+    on the hall's axis. It now holds the destination's view while that lies ahead (a steady gaze down the hall, to
+    Javits) and otherwise looks 6 m along the path.
 - **Memory between galleries.** Every gallery's wall pictures stayed on the GPU once seen. They are now freed when
   the visitor stands in another gallery (the atrium, which sees into all three, keeps them), and load again before
   arrival on return.
@@ -396,3 +402,5 @@ Checkpoint before the work: tag `checkpoint-before-refinement-2-20261214` (commi
     bytes, not the browser's own overhead. A check on a real phone and a mid-range laptop is still worth doing.
   - Rapid presses that arrive while a walk is still being prepared (its rooms loading) count as one.
   - Concepts gained no station: its rear station is already close to the back wall.
+  - Between two stations, objects very close to the camera (a model table passed at arm's length, a window
+    mullion) stretch slightly: the depth-blended stations' existing limit, unchanged by this work.
