@@ -327,3 +327,44 @@ Slots are the frames rendered into the museum. Which work hangs in which slot is
 
   Opening and closing a project three times returns memory to the same figure (no leak). The stress run shows no
   blank frames and no errors, and download to the Art gallery fell from 48 MB to 28 MB. No new render was needed.
+
+### 14 December 2026: refinement (navigation, continuity, stability)
+Checkpoint before the work: tag `checkpoint-before-refinement-2-20261214` (commit 26a2924).
+
+- **Gallery crossings (the camera "reset to the Pavilion").**
+  - *Cause:* every room was joined to the atrium only through the entrance station `hero`, at its south end. Art to
+    Concepts went back to the entrance, stopped, and set off again. The walk also loaded every station of the route
+    before moving, so a long crossing held five or six rooms at once; walls and frames loaded late, after arrival.
+  - *Fix:*
+    - a new station `hc` at the atrium's centre, which every crossing passes through without stopping;
+    - one continuous spline from the camera's actual position, with acceleration and braking;
+    - a new destination during a walk re-plans it from the next station ahead, and never turns back mid-stretch;
+    - only three stations are held at a time: the next is loaded as the walk goes, and the camera brakes before a
+      stretch whose far end is not yet on the GPU, rather than entering bare paper;
+    - a room's wall images load and are uploaded before the camera arrives (`loadWalls` + `initTexture`).
+- **Depth in the galleries.** Two new stations, with the scene unchanged:
+  - `a5` at 77.6 m, close to the Architecture hall's end wall: Javits and the two end frames;
+  - `d1` inside the Art drum: three of its frames.
+
+  Concepts has none: its rear station `c2` is already about 7 m from the back wall. The stations were rendered on
+  one RTX 4090 (18 faces, 7 min, about $0.61).
+- **Javits and other works crashing.**
+  - *Cause:* opening a frame walked to it first, and that walk loaded and pinned every station on the way at once:
+    a0 to a4 is five full rooms, about 310 MB. On top of that came the full Javits study. That is more than a phone
+    or a small laptop keeps a tab alive for.
+  - *Fix:*
+    - the sliding window of three stations;
+    - failures opening or closing a work now recover (the work closes, the page carries on) instead of leaving the
+      page stuck;
+    - a lost WebGL context reloads the page at the same place.
+- **Film to line.**
+  - *Cause:* the film is still moving in its last second (a forward glide; luminous rods sweeping). The site waited
+    for `ended`, then held the frozen last frame for about 3 s while the drawing began.
+  - *Fix:* the drawing starts 1.2 s before the film ends, while it is still playing. The film's frame keeps gliding
+    forward (a slow scale centred on its line) as it dissolves into the paper.
+- **Wordmark.** Jost 200 at 19 px with the title's 0.62 em tracking (was a 21 px serif).
+- **Title dissolve.** 9.5 s instead of 4.6 s. Each grain has its own moment, life, drift, fade and shimmer, and
+  grains leave across the whole span. Measured: the title thins from 4.8 s to 12.9 s after the page opens, with no
+  dead time before ENTER.
+- **Rapid input.** During a walk along a room, each further step extends the walk from its destination; elsewhere the
+  newest input follows the walk under way.
