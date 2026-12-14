@@ -177,8 +177,11 @@ function loadWalls(room: string): Promise<void> {
   let p = wallsLoaded.get(room);
   if (p) return p;
   const jobs: Promise<unknown>[] = [];
+  const token = {};
+  wallTokens.set(room, token);
   const hang = (slot: string, t: THREE.Texture | undefined, paper: [number, number, number]) => {
     if (!t) return;
+    if (wallTokens.get(room) !== token) { t.dispose(); return; }    // released while it loaded
     pictures.set(slot, t, paper);
     try { renderer.initTexture(t); } catch { /* uploaded at first sight instead */ }
   };
@@ -194,6 +197,21 @@ function loadWalls(room: string): Promise<void> {
   p = Promise.all(jobs).then(() => undefined);
   wallsLoaded.set(room, p);
   return p;
+}
+const wallTokens = new Map<string, object>();
+/** phones: the pictures of a gallery the visitor has left for another are freed from the GPU. They load again, and are
+ *  uploaded before the camera arrives, if the visitor returns. */
+function releaseWalls(room: string) {
+  if (!wallsLoaded.has(room)) return;
+  wallsLoaded.delete(room); wallTokens.delete(room);
+  for (const [slot, it] of itemAt) {
+    const fd = def.frames.find((f) => f.id === slot);
+    if (!fd || fd.room !== room || project?.id === slot) continue;
+    const tex = pictures.items.get(slot)?.mat.uniforms.map.value as THREE.Texture | null;
+    pictures.clear(slot);
+    tex?.dispose();
+    if (it.kind === 'project') wallStudies.delete(it.p.id);
+  }
 }
 /** ready to be seen: loaded, built and uploaded to the GPU. No move starts before its destination is ready. */
 async function ensure(name: string) {
@@ -343,6 +361,8 @@ async function walk(to: string, opts: WalkOpts = {}) {
   at = lastArrived ?? to;
   pinned.clear();
   busy = false;
+  // a phone keeps the pictures of the gallery it stands in (and all of them in the atrium, which sees into each)
+  if (phone && roomOf(at) !== 'pavilion') for (const r of [...wallsLoaded.keys()]) if (r !== roomOf(at) && r !== 'pavilion') releaseWalls(r);
   setPlace(at, false);
   prefetch();
   if (pendingWalk) { const p = pendingWalk; pendingWalk = undefined; walk(p.to, p.opts); return; }
