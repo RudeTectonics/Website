@@ -524,7 +524,16 @@ function turn(dir: -1 | 1) {
 let queuedAct: 'forward' | 'back' | 'left' | 'right' | undefined;
 function act(d: 'forward' | 'back' | 'left' | 'right') {
   if (phase !== 'museum' || sheetOpen) return;
-  if (busy) { if (!project) queuedAct = d; return; }        // the latest input waits for the walk under way
+  if (busy) {
+    if (project) return;
+    // during a walk along a room, each further step extends the walk from where it is going, without stopping
+    if (move && !replanning && (d === 'forward' || d === 'back')) {
+      const room = roomOf(move.to), seq = def.rooms[room] ?? [], i = seq.indexOf(move.to);
+      const nx = room !== 'pavilion' && i >= 0 ? seq[d === 'forward' ? i + 1 : i - 1] : undefined;
+      if (nx) { walk(nx, d === 'back' ? { heading: 'keep' } : {}); return; }
+    }
+    queuedAct = d; return;                                  // otherwise the latest input waits for the walk under way
+  }
   queuedAct = undefined;
   if (project) { if (d === 'back') closeProject(); else if (d === 'left' || d === 'right') stepImage(d === 'left' ? -1 : 1); return; }
   focusId = undefined;
