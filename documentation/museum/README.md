@@ -368,3 +368,31 @@ Checkpoint before the work: tag `checkpoint-before-refinement-2-20261214` (commi
   dead time before ENTER.
 - **Rapid input.** During a walk along a room, each further step extends the walk from its destination; elsewhere the
   newest input follows the walk under way.
+- **Memory between galleries.** Every gallery's wall pictures stayed on the GPU once seen. They are now freed when
+  the visitor stands in another gallery (the atrium, which sees into all three, keeps them), and load again before
+  arrival on return.
+- **Tests** (Chromium with a software GPU; scripts in the session scratchpad: `nav.js`, `works.js`, `filmtest.js`,
+  `gate3.js`):
+  - *Navigation matrix*, 18 legs on desktop and on an iPhone 13 profile:
+    - atrium to each gallery and back, and every gallery to every other;
+    - forward and back in each gallery, rapid bursts (5 and 6 presses), four destinations in 2 s, and a crossing
+      interrupted after 1.2 s.
+
+    Result: no frame with missing room on either device, no console errors, and every crossing between galleries
+    stays at least 15 m from the entrance station (it passes the atrium's centre).
+  - *Every work*: all 38 opened and closed in turn (7 projects, 2 reserved frames, 16 artworks, 12 houses), Javits
+    first from the atrium and again at the end. No errors.
+
+    | Texture memory | In use | Peak | Before |
+    |---|---|---|---|
+    | Desktop, 1920 px screen | 384–454 MB | 536 MB | 536–598 MB, peak 645 MB |
+    | iPhone 13 profile | 254–344 MB | 410 MB | up to 468 MB, peak 487 MB |
+  - *Film to line*: frames sampled across the handoff, with the film playing (a VP9 copy, as the test browser has no
+    H.264). The drawing starts at 28.9 s of 30.0 s while the film still moves; no frozen frame.
+  - *Title*: brightness of the title band sampled every 0.1 s. It thins from 4.8 s to 12.9 s and ENTER appears at
+    13.9 s.
+- **Limits.**
+  - Frame rate and GPU memory limits cannot be measured on the software renderer: the figures above count texture
+    bytes, not the browser's own overhead. A check on a real phone and a mid-range laptop is still worth doing.
+  - Rapid presses that arrive while a walk is still being prepared (its rooms loading) count as one.
+  - Concepts gained no station: its rear station is already close to the back wall.
