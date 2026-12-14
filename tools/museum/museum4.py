@@ -1298,16 +1298,19 @@ def st(loc, look, vfov=54, exposure=0.3, room="pavilion"):
 
 STATIONS = {
     "hero": st((0, -12.0), (0, HY, 6.4), 56, 0.8, "pavilion"),
+    "hc": st((0, 4.0), (0, HY, 6.0), 56, 0.8, "pavilion"),            # the atrium's centre: where every crossing passes
     "a0": st((0, 22.0), (0, AY1, 3.6), 56, 0.85, "architecture"),
     "a1": st((0, 35.0), (0, AY1, 3.4), 56, 0.85, "architecture"),
     "a2": st((0, 47.0), (0, AY1, 3.4), 56, 0.85, "architecture"),
     "a3": st((0, 59.0), (0, AY1, 3.6), 56, 0.85, "architecture"),
     "a4": st((0, 70.0), (0, AY1, 4.6), 58, 0.85, "architecture"),
+    "a5": st((0, 77.6), (0, AY1, 4.4), 60, 0.85, "architecture"),     # close to the end wall: the featured project
     "g0": st((-19.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g1": st((-31.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g2": st((-43.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g3": st((-54.0, 2.5), (DC[0], DC[1], 2.0), 56, 0.45, "art"),
     "d0": st((-62.6, 1.6), (DC[0] - 2.2, DC[1] + 4.0, 2.2), 58, 0.25, "art"),
+    "d1": st((DC[0] + 0.5, DC[1] - 3.0), (DC[0] + 0.5, DC[1] - DR, 2.2), 58, 0.25, "art"),   # inside the drum, facing its works
     "c0": st((19.5, 3.0), (CX1, 3.0, 2.6), 56, 0.25, "vision"),
     "c1": st((32.0, -4.0), (32.0, CY0, 2.5), 56, 0.25, "vision"),
     "c2": st((44.0, 5.0), (CX1, 0.0, 2.5), 56, 0.25, "vision"),
@@ -1323,6 +1326,13 @@ def wp(loc, target, vfov=56):
 
 
 ROUTES = {
+    # crossings pass through the atrium's centre (hc), not the arrival point at its south end
+    "hc>a0": [wp((0, HY + 0.6, EYE), (0, AY1, 3.8))],
+    "a0>hc": [wp((0, HY + 0.6, EYE), (0, -HY, 4.0))],
+    "hc>g0": [wp((-HX + 1.2, 2.8, EYE), (GX1, 2.5, 2.4))],
+    "g0>hc": [wp((-HX + 1.2, 2.8, EYE), (HX, 3.0, 3.0))],
+    "hc>c0": [wp((HX - 1.2, 3.0, EYE), (CX1, 3.0, 2.6))],
+    "c0>hc": [wp((HX - 1.2, 3.0, EYE), (-HX, 3.0, 3.0))],
     "hero>a0": [wp((0, 0.0, EYE), (0, AY1, 4.0)), wp((0, HY + 0.6, EYE), (0, AY1, 3.8))],
     "a0>hero": [wp((0, HY + 0.6, EYE), (0, -HY, 4.0)), wp((0, 2.0, EYE), (0, -HY, 5.0))],
     "hero>g0": [wp((-3.0, -6.0, EYE), (-45, 3.0, 2.6)), wp((-HX + 1.2, 2.8, EYE), (GX1, 2.5, 2.4))],
@@ -1337,7 +1347,10 @@ for i in range(len(seq) - 1):                      # around the tables, left and
     sx = -2.3 if i % 2 == 0 else 2.3
     ROUTES[f"{seq[i]}>{seq[i + 1]}"] = [wp((sx, ty, EYE), (0, AY1, 3.6))]
     ROUTES[f"{seq[i + 1]}>{seq[i]}"] = [wp((sx, ty, EYE), (0, AY0 - 20, 3.0))]
-gseq = ["g0", "g1", "g2", "g3", "d0"]
+seq.append("a5")
+ROUTES["a4>a5"] = [wp((-2.3, 75.0, EYE), (0, AY1, 4.0))]
+ROUTES["a5>a4"] = [wp((-2.3, 75.0, EYE), (0, AY0 - 20, 3.0))]
+gseq = ["g0", "g1", "g2", "g3", "d0", "d1"]
 for i in range(len(gseq) - 1):
     a, b = STATIONS[gseq[i]]["loc"], STATIONS[gseq[i + 1]]["loc"]
     mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, EYE)
@@ -1396,7 +1409,7 @@ link(nt, em.outputs[0], mo.inputs["Surface"])
 glows = [o for o in bpy.data.objects if o.name.startswith("glow")]
 meta = {"version": 4, "stations": {}, "frames": FRAMES, "lines": LINES, "depth_range": DEPTH_RANGE, "face_fov": FOV_FACE,
         "face": FACE, "sun_dir": list(sun_d), "units": "metres, z up, y north (Blender); three.js = (x, z, -y)",
-        "rooms": {"pavilion": ["hero"], "architecture": seq, "art": gseq, "vision": ["c0", "c1", "c2"]},
+        "rooms": {"pavilion": ["hero", "hc"], "architecture": seq, "art": gseq, "vision": ["c0", "c1", "c2"]},
         "room_boxes": {"pavilion": [-HX, HX, -HY, HY, HZ], "architecture": [-AW, AW, AY0, AY1, AH], "art": [GX1, GX0, GY0, KY1, GH],
                        "vision": [CX0, CX1, CY0, CY1, CH]},
         "signs": {"architecture": [0, HY, PN[1] + 1.1], "art": [-HX, (PSY[0] + PSY[1]) / 2, PSH_W + 1.0], "vision": [HX, (PSY[0] + PSY[1]) / 2, PSH_E + 1.0]},

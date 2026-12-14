@@ -73,7 +73,7 @@ body[data-place] .m-skip, body.arrived .m-skip { color: var(--ink-3); }
   pointer-events: none; animation: fade-in 1.4s var(--ease) both; }
 #top > * { pointer-events: auto; }
 .t-brand { text-decoration: none; display: flex; gap: 14px; align-items: baseline; }
-.t-mark { font: 400 21px/1 var(--serif); letter-spacing: 0.44em; }
+.t-mark { font: 200 19px/1 var(--sans); letter-spacing: 0.62em; margin-right: -0.62em; }   /* the intro title's face: Jost 200, its spacing */
 .t-name { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); }
 #top nav { display: flex; gap: 22px; }
 #top nav button { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); padding: 4px 0; border-bottom: 1px solid transparent; transition: color 0.3s, border-color 0.3s; }

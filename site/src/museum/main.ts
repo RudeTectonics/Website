@@ -171,23 +171,34 @@ function station(name: string) {
   return s;
 }
 /** the works on a room's walls: loaded once, when the visitor first heads for the room; on the GPU only */
-const wallsLoaded = new Set<string>();
-function loadWalls(room: string) {
-  if (wallsLoaded.has(room) || !def) return;
-  wallsLoaded.add(room);
+const wallsLoaded = new Map<string, Promise<void>>();
+function loadWalls(room: string): Promise<void> {
+  if (!def) return Promise.resolve();
+  let p = wallsLoaded.get(room);
+  if (p) return p;
+  const jobs: Promise<unknown>[] = [];
+  const hang = (slot: string, t: THREE.Texture | undefined, paper: [number, number, number]) => {
+    if (!t) return;
+    pictures.set(slot, t, paper);
+    try { renderer.initTexture(t); } catch { /* uploaded at first sight instead */ }
+  };
   for (const [slot, it] of itemAt) {
     const fd = def.frames.find((f) => f.id === slot);
     if (!fd || fd.room !== room) continue;
-    if (it.kind === 'project') wallStudy(it.p).then((s) => { if (s) pictures.set(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); });
-    else if (it.kind === 'reserved') pictures.set(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
-    else if (it.kind === 'art') loadTexture(BASE + it.a.thumb, true, true).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
-    else loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => pictures.set(slot, t, [1, 1, 1])).catch(() => undefined);
+    // each work loads on its own: one that fails leaves its frame empty and nothing else
+    if (it.kind === 'project') jobs.push(wallStudy(it.p).then((s) => { if (s) hang(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); }));
+    else if (it.kind === 'reserved') hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
+    else if (it.kind === 'art') jobs.push(loadTexture(BASE + it.a.thumb, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
+    else jobs.push(loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
   }
+  p = Promise.all(jobs).then(() => undefined);
+  wallsLoaded.set(room, p);
+  return p;
 }
 /** ready to be seen: loaded, built and uploaded to the GPU. No move starts before its destination is ready. */
 async function ensure(name: string) {
   const s = station(name);
-  await s.ready;
+  await Promise.all([s.ready, loadWalls(def.stations[name].room)]);
   await s.upload(renderer);
   return s;
 }
@@ -198,9 +209,12 @@ let at = 'hero';                            // the station the visitor stands at
 const GRAPH = new Map<string, string[]>();
 function buildGraph() {
   const link = (a: string, b: string) => { GRAPH.set(a, [...(GRAPH.get(a) ?? []), b]); GRAPH.set(b, [...(GRAPH.get(b) ?? []), a]); };
+  // every crossing passes through the atrium's centre (hc); the arrival point (hero) is a place to return to, not a hub
+  const hub = def.stations.hc ? 'hc' : 'hero';
+  if (hub !== 'hero') link('hero', hub);
   for (const [room, seq] of Object.entries(def.rooms)) {
     if (room === 'pavilion') continue;
-    link('hero', seq[0]);
+    link(hub, seq[0]);
     for (let i = 0; i < seq.length - 1; i++) link(seq[i], seq[i + 1]);
   }
   if (def.stations.c0 && def.stations.c2) link('c0', 'c2');
@@ -237,12 +251,16 @@ function lookAtStation(st: string, target?: THREE.Vector3, vfov?: number) {
 // camera state
 let pose: Pose & { roll?: number };
 const weights = new Map<string, number>();       // station name -> weight
-interface Leg { path: THREE.Vector3[]; dur: number; a: string; b: string; ease: (t: number) => number }
-interface Move { legs: Leg[]; i: number; t: number; a: string; b: string; heading: 'travel' | 'keep'; final?: { yaw: number; pitch: number; vfov: number }; resolve: () => void }
+/** A walk is one continuous path through the stations on the way (no stop at any of them): position by arc length,
+ *  advanced with a real velocity that accelerates, cruises and brakes; the two stations either side of the camera
+ *  are blended by where it is between them. A new destination given during a walk re-plans it from where the camera is. */
+interface Move {
+  curve: THREE.CatmullRomCurve3; L: number; marks: { s: number; st: string }[]; s: number; v: number; vmax: number; acc: number;
+  heading: 'travel' | 'keep'; final?: { yaw: number; pitch: number; vfov: number }; to: string; a: string; b: string; resolve: () => void;
+  asked: Set<string>;
+}
 let move: Move | undefined;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeIn = (t: number) => t * t * (2 - t) * 0.5 + t * 0.5 * t;      // starts gently, leaves at speed
-const easeOut = (t: number) => 1 - easeIn(1 - t);
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function catmull(pts: THREE.Vector3[], u: number) {
@@ -265,42 +283,93 @@ function along(path: (Pose & { roll?: number })[], u: number): Pose & { roll?: n
     roll: (path[i].roll ?? 0) + ((path[i + 1].roll ?? 0) - (path[i].roll ?? 0)) * t,
   };
 }
-const pathLen = (pts: THREE.Vector3[]) => { let d = 0; for (let i = 1; i < pts.length; i++) d += pts[i].distanceTo(pts[i - 1]); return d; };
 
 let busy = false;
-/** Walk to a station, through the stations between, without stopping: each leg blends its two stations, and the next
- *  leg's station is ready before the leg begins. heading 'keep': the visitor keeps looking where they look (a step along
- *  the wall); 'travel': they look where they walk, and turn at the end to `final` (or the station's own view). */
-async function walk(to: string, opts: { heading?: 'travel' | 'keep'; final?: { target: THREE.Vector3; vfov?: number } } = {}) {
-  if (to === at || busy || !def.stations[to]) return;
+type WalkOpts = { heading?: 'travel' | 'keep'; final?: { target: THREE.Vector3; vfov?: number } };
+let replanning = false;
+/** the station route as control points (station positions and the route waypoints between them) with the arc-length
+ *  position of each station on it */
+function routeCurve(start: THREE.Vector3, route: string[], startStation?: string) {
+  const pts: THREE.Vector3[] = [start.clone()];
+  const st: { i: number; name: string }[] = [];
+  if (startStation) st.push({ i: 0, name: startStation });
+  for (let k = 0; k < route.length; k++) {
+    const prev = k === 0 ? startStation : route[k - 1];
+    const wps = prev ? def.routes[`${prev}>${route[k]}`] ?? [] : [];
+    for (const w of wps) pts.push(b2t(w.loc));
+    pts.push(b2t(def.stations[route[k]].loc));
+    st.push({ i: pts.length - 1, name: route[k] });
+  }
+  for (let i = pts.length - 1; i > 0; i--) if (pts[i].distanceTo(pts[i - 1]) < 0.05) { pts.splice(i, 1); for (const m of st) if (m.i >= i) m.i--; }
+  if (pts.length < 2) pts.push(pts[0].clone().add(new THREE.Vector3(0, 0, -0.01)));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  // the arc length at each control point, from the curve's own length table
+  const L = curve.getLength(), n = pts.length - 1;
+  const lengths = curve.getLengths(n * 40);
+  const marks = st.map((m) => ({ s: Math.min(L, lengths[Math.min(lengths.length - 1, m.i * 40)]), st: m.name }));
+  return { curve, L, marks };
+}
+function finalOf(to: string, opts: WalkOpts, heading: 'travel' | 'keep') {
+  const s = def.stations[to];
+  if (opts.final) return { ...anglesOf(opts.final.target.clone().sub(b2t(s.loc))), vfov: opts.final.vfov ?? s.vfov };
+  if (heading === 'travel') return { ...anglesOf(b2t(s.look).sub(b2t(s.loc))), vfov: s.vfov };
+  return undefined;
+}
+const speedFor = (L: number, many: boolean) => reduced ? 30 : many ? THREE.MathUtils.clamp(L / 6, 3.5, 10) : THREE.MathUtils.clamp(L / 3.2, 2.5, 4.2);
+/** Walk to a station, through the stations between, without stopping. Every station on the way is loaded, uploaded
+ *  and its walls hung before the camera sets off. During a walk, a new destination re-plans the rest of it. */
+async function walk(to: string, opts: WalkOpts = {}) {
+  if (!def.stations[to]) return;
+  if (move) { replan(to, opts); return; }
+  if (busy) { pendingWalk = { to, opts }; return; }          // still preparing a walk: the newest request follows it
+  if (to === at) return;
   busy = true;
   const stops = pathTo(at, to);
   const route = [at, ...stops];
-  route.forEach((r) => pinned.add(r));
-  const ok = await Promise.all(route.map((s) => ensure(s).then(() => true, () => false)));   // every station on the way, ready
-  if (ok.includes(false)) { route.forEach((r) => pinned.delete(r)); busy = false; return; }
-  const legs: Leg[] = [];
+  // the first stretch is made ready before setting off; the stations beyond load as the walk goes (a window of three),
+  // so a long walk never holds the whole route in memory at once
+  const first = route.slice(0, 3);
+  first.forEach((r) => pinned.add(r));
+  const ok = await Promise.all(first.map((s) => ensure(s).then(() => true, () => false)));
+  if (ok.includes(false)) { first.forEach((r) => pinned.delete(r)); busy = false; pendingWalk = undefined; return; }
+  const { curve, L, marks } = routeCurve(b2t(def.stations[at].loc), stops, at);
   const many = stops.length > 1;
-  for (let i = 0; i < stops.length; i++) {
-    const a = route[i], b = route[i + 1];
-    const wps = def.routes[`${a}>${b}`] ?? [];
-    const path = [b2t(def.stations[a].loc), ...wps.map((w) => b2t(w.loc)), b2t(def.stations[b].loc)];
-    const d = pathLen(path);
-    const dur = reduced ? 0.6 : many ? Math.max(1.3, Math.min(2.6, d / 6.5)) : Math.max(1.8, Math.min(4.2, d / 3.6));
-    const e = stops.length === 1 ? ease : i === 0 ? easeIn : i === stops.length - 1 ? easeOut : (t: number) => t;
-    legs.push({ path, dur, a, b, ease: e });
-  }
   const heading = opts.heading ?? (many || roomOf(to) !== roomOf(at) ? 'travel' : 'keep');
-  let final: Move['final'];
-  if (opts.final) { const s = def.stations[to]; const ang = anglesOf(opts.final.target.clone().sub(b2t(s.loc))); final = { ...ang, vfov: opts.final.vfov ?? s.vfov }; }
-  else if (heading === 'travel') { const s = def.stations[to]; final = { ...anglesOf(b2t(s.look).sub(b2t(s.loc))), vfov: s.vfov }; }
+  const vmax = speedFor(L, many);
   setPlace(to, true);
-  await new Promise<void>((resolve) => { move = { legs, i: 0, t: 0, a: legs[0].a, b: legs[0].b, heading, final, resolve }; });
-  at = to;
+  await new Promise<void>((resolve) => {
+    move = { curve, L, marks, s: 0, v: 0, vmax, acc: reduced ? 60 : Math.max(2.2, vmax * 0.42), heading, final: finalOf(to, opts, heading), to, a: at, b: marks[1]?.st ?? to, resolve, asked: new Set(first) };
+  });
+  at = lastArrived ?? to;
   pinned.clear();
   busy = false;
-  setPlace(to, false);
+  setPlace(at, false);
   prefetch();
+  if (pendingWalk) { const p = pendingWalk; pendingWalk = undefined; walk(p.to, p.opts); return; }
+  if (queuedAct) { const q = queuedAct; queuedAct = undefined; act(q); }
+}
+let pendingWalk: { to: string; opts: WalkOpts } | undefined;
+let lastArrived: string | undefined;
+/** a new destination during a walk: from the next station ahead (the camera keeps its speed and never turns back
+ *  mid-segment), along the shortest route to the new destination; its stations are made ready first */
+async function replan(to: string, opts: WalkOpts) {
+  const m = move;
+  if (!m || replanning || m.to === to) return;
+  replanning = true;
+  const next = m.marks.find((k) => k.s > m.s + 0.5) ?? m.marks[m.marks.length - 1];
+  const stops = next.st === to ? [] : pathTo(next.st, to);
+  stops.slice(0, 1).forEach((r) => pinned.add(r));
+  await Promise.all(stops.slice(0, 1).map((s) => ensure(s).catch(() => undefined)));
+  replanning = false;
+  if (move !== m) { walk(to, opts); return; }               // the walk ended meanwhile: start afresh
+  const idx = m.marks.indexOf(next);
+  const kept = m.marks.slice(0, idx + 1).map((k) => k.st);    // the stations already on the path, up to the next one
+  const { curve, L, marks } = routeCurve(b2t(def.stations[kept[0]].loc), [...kept.slice(1), ...stops], kept[0]);
+  m.curve = curve; m.L = L; m.marks = marks; m.to = to;
+  const heading = opts.heading ?? 'travel';
+  m.heading = heading; m.final = finalOf(to, opts, heading);
+  m.vmax = Math.max(m.vmax, speedFor(L, true));
+  setPlace(to, true);
 }
 
 /** the next stations the visitor can reach, loaded in the background (one at a time, after a pause) */
@@ -318,36 +387,49 @@ function prefetch() {
 function stepMove(dt: number) {
   if (!move) return;
   const m = move;
-  const leg = m.legs[m.i];
-  m.t += dt;
-  const u = Math.min(1, m.t / leg.dur);
-  const e = leg.ease(u);
-  const pos = catmull(leg.path, e);
-  // the stations blend over the middle of each leg
-  const s = smooth(0.25, 0.85, e);
-  weights.clear(); weights.set(leg.a, 1 - s); weights.set(leg.b, (weights.get(leg.b) ?? 0) + s);
+  // velocity: accelerate toward cruising speed, brake so as to stop exactly at the end
+  // the window of stations: the two either side and the next one; those behind may be released
+  let k0 = 0;
+  while (k0 < m.marks.length - 2 && m.s > m.marks[k0 + 1].s) k0++;
+  const want = m.marks.slice(k0, k0 + 3).map((x) => x.st);
+  pinned.clear(); want.forEach((w) => pinned.add(w));
+  for (const w of want) if (!m.asked.has(w)) { m.asked.add(w); ensure(w).catch(() => undefined); }
+  // a stretch is entered only once the station at its far end is on the GPU: otherwise brake before it
+  let end = m.L;
+  for (let j = k0 + 1; j < m.marks.length; j++) if (!stations.get(m.marks[j].st)?.uploaded) { end = Math.max(m.s, m.marks[j - 1].s); break; }
+  const remaining = Math.max(0, end - m.s);
+  const vTarget = Math.min(m.vmax, Math.sqrt(2 * m.acc * remaining));
+  m.v += THREE.MathUtils.clamp(vTarget - m.v, -m.acc * 1.6 * dt, m.acc * dt);
+  m.s = Math.min(end, m.s + Math.max(m.v, remaining > 0.002 ? 0.05 : 0) * dt);
+  const u = m.L > 0 ? m.s / m.L : 1;
+  const pos = m.curve.getPointAt(Math.min(1, u));
+  // the two stations either side of the camera, blended over the middle of the stretch between them
+  let k = 0;
+  while (k < m.marks.length - 2 && m.s > m.marks[k + 1].s) k++;
+  const A = m.marks[k], B = m.marks[Math.min(k + 1, m.marks.length - 1)];
+  const f = B.s > A.s ? (m.s - A.s) / (B.s - A.s) : 1;
+  const w = smooth(0.25, 0.85, f);
+  m.a = A.st; m.b = B.st;
+  weights.clear(); weights.set(A.st, 1 - w); weights.set(B.st, (weights.get(B.st) ?? 0) + w);
   if (m.heading === 'travel') {
-    const ahead = catmull(leg.path, Math.min(1, e + 0.12)).sub(pos);
-    ahead.y = 0;
-    const last = m.i === m.legs.length - 1;
-    if (ahead.lengthSq() > 1e-4 && !(last && u > 0.92)) {
-      const a = anglesOf(ahead);
-      viewT.yaw = view.yaw + wrap(a.yaw - view.yaw); viewT.pitch = 0;
-    }
-    if (last && m.final) {
-      const k = smooth(0.45, 1.0, u);
-      const a = anglesOf(ahead.lengthSq() > 1e-4 ? ahead : dirOf(view.yaw, 0));
+    const tan = m.curve.getTangentAt(Math.min(0.999, u)).setY(0);
+    const toEnd = m.L - m.s;
+    if (tan.lengthSq() > 1e-6 && toEnd > 0.5) { const a = anglesOf(tan); viewT.yaw = view.yaw + wrap(a.yaw - view.yaw); viewT.pitch = 0; }
+    if (m.final) {
+      const kf = 1 - smooth(0, 7, toEnd);                          // over the last 7 m, turn to the destination's view
+      const a = tan.lengthSq() > 1e-6 ? anglesOf(tan) : { yaw: view.yaw, pitch: 0 };
       const y0 = view.yaw + wrap(a.yaw - view.yaw);
-      viewT.yaw = y0 + wrap(m.final.yaw - y0) * k; viewT.pitch = m.final.pitch * k; viewT.vfov = view.vfov + (m.final.vfov - view.vfov) * k;
+      viewT.yaw = y0 + wrap(m.final.yaw - y0) * kf; viewT.pitch = m.final.pitch * kf; viewT.vfov = view.vfov + (m.final.vfov - view.vfov) * kf;
     }
-  } else if (m.final && m.i === m.legs.length - 1) {
-    const k = smooth(0.2, 1.0, u);
-    viewT.yaw = view.yaw + wrap(m.final.yaw - view.yaw) * k; viewT.pitch = view.pitch + (m.final.pitch - view.pitch) * k; viewT.vfov = view.vfov + (m.final.vfov - view.vfov) * k;
+  } else if (m.final) {
+    const kf = smooth(0.2, 1.0, u);
+    viewT.yaw = view.yaw + wrap(m.final.yaw - view.yaw) * kf; viewT.pitch = view.pitch + (m.final.pitch - view.pitch) * kf; viewT.vfov = view.vfov + (m.final.vfov - view.vfov) * kf;
   }
   pose = { pos, target: pos.clone().add(dirOf(view.yaw, view.pitch)), vfov: view.vfov };
-  if (u >= 1) {
-    if (m.i < m.legs.length - 1) { m.i++; m.t = 0; m.a = m.legs[m.i].a; m.b = m.legs[m.i].b; }
-    else { move = undefined; weights.clear(); weights.set(leg.b, 1); m.resolve(); }
+  if (m.s >= m.L - 1e-4 && m.v < 0.4 && !replanning) {
+    move = undefined; lastArrived = m.to; at = m.to;
+    weights.clear(); weights.set(m.to, 1);
+    m.resolve();
   }
 }
 
@@ -439,12 +521,16 @@ function turn(dir: -1 | 1) {
   viewT.vfov = def.stations[at].vfov;
 }
 
+let queuedAct: 'forward' | 'back' | 'left' | 'right' | undefined;
 function act(d: 'forward' | 'back' | 'left' | 'right') {
-  if (phase !== 'museum' || busy || sheetOpen) return;
+  if (phase !== 'museum' || sheetOpen) return;
+  if (busy) { if (!project) queuedAct = d; return; }        // the latest input waits for the walk under way
+  queuedAct = undefined;
   if (project) { if (d === 'back') closeProject(); else if (d === 'left' || d === 'right') stepImage(d === 'left' ? -1 : 1); return; }
   focusId = undefined;
   const room = roomOf(at);
   if (room === 'pavilion') {
+    if (d === 'back' && at !== 'hero') { walk('hero'); return; }
     if (d === 'forward') travel('architecture');
     else if (d === 'left') travel('art');
     else if (d === 'right') travel('vision');
@@ -455,7 +541,7 @@ function act(d: 'forward' | 'back' | 'left' | 'right') {
   if (d === 'left' || d === 'right') { turn(d === 'left' ? -1 : 1); return; }
   // forward and back: along the room's stations; back from the first returns to the atrium
   if (d === 'forward' && i < seq.length - 1) walk(seq[i + 1]);
-  else if (d === 'back') walk(i > 0 ? seq[i - 1] : 'hero', { heading: i > 0 ? 'keep' : 'travel' });
+  else if (d === 'back') walk(i > 0 ? seq[i - 1] : (def.stations.hc ? 'hc' : 'hero'), { heading: i > 0 ? 'keep' : 'travel' });
 }
 
 let wheelAcc = 0, wheelT = 0;
@@ -548,7 +634,7 @@ async function focusFrame(id: string) {
   const fh = Math.abs(o[2][2] - o[1][2]), fw = b2t(o[0]).distanceTo(b2t(o[1]));
   const aspect = W / H;
   const vf = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(fh / 0.74, fw / (0.74 * aspect)) / 2 / dist));
-  lookAtStation(st, c, THREE.MathUtils.clamp(vf, 14, s.vfov));
+  lookAtStation(st, c, THREE.MathUtils.clamp(vf, 14, Math.max(s.vfov, 74)));     // tall works (Javits) may widen the view
   focusId = id;
   await new Promise((r) => setTimeout(r, reduced ? 100 : 850));
 }
@@ -595,6 +681,23 @@ async function study(p: Project): Promise<Study | undefined> {
   } catch { return undefined; }
 }
 const disposeStudy = (s?: Study) => { if (!s) return; for (const t of new Set([s.sketch, s.lines, s.photo])) { (t.image as ImageBitmap)?.close?.(); t.dispose(); } };
+
+/** opening and closing a work never takes the museum down with it: an asset that fails to load or a GPU error leaves the
+ *  visitor back in the gallery, with the error in the console */
+function recoverFromWork(e: unknown) {
+  console.error('[museum] a work could not be shown:', e);
+  if (project) {
+    pictures.items.get(project.id)?.mat && (pictures.items.get(project.id)!.mat.uniforms.uFade.value = 1);
+    if (project.s) disposeStudy(project.s);
+  }
+  project = undefined; viewer.on = false; viewer.flat = 0; viewerAlpha = 1;
+  info.classList.remove('on'); info.hidden = true;
+  document.body.classList.remove('in-project');
+  blit.material.uniforms.uDim.value = 0;
+  busy = false;
+}
+const openItem = (id: string) => openItemInner(id).catch(recoverFromWork);
+const closeProject = () => closeProjectInner().catch(recoverFromWork);
 
 /** what hangs in a frame (exhibits.json): a project with its study, a reserved project, an artwork, a house */
 type Item = { kind: 'project'; p: Project } | { kind: 'reserved'; r: Reserved } | { kind: 'art'; a: ArtItem; n: number } | { kind: 'house'; h: HouseItem; n: number };
@@ -661,7 +764,7 @@ function imageRect(id: string) {
   return { x: r.x + f.z * r.w, y: r.y + (1 - f.w - f.y) * r.h, w: r.w * f.x, h: r.h * f.y };
 }
 
-async function openItem(id: string) {
+async function openItemInner(id: string) {
   const item = itemAt.get(id);
   if (!item || project || busy) return;
   await focusFrame(id);
@@ -798,7 +901,7 @@ const stepImage = (d: number) => project && showImage(project.img + d);
 let viewerAlpha = 1;
 
 // stage G: back to the exact place on the wall
-async function closeProject() {
+async function closeProjectInner() {
   if (!project || busy) return;
   busy = true;
   sfx('close');
@@ -1039,10 +1142,14 @@ function lineFrame(t: number) {
   pose = along([C0, C1, stationPose(def.stations.hero)], u * u * (3 - 2 * u) * 0.35 + u * 0.65);
   viewShift = 0;
   // the film's frame stays, then gives way to the paper slowly and unevenly (a long dissolve under the lines)
-  const paper = smooth(0.8, 4.2, t);
+  const paper = smooth(0.9, 4.2, t);
   const fv = $('film');
   fv.style.opacity = String(1 - paper);
   fv.style.filter = paper > 0.01 ? `blur(${(paper * 6).toFixed(2)}px) brightness(${(1 + paper * 0.6).toFixed(2)})` : '';
+  // the film's own forward glide carries on after its last frame: a slow push in, centred on its line, as it dissolves
+  const push = 1 + 0.07 * smooth(0.6, 4.4, t) + 0.012 * Math.min(1, t / 1.2);
+  fv.style.transform = `scale(${push.toFixed(4)})`;
+  fv.style.transformOrigin = `${(filmCfg.line.bottom[0] * 100).toFixed(1)}% ${(filmCfg.line.horizon * 100).toFixed(1)}%`;
   if (t > 4.4) fv.hidden = true;
   if (lines) {
     lines.mat.uniforms.uProg.value = smooth(0.15, 6.4, t);
@@ -1228,7 +1335,8 @@ async function gateIntro() {
     loop();
     await tw(2.8, (t) => { dust!.emerge = t; });
     await new Promise((r) => setTimeout(r, 1500));
-    await linear(4.6, (t) => { dust!.dissolve = t; });
+    // a deliberate dissolve, unhurried throughout: grains leave across the whole span, the last ones lingering
+    await linear(reduced ? 1.5 : 9.5, (t) => { dust!.dissolve = t * 0.85 + t * t * 0.15; });
     live = false;
     dust.dispose();
     $('dust').remove();
@@ -1274,6 +1382,13 @@ function playFilm() {
   };
   skip.onclick = () => end(true);
   v.onended = () => end(false);
+  // the drawing begins over the film's last moments (its line already in place, the film still moving beneath it),
+  // so there is no frame at which the film stops and the museum starts
+  const OVERLAP = 1.2;
+  const watch = setInterval(() => {
+    if (ended) { clearInterval(watch); return; }
+    if (v.duration && v.currentTime >= v.duration - OVERLAP) { clearInterval(watch); end(false); }
+  }, 40);
   v.currentTime = 0;
   v.play().catch(() => { v.muted = true; setSnd(); v.play().catch(() => end(true)); });
   setTimeout(() => { if (v.currentTime === 0 && v.paused) end(true); }, 8000);
@@ -1293,6 +1408,13 @@ function revealQuick() {
   comp.material.uniforms.uReveal.value = 0; comp.material.uniforms.uColour.value = 0;
   tw(1.4, (t) => { comp.material.uniforms.uReveal.value = Math.min(1, t * 1.6); comp.material.uniforms.uColour.value = t; });
 }
+
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); console.warn('[museum] WebGL context lost'); });
+canvas.addEventListener('webglcontextrestored', () => {
+  // the GPU copies are gone and the decoded images were released after upload: reload at the same place
+  console.warn('[museum] WebGL context restored: reloading at', location.hash);
+  location.reload();
+});
 
 async function boot() {
   if (!renderer || !renderer.getContext()) {

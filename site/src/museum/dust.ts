@@ -15,20 +15,27 @@ void main(){
   vec2 p = aPos;
   p.x = uCentre.x + (p.x - uCentre.x) * (1.0 + uSpread * (1.0 - smoothstep(0.0, 1.0, uEmerge)));
   p += (vec2(h(aR.y * 13.1), h(aR.y * 7.7)) - 0.5) * 10.0 * uDpr * (1.0 - e);
-  // dissolving: a soft front crosses the word from left to right, unevenly; behind it the marks drift away
+  // dissolving: an uneven front drifts across the word; each grain has its own moment, its own life and its own path,
+  // loosens a little before it lets go, then rises and drifts on a slow curling air, fading at its own pace
   float xn = (aPos.x - uCentre.x) / uRes.x + 0.5;
-  float front = xn * 0.6 + aR.x * 0.4;
-  float age = clamp((uDissolve * 1.45 - front) / 0.45, 0.0, 1.0);
+  float r1 = h(aR.y * 5.1), r2 = h(aR.y * 9.7), r3 = h(aR.x * 3.9 + aR.y);
+  float front = xn * 0.4 + aR.x * 0.4 - 0.06;        // the first grains let go at once, the last near the end
+  float life = 0.2 + 0.3 * r1;
+  float age = clamp((uDissolve - front) / life, 0.0, 1.0);
+  float pre = clamp((uDissolve - front + 0.06) / 0.06, 0.0, 1.0) * (1.0 - step(0.0001, age));   // the loosening
   float a2 = age * age;
   float s = aR.y * 6.2831;
-  vec2 drift = vec2(0.55 + 0.45 * sin(s), -0.35 - 0.5 * h(aR.y * 3.3)) * a2 * 150.0
-             + vec2(sin(s * 3.0 + age * 5.0), cos(s * 2.0 + age * 4.0)) * age * 9.0;
+  vec2 drift = vec2(0.35 + 0.5 * sin(s), -0.25 - 0.55 * r2) * a2 * (70.0 + 90.0 * r3)
+             + vec2(sin(s * 3.0 + age * (3.0 + 3.0 * r1)), cos(s * 2.0 + age * (2.5 + 2.0 * r2))) * age * (4.0 + 7.0 * r3)
+             + vec2(sin(s * 11.0), cos(s * 13.0)) * pre * 0.6;
   p += drift * uDpr;
-  vA = aA * e * (1.0 - smoothstep(0.15, 1.0, age));
+  float fadeStart = 0.08 + 0.5 * r2;
+  float shimmer = 0.88 + 0.12 * sin(age * (9.0 + 8.0 * r3) + s);
+  vA = aA * e * (1.0 - smoothstep(fadeStart, 1.0, age)) * mix(1.0, shimmer, step(0.0001, age));
   vAge = age;
   gl_Position = vec4(p / uRes * 2.0 - 1.0, 0.0, 1.0);
   gl_Position.y = -gl_Position.y;
-  gl_PointSize = uDpr * mix(1.0, 1.25, age);
+  gl_PointSize = uDpr * mix(1.0, 1.2 + 0.25 * h(aR.x * 7.3), age);
 }`;
 const FS = `#version 300 es
 precision mediump float;
