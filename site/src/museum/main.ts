@@ -274,7 +274,7 @@ const weights = new Map<string, number>();       // station name -> weight
  *  are blended by where it is between them. A new destination given during a walk re-plans it from where the camera is. */
 interface Move {
   curve: THREE.CatmullRomCurve3; L: number; marks: { s: number; st: string }[]; s: number; v: number; vmax: number; acc: number;
-  heading: 'travel' | 'keep'; final?: { yaw: number; pitch: number; vfov: number }; to: string; a: string; b: string; resolve: () => void;
+  heading: 'travel' | 'keep'; final?: { yaw: number; pitch: number; vfov: number }; aim: THREE.Vector3; to: string; a: string; b: string; resolve: () => void;
   asked: Set<string>;
 }
 let move: Move | undefined;
@@ -333,6 +333,8 @@ function finalOf(to: string, opts: WalkOpts, heading: 'travel' | 'keep') {
   if (heading === 'travel') return { ...anglesOf(b2t(s.look).sub(b2t(s.loc))), vfov: s.vfov };
   return undefined;
 }
+/** the point a walk keeps its gaze on while it lies ahead: the frame asked for, or the destination's own view */
+const aimOf = (to: string, opts: WalkOpts) => opts.final?.target.clone() ?? b2t(def.stations[to].look);
 const speedFor = (L: number, many: boolean) => reduced ? 30 : many ? THREE.MathUtils.clamp(L / 6, 3.5, 10) : THREE.MathUtils.clamp(L / 3.2, 2.5, 4.2);
 /** Walk to a station, through the stations between, without stopping. Every station on the way is loaded, uploaded
  *  and its walls hung before the camera sets off. During a walk, a new destination re-plans the rest of it. */
@@ -356,7 +358,7 @@ async function walk(to: string, opts: WalkOpts = {}) {
   const vmax = speedFor(L, many);
   setPlace(to, true);
   await new Promise<void>((resolve) => {
-    move = { curve, L, marks, s: 0, v: 0, vmax, acc: reduced ? 60 : Math.max(2.2, vmax * 0.42), heading, final: finalOf(to, opts, heading), to, a: at, b: marks[1]?.st ?? to, resolve, asked: new Set(first) };
+    move = { curve, L, marks, s: 0, v: 0, vmax, acc: reduced ? 60 : Math.max(2.2, vmax * 0.42), heading, final: finalOf(to, opts, heading), aim: aimOf(to, opts), to, a: at, b: marks[1]?.st ?? to, resolve, asked: new Set(first) };
   });
   at = lastArrived ?? to;
   pinned.clear();
@@ -387,7 +389,7 @@ async function replan(to: string, opts: WalkOpts) {
   const { curve, L, marks } = routeCurve(b2t(def.stations[kept[0]].loc), [...kept.slice(1), ...stops], kept[0]);
   m.curve = curve; m.L = L; m.marks = marks; m.to = to;
   const heading = opts.heading ?? 'travel';
-  m.heading = heading; m.final = finalOf(to, opts, heading);
+  m.heading = heading; m.final = finalOf(to, opts, heading); m.aim = aimOf(to, opts);
   m.vmax = Math.max(m.vmax, speedFor(L, true));
   setPlace(to, true);
 }
@@ -434,7 +436,15 @@ function stepMove(dt: number) {
   m.a = A.st; m.b = B.st;
   weights.clear(); weights.set(A.st, 1 - w); weights.set(B.st, (weights.get(B.st) ?? 0) + w);
   if (m.heading === 'travel') {
-    const tan = m.curve.getTangentAt(Math.min(0.999, u)).setY(0);
+    // the way ahead, 6 m along the path (so the weave around a model table does not sway the gaze)...
+    const tan = m.curve.getPointAt(Math.min(1, (m.s + 6) / m.L)).sub(pos).setY(0);
+    if (tan.lengthSq() < 0.04) tan.copy(m.curve.getTangentAt(Math.min(0.999, u))).setY(0);
+    // ...or, while it lies roughly ahead, the destination's view itself: a steady gaze down a gallery
+    const toAim = m.aim.clone().sub(pos).setY(0);
+    if (tan.lengthSq() > 1e-6 && toAim.lengthSq() > 1e-6) {
+      const c = tan.clone().normalize().dot(toAim.clone().normalize());
+      tan.normalize().lerp(toAim.normalize(), smooth(0.82, 0.97, c));
+    }
     const toEnd = m.L - m.s;
     if (tan.lengthSq() > 1e-6 && toEnd > 0.5) { const a = anglesOf(tan); viewT.yaw = view.yaw + wrap(a.yaw - view.yaw); viewT.pitch = 0; }
     if (m.final) {
