@@ -418,7 +418,9 @@ function stepMove(dt: number) {
   let end = m.L;
   for (let j = k0 + 1; j < m.marks.length; j++) if (!stations.get(m.marks[j].st)?.uploaded) { end = Math.max(m.s, m.marks[j - 1].s); break; }
   const remaining = Math.max(0, end - m.s);
-  const vTarget = Math.min(m.vmax, Math.sqrt(2 * m.acc * remaining));
+  // setting off facing away, the camera turns toward the way it goes before it gathers speed
+  const facing = m.heading === 'travel' && m.s < 3 ? smooth(-0.3, 0.8, Math.cos(wrap(viewT.yaw - view.yaw))) : 1;
+  const vTarget = Math.min(m.vmax * Math.max(0.12, facing), Math.sqrt(2 * m.acc * remaining));
   m.v += THREE.MathUtils.clamp(vTarget - m.v, -m.acc * 1.6 * dt, m.acc * dt);
   m.s = Math.min(end, m.s + Math.max(m.v, remaining > 0.002 ? 0.05 : 0) * dt);
   const u = m.L > 0 ? m.s / m.L : 1;
@@ -576,7 +578,7 @@ function act(d: 'forward' | 'back' | 'left' | 'right') {
 let wheelAcc = 0, wheelT = 0;
 addEventListener('wheel', (e) => {
   if (sheetOpen || phase !== 'museum') return;
-  if (project && (e.target as HTMLElement).closest('#info')) return;      // let the text scroll
+  if (project && (e.target as Element | null)?.closest?.('#info')) return;      // let the text scroll
   e.preventDefault();
   if (project) return;
   // sideways (a trackpad's two-finger swipe): look around, continuously
@@ -621,11 +623,11 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) { drag = undefined; canvas.classList.remove('looking'); } });
 
 addEventListener('keydown', (e) => {
-  if ((e.target as HTMLElement).closest('input,textarea')) return;
+  if ((e.target as Element | null)?.closest?.('input,textarea')) return;
   if (e.key === 'Escape') { if (sheetOpen) closeSheet(); else act('back'); return; }
   if (sheetOpen) return;
   const k: Record<string, 'forward' | 'back' | 'left' | 'right'> = { ArrowUp: 'forward', w: 'forward', ArrowDown: 'back', s: 'back', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
-  if (k[e.key] && !(e.target as HTMLElement).closest('#info')) { e.preventDefault(); act(k[e.key]); }
+  if (k[e.key] && !(e.target as Element | null)?.closest?.('#info')) { e.preventDefault(); act(k[e.key]); }
   if (e.key === 'Enter' && focusId && !project && document.activeElement === document.body) openItem(focusId);
 });
 
@@ -1230,7 +1232,10 @@ function frame() {
   } else {
     // the view eases toward where the visitor wants to look (drag, keys, focus on a frame)
     const k = 1 - Math.exp(-dt * (drag ? 18 : 6));
-    view.yaw += (viewT.yaw - view.yaw) * k; view.pitch += (viewT.pitch - view.pitch) * k; view.vfov += (viewT.vfov - view.vfov) * k;
+    // walking, the head turns as a person's does: eased, and never faster than about 80 degrees a second
+    let dyaw = (viewT.yaw - view.yaw) * k;
+    if (move && !drag) dyaw = THREE.MathUtils.clamp(dyaw, -1.4 * dt, 1.4 * dt);
+    view.yaw += dyaw; view.pitch += (viewT.pitch - view.pitch) * k; view.vfov += (viewT.vfov - view.vfov) * k;
     if (move) stepMove(dt);
     else {
       const p = b2t(def.stations[at].loc);
