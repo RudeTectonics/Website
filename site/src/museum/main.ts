@@ -199,7 +199,7 @@ function loadWalls(room: string): Promise<void> {
   return p;
 }
 const wallTokens = new Map<string, object>();
-/** phones: the pictures of a gallery the visitor has left for another are freed from the GPU. They load again, and are
+/** the pictures of a gallery the visitor has left for another are freed from the GPU. They load again, and are
  *  uploaded before the camera arrives, if the visitor returns. */
 function releaseWalls(room: string) {
   if (!wallsLoaded.has(room)) return;
@@ -361,8 +361,8 @@ async function walk(to: string, opts: WalkOpts = {}) {
   at = lastArrived ?? to;
   pinned.clear();
   busy = false;
-  // a phone keeps the pictures of the gallery it stands in (and all of them in the atrium, which sees into each)
-  if (phone && roomOf(at) !== 'pavilion') for (const r of [...wallsLoaded.keys()]) if (r !== roomOf(at) && r !== 'pavilion') releaseWalls(r);
+  // the pictures of the gallery the visitor stands in are kept (and all of them in the atrium, which sees into each)
+  if (roomOf(at) !== 'pavilion') for (const r of [...wallsLoaded.keys()]) if (r !== roomOf(at) && r !== 'pavilion') releaseWalls(r);
   setPlace(at, false);
   prefetch();
   if (pendingWalk) { const p = pendingWalk; pendingWalk = undefined; walk(p.to, p.opts); return; }
