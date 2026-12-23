@@ -240,7 +240,7 @@ const LINE_VS = /* glsl */`
 attribute vec3 aA; attribute vec3 aB; attribute vec4 aP;   // aP: side, end (0|1), t0, t1
 attribute float aW; attribute float aI;
 uniform float uProg, uWidth, uNear; uniform vec2 uRes;
-varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ;
 void main(){
   float k = clamp((uProg - aP.z) / max(1e-4, aP.w - aP.z), 0.0, 1.0);
   vec3 B = mix(aA, aB, k);
@@ -262,18 +262,23 @@ void main(){
   vec2 sp = atEnd ? sb + un * over : sa - un * over;
   sp += side * (aP.x * uWidth * aW);
   gl_Position = vec4(sp / (uRes * 0.5) * cc.w, cc.z, cc.w);
-  vSide = aP.x; vAlong = atEnd ? len + over : -over; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0); vI = aI;
+  // the ribbon's across and along coordinates are screen-space quantities: carried as value * w with w alongside, so
+  // the fragment can undo the perspective-correct interpolation (a line from beside the eye to the far end of the hall
+  // spans a depth ratio of hundreds, and would otherwise read as all edge, and vanish)
+  vQ = cc.w;
+  vSide = aP.x * cc.w; vAlong = (atEnd ? len + over : -over) * cc.w; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0); vI = aI;
 }`;
 const LINE_FS = /* glsl */`
 uniform float uAlpha; uniform vec3 uInk; uniform float uGlow;
-varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ;
 void main(){
   if (vW <= 0.0) discard;
+  float side = vSide / vQ, along = vAlong / vQ;
   // a technical pen: an even, crisp line of ink (anti-aliased over a pixel), a touch denser where the nib set down
-  float edge = 1.0 - smoothstep(0.5, 1.0, abs(vSide));
-  float pool = 1.0 + 0.25 * (1.0 - smoothstep(0.0, 3.0, abs(vAlong)));
+  float edge = 1.0 - smoothstep(0.5, 1.0, abs(side));
+  float pool = 1.0 + 0.25 * (1.0 - smoothstep(0.0, 3.0, abs(along)));
   // while the film's luminous line is still there, the ink line carries its glow and fades it out
-  float glow = uGlow * (1.0 - smoothstep(0.0, 1.0, abs(vSide))) * 0.6;
+  float glow = uGlow * (1.0 - smoothstep(0.0, 1.0, abs(side))) * 0.6;
   gl_FragColor = vec4(uInk, clamp(edge * pool * vI * uAlpha + glow, 0.0, 1.0));
 }`;
 
@@ -300,7 +305,7 @@ export class Lines {
     this.mat = new THREE.ShaderMaterial({
       vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthTest: false, depthWrite: false,
       side: THREE.DoubleSide,        // a ribbon's winding flips with the line's screen direction
-      uniforms: { uProg: { value: 0 }, uWidth: { value: 1 }, uNear: { value: 0.05 }, uRes: { value: new THREE.Vector2(1, 1) },
+      uniforms: { uProg: { value: 0 }, uWidth: { value: 1 }, uNear: { value: 0.13 }, uRes: { value: new THREE.Vector2(1, 1) },
         uAlpha: { value: 1 }, uInk: { value: new THREE.Color(0x2b2825) }, uGlow: { value: 0 } },
     });
     this.mesh = new THREE.Mesh(g, this.mat);

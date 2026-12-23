@@ -1167,6 +1167,9 @@ function frame() {
   if (phase === 'gate' || phase === 'film') { renderer.setRenderTarget(null); renderer.setClearColor(0, 0); renderer.clear(); return; }
   if (phase === 'line') {
     lineT = frozenT ?? lineT + dt;
+    // the pen finishes its last strokes while the atrium arrives: on a slow connection the drawing waits here, complete,
+    // rather than revealing an empty room (on a normal one the room was ready long before)
+    if (!heroReady && frozenT === undefined && lineT > 10.9) lineT = 10.9;
     lineFrame(lineT);
     targetEV = EXPOSURE.pavilion;
     if (lineT >= LINE_DUR && frozenT === undefined) arrive();
@@ -1354,8 +1357,9 @@ function playFilm() {
 }
 
 /** the film has ended on its line: the museum continues it (the atrium is loaded and on the GPU before this starts) */
+let heroReady = false;           // the atrium's geometry and light are on the GPU
 async function startLine() {
-  await world.roomReady('pavilion').catch(() => undefined);
+  // the drawing begins on the film's last frame at once; only the reveal of the room waits for the room (below)
   calibrateLine();
   phase = 'line';
   lineT = 0;
@@ -1438,6 +1442,7 @@ async function boot() {
   // the works on the walls load room by room, as the room's stations are fetched (see station())
   window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE };
   const hero = { ready: world.roomReady('pavilion') };
+  hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');
   filmCfg = await fetch(FILM + 'film.json').then((r) => r.json()).then((c) => ({ ...filmCfg, ...c, line: { ...filmCfg.line, ...c.line } })).catch(() => filmCfg);
   if (filmCfg.first_frame) v.poster = FILM + filmCfg.first_frame;
