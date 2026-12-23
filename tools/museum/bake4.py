@@ -174,6 +174,10 @@ def join_group(name, objs):
         select_only([o])
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
+        # a bake gathers light along each face's normal: every solid's normals must point out of it (the drum's
+        # ring walls were built facing inward, so their inner faces baked the inside of the wall)
+        if not o.name.startswith("proto_"):
+            bpy.ops.mesh.normals_make_consistent(inside=False)
         if o.name.startswith("proto_"):          # rocks: a cube projection keeps them to a few dozen islands
             bpy.ops.uv.cube_project(cube_size=max(o.dimensions) or 1.0, correct_aspect=True, scale_to_bounds=False)
         else:

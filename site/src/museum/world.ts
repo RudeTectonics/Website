@@ -358,7 +358,8 @@ export class World {
   private async texture(url: string) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' });
+    // glTF texture coordinates start at the image's top-left: the image is uploaded as it is (no flip)
+    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const t = new THREE.Texture(bm as unknown as HTMLImageElement);
     t.colorSpace = THREE.NoColorSpace;
     t.flipY = false;
@@ -444,6 +445,8 @@ export class World {
     });
     const byA = new Map<string, THREE.Matrix4[]>();
     for (const it of this.def.veg.instances) {
+      // phones: the landscape beyond the garden's wall (the heaviest trees) is left out; the garden keeps every plant
+      if (this.opts.small && it.m[7] > 23.5) continue;
       const mb = new THREE.Matrix4().fromArray(it.m).transpose();          // rows were written row by row
       byA.set(it.a, [...(byA.get(it.a) ?? []), B2T.clone().multiply(mb).multiply(T2B)]);
     }

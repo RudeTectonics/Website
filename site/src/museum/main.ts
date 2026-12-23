@@ -79,7 +79,7 @@ try {
 }
 const PR = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, phone ? 1.5 : 2);
 
-const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 300);
+const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.12, 400);      // the body keeps the eye 0.32 m from any wall
 const rts: THREE.WebGLRenderTarget[] = [];
 let compRT: THREE.WebGLRenderTarget;
 const picScene = new THREE.Scene();
@@ -203,7 +203,7 @@ function releaseWalls(room: string) {
 type Room = 'pavilion' | 'architecture' | 'art' | 'vision' | 'garden';
 const placeOf = (r: string): Room => (r === 'gallery' || r === 'drum' ? 'art' : r === 'court' ? 'garden' : (r || 'pavilion') as Room);
 let here0: Room = 'pavilion';            // the place the visitor is in
-const EXPOSURE: Record<string, number> = { pavilion: 0.8, architecture: 0.85, gallery: 0.45, court: 0.35, drum: 0.25, vision: 0.25, exterior: 0.4 };
+const EXPOSURE: Record<string, number> = { pavilion: 0.72, architecture: 0.85, gallery: 0.45, court: 0.35, drum: 0.2, vision: 0.16, exterior: 0.4 };
 let exposureEV = 0.8;
 
 /** a pose from Blender coordinates */
@@ -1389,7 +1389,7 @@ async function boot() {
   addEventListener('resize', resize);
 
   [def, content, exhibits] = await Promise.all(['world/world.json', 'projects.json', 'exhibits.json'].map(async (f) => (await fetch(BASE + f)).json()));
-  world = new World(BASE + 'world/', def as unknown as WorldDef, renderer, { small, reflections: !phone, vegetation: true });
+  world = new World(BASE + 'world/', def as unknown as WorldDef, renderer, { small: small || phone, reflections: !phone, vegetation: true });   // phones: half-size light maps, no reflections
   walker = new Walker(world.grid);
   camera.layers.enable(2);
   sculpture = new Sculpture();
@@ -1436,7 +1436,7 @@ async function boot() {
     labelEls.set(AIR_ID, el);
   }
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE };
   const hero = { ready: world.roomReady('pavilion') };
   const v = $<HTMLVideoElement>('filmv');
   filmCfg = await fetch(FILM + 'film.json').then((r) => r.json()).then((c) => ({ ...filmCfg, ...c, line: { ...filmCfg.line, ...c.line } })).catch(() => filmCfg);

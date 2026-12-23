@@ -10,15 +10,15 @@ import * as THREE from 'three';
 import { AGX, U } from './world';
 
 export const AIR = {
-  centre: [33.0, 1.6, 5.6] as [number, number, number],         // Blender coordinates
-  half: [11.5, 7.2, 1.9] as [number, number, number],
+  centre: [33.0, 1.6, 4.7] as [number, number, number],         // Blender coordinates
+  half: [11.5, 7.2, 1.45] as [number, number, number],
 };
 
 function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 /** the form: a wave over the room's plan, its height and thickness varying, its outline lobed */
 function surface(x: number, y: number) {
-  const z = 5.5 + 0.75 * Math.sin(0.26 * x + 0.6 * Math.sin(0.19 * y + 0.4)) + 0.45 * Math.cos(0.33 * y + 0.12 * x) + 0.25 * Math.sin(0.61 * x - 0.47 * y);
+  const z = AIR.centre[2] + 0.6 * Math.sin(0.26 * x + 0.6 * Math.sin(0.19 * y + 0.4)) + 0.38 * Math.cos(0.33 * y + 0.12 * x) + 0.2 * Math.sin(0.61 * x - 0.47 * y);
   return z;
 }
 function inside(u: number, v: number) {          // u, v in -1..1 across the footprint: a lobed, tapering outline
@@ -31,8 +31,8 @@ export class Sculpture {
   proxy: THREE.Mesh;                              // the invisible volume used to choose it
   constructor() {
     const R = rng(23);
-    // one element: an elongated bipyramid (a crystalline drop), 7 cm across, 15 cm tall
-    const g = new THREE.OctahedronGeometry(0.05, 0);
+    // one element: an elongated bipyramid (a crystalline drop), 9 cm across, 19 cm tall
+    const g = new THREE.OctahedronGeometry(0.06, 0);
     g.scale(0.85, 1.6, 0.85);
     g.computeVertexNormals();
     const mats: THREE.Matrix4[] = [], tints: number[] = [], phases: number[] = [];
@@ -96,7 +96,7 @@ void main(){
   if (dot(N, V) < 0.0) N = -N;
   float F = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
   // pearl, champagne, pale gold, a little silver: one material, tinted per element
-  vec3 pearl = vec3(0.93, 0.92, 0.90), champagne = vec3(0.95, 0.86, 0.72), gold = vec3(0.92, 0.80, 0.55), silver = vec3(0.86, 0.88, 0.92);
+  vec3 pearl = vec3(0.93, 0.90, 0.85), champagne = vec3(0.96, 0.82, 0.60), gold = vec3(0.93, 0.75, 0.43), silver = vec3(0.86, 0.87, 0.90);
   vec3 tint = vTint < 0.4 ? mix(pearl, champagne, vTint / 0.4) : vTint < 0.8 ? mix(champagne, gold, (vTint - 0.4) / 0.4) : mix(gold, silver, (vTint - 0.8) / 0.2);
   // the luminous ceiling above and the white room around, seen in the facets; a sparkle where a facet meets the eye
   vec3 L = normalize(vec3(0.15, 1.0, 0.25));
@@ -105,7 +105,8 @@ void main(){
   float env = mix(0.55, 1.15, 0.5 + 0.5 * N.y);
   // the inner light: a slow swell travelling along the form, never bright
   float glow = 0.28 + 0.22 * (0.5 + 0.5 * sin(uTime * 0.35 - vPhase));
-  vec3 r = tint * (env * 0.9 * (1.0 - F) + glow * 0.9) + vec3(1.0, 0.97, 0.92) * (F * 1.6 + spec);
+  // the installation carries its own light: it reads against the white room at the room's exposure
+  vec3 r = 1.7 * (tint * tint * (env * 0.9 * (1.0 - F) + glow * 1.2) + vec3(1.0, 0.95, 0.86) * (F * 1.3 + spec));
   float a = clamp(0.38 + 0.5 * F + spec * 0.2, 0.0, 0.92);
   vec3 c = uMirror > 0.5 ? r * uExposure : agxDisplay(r * uExposure);
   gl_FragColor = vec4(c, a);

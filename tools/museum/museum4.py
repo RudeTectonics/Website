@@ -1173,8 +1173,8 @@ def frame(fid, cx, cy, cz, w, h, nx, ny, room, depth=0.036, border=0.024, mat_fr
     part(f"{fid}_frame_l", -W / 2 + border / 2, 0, border, H - 2 * border, depth, FRAME_BLACK)
     part(f"{fid}_frame_r", W / 2 - border / 2, 0, border, H - 2 * border, depth, FRAME_BLACK)
     part(f"{fid}_mat", 0, 0, W - 2 * border, H - 2 * border, depth * 0.45, MAT_WHITE)
-    part(f"{fid}_paper", 0, 0, w, h, depth * 0.45 + 0.002, PAPER)
-    d = depth * 0.45 + 0.003
+    part(f"{fid}_paper", 0, 0, w, h, depth * 0.45 + 0.01, PAPER)     # 10 mm proud of the mat: no depth fighting at a distance
+    d = depth * 0.45 + 0.011
 
     def pt(off, zc, dd):
         return [round(cx + r[0] * off + nx * dd, 4), round(cy + r[1] * off + ny * dd, 4), round(cz + zc, 4)]
