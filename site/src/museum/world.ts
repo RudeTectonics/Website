@@ -136,8 +136,10 @@ varying vec2 vUv; varying vec3 vW;
 void main(){
   vec3 d = normalize(vW - uCam);
   float t = 0.5 + 0.5 * d.y;
-  vec3 c = t < 0.62 ? mix(cH, cM, smoothstep(0.5, 0.62, t)) : mix(cM, cZ, (t - 0.62) / 0.38);
-  vec3 r = c * uStrength + vec3(1.0, 0.95, 0.87) * (pow(max(dot(d, sunDir), 0.0), 900.0) * 60.0 + pow(max(dot(d, sunDir), 0.0), 18.0) * 0.35);
+  // a pale haze at the horizon, the blue gathering within a few degrees above it (seen through the glazing and over
+  // the garden wall, the sky reads as sky rather than as a white void); displayed a little below its baking strength
+  vec3 c = t < 0.555 ? mix(cH, cM, smoothstep(0.5, 0.555, t)) : mix(cM, cZ, smoothstep(0.555, 0.86, t));
+  vec3 r = c * uStrength * 0.72 + vec3(1.0, 0.95, 0.87) * (pow(max(dot(d, sunDir), 0.0), 900.0) * 60.0 + pow(max(dot(d, sunDir), 0.0), 18.0) * 0.35);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
     uniforms: {
@@ -304,7 +306,9 @@ export class Grid {
         if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
         const m = yy * W + xx;
         if (closed[m] || !ok(m)) continue;
-        const ng = gs[n] + w * c;
+        // a walk keeps to the middle of a doorway and away from walls: steps with less than a metre of room cost more
+        const [mx, mz] = pos(m), cl = this.clearance(mx, mz);
+        const ng = gs[n] + w * c * (1 + 2.5 * Math.max(0, (0.9 - cl) / 0.9));
         if (ng < gs[m]) { gs[m] = ng; from[m] = n; push(m, ng + hf(m)); }
       }
     }
@@ -319,7 +323,8 @@ export class Grid {
     let i = 0;
     while (i < raw.length - 1) {
       let j = raw.length - 1;
-      while (j > i + 1 && !this.clear(raw[i].x, raw[i].y, raw[j].x, raw[j].y, r * 0.98)) j--;
+      // taut, but with room to spare (0.6 m where the way allows it), so the line does not graze door jambs and corners
+      while (j > i + 1 && !this.clear(raw[i].x, raw[i].y, raw[j].x, raw[j].y, Math.max(r * 0.98, 0.6))) j--;
       out.push(raw[j]);
       i = j;
     }
@@ -351,7 +356,11 @@ export class World {
     private opts: { small: boolean; reflections: boolean; vegetation: boolean }) {
     this.grid = new Grid(def.grid);
     for (const [k, v] of Object.entries(def.room_ids)) this.rooms.set(v, k);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 24), skyMaterial(def));
+    // inside the camera's far plane (400 m), drawn first and without depth, so it is always behind everything
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(240, 48, 24), skyMaterial(def));
+    this.sky.renderOrder = -1000;
+    (this.sky.material as THREE.ShaderMaterial).depthTest = false;
+    this.sky.frustumCulled = false;
     this.sky.frustumCulled = false;
     this.sky.renderOrder = -10;
     this.scene.add(this.sky);

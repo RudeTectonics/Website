@@ -117,10 +117,20 @@ export class Walker {
       const step = Math.min(rem, Math.max(this.speed, 0.04) * dt);
       if (dir.lengthSq() > 1e-8) {
         dir.normalize();
-        const nx = this.pos.x + dir.x * step, nz = this.pos.z + dir.y * step;
-        if (this.grid.clearance(nx, nz) >= RADIUS - 0.04 || this.grid.clearance(nx, nz) >= this.grid.clearance(this.pos.x, this.pos.z)) {
-          this.pos.x = nx; this.pos.z = nz; moved = true;
+        const can = (x: number, z: number) => this.grid.clearance(x, z) >= RADIUS - 0.04 || this.grid.clearance(x, z) >= this.grid.clearance(this.pos.x, this.pos.z);
+        let nx = this.pos.x + dir.x * step, nz = this.pos.z + dir.y * step;
+        if (!can(nx, nz)) {
+          // the look-ahead cut a corner: head for the path's next corner itself, and failing that slide along the edge
+          const q = this.path[Math.min(this.seg + 1, this.path.length - 1)];
+          const d2 = new THREE.Vector2(q.x - this.pos.x, q.y - this.pos.z);
+          if (d2.lengthSq() > 1e-8) { d2.normalize(); nx = this.pos.x + d2.x * step; nz = this.pos.z + d2.y * step; }
+          if (!can(nx, nz)) {
+            if (can(this.pos.x + dir.x * step, this.pos.z)) { nx = this.pos.x + dir.x * step; nz = this.pos.z; }
+            else if (can(this.pos.x, this.pos.z + dir.y * step)) { nx = this.pos.x; nz = this.pos.z + dir.y * step; }
+            else { nx = this.pos.x; nz = this.pos.z; }
+          }
         }
+        if (nx !== this.pos.x || nz !== this.pos.z) { this.pos.x = nx; this.pos.z = nz; moved = true; }
       }
       // advance along the path's corners as they are passed
       const p = this.path;
