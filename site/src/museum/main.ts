@@ -944,13 +944,18 @@ class Audio {
     }
     if (on && phase === 'museum') this.startMuseum(0);
     else if (on && (phase === 'film' || phase === 'line')) {
+      // switched on mid-film or mid-drawing: the score joins where the visit is (at the film's start, its 'playing'
+      // event starts it, in step with the first frame)
       const v = $<HTMLVideoElement>('filmv');
-      this.startIntro(phase === 'film' ? v.currentTime : (filmCfg.duration ?? v.duration ?? 16.4) + Math.max(0, lineT));
+      if (phase === 'line') this.startIntro((filmCfg.duration ?? v.duration ?? 16.4) + Math.max(0, lineT));
+      else if (!v.paused && v.currentTime > 0.05) this.startIntro(v.currentTime);
     }
   }
   /** the score of the opening, from the film's first frame (offset: how far into the film it already is) */
+  private introAsked = false;
   async startIntro(offset = 0) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.introAsked) return;
+    this.introAsked = true;                        // once only, however many callers race here
     const b = await this.buf('score_intro');
     if (!b || this.intro) return;
     const gain = this.ctx.createGain();

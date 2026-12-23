@@ -88,6 +88,47 @@ now.
   - It reads the originals from `private_backup/sketches_orig/`, which is git-ignored and outside `site/public`, so
     the originals are never built or published.
 
+### QA on 23 December 2026
+
+All checks ran headless in Chromium with software WebGL (SwiftShader) unless noted.
+
+- **All 49 frames:**
+  - Each one was hovered (its label appears), with no overlap between label and work in any case.
+  - Selecting walked the visitor to a centred, eye-level view: 2.7–6.3 m away, or 11 m for Javits.
+  - Selecting again opened the record, and Escape closed it.
+  - 48 pass. `arch_e10` is the free slot: it shows a "Reserved" label and has no record, by design.
+- **The Architecture of Air:** hover shows the label with the brief's text, and selecting it walks to its viewing
+  point. The label hangs below the form.
+- **Collision:** keyboard runs into the atrium wall, the gallery glazing, the model table, the hall end wall, the
+  Concepts wall and the drum wall all stop 0.32–0.4 m clear.
+- **Garden:** click-to-walk from the gallery out through the door to the far stepping stones arrives, and so does the
+  compass's Garden.
+- **Phone (iPhone 13 emulation):** tap-to-walk, select, open and close all work, and the label sits below the work.
+- **Opening as a first visitor, with sound:**
+  - Threshold → film → pen drawing → museum.
+  - The film's last frame holds until the drawing takes over, never black.
+  - The audio context is running at arrival, with no page errors.
+- **Not measurable here:**
+  - Frame rate on real GPUs: SwiftShader runs at 3–12 fps.
+  - Listening to the score: the composer judged it from loudness, seam and onset measurements only.
+
+### Known limits (v5)
+
+- **Exterior beyond the garden wall:** baked at 2 px/m and plain (flat lawn, distant rock). The garden itself is
+  detailed.
+- **Shipped light maps:** they use the old log encoding (R0 0.06), deblocked and dithered after the bake. Faint
+  contouring remains on the darkest wall (the graphite end wall). A future bake with R0 0.02 removes it.
+- **Pacing:** the drawing's pacing is tied to the frame clock, and the score to the audio clock. A stall in the film
+  or a slow atrium load can shift the score's arrival chord by a second or so.
+- **MP3 loops:** seamless only in decoders that honour the LAME gapless fields. Ogg is tried first.
+- **Content still to confirm:**
+  - Works 09 and 15 are one composition, with and without a grey wash.
+  - The medium of all paintings needs the owner's confirmation.
+  - The Concepts renders are site-made placeholders.
+  - All curatorial texts are provisional.
+- **Old assets:** `site/public/museum/st/` (v4 station renders) and `site/public/film3/` are no longer loaded. They
+  remain in the repository and are left out of the preview.
+
 ### Rebuilding the museum
 
 ```bash
