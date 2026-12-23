@@ -1,0 +1,29 @@
+{
+ "_note": "The opening film: a 16.4 s re-cut of the owner's black-and-white film (8 shots, straight cuts, edl.json lists them), conformed to 1920x1080 and graded in one monochrome grade, silent (the score is separate). It ends, without a fade, on the luminous line on the paper; first.jpg and last.jpg are its exact first and last frames. The line was measured on the last frame (core of the glow, fitted over 574 rows; tip where the glow falls to half its contrast; horizon at the paper's far edge) and checked by drawing it onto last.jpg.",
+ "sources": {
+  "mp4": "parallax_film.mp4"
+ },
+ "first_frame": "first.jpg",
+ "last_frame": "last.jpg",
+ "duration": 16.375,
+ "frames": 393,
+ "fps": 24,
+ "size": [
+  1920,
+  1080
+ ],
+ "edl": "edl.json",
+ "line": {
+  "_note": "the luminous line in the last frame, as fractions of the frame: it runs up the paper from the bottom edge toward the vanishing point; 'horizon' is the paper's vanishing line",
+  "type": "vertical",
+  "bottom": [
+   0.5093,
+   1.0
+  ],
+  "top": [
+   0.4964,
+   0.463
+  ],
+  "horizon": 0.2933
+ }
+}

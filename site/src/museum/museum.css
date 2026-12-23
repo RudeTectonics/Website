@@ -91,10 +91,16 @@ body.in-project .t-brand { color: var(--bone); }
 
 /* wall labels */
 #labels { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
-.label { position: absolute; left: 0; top: 0; margin: 0; max-width: 210px; font-size: 11px; line-height: 1.45; color: var(--ink-2);
-  opacity: 0; transition: opacity 0.6s var(--ease); }
-.label b { display: block; font: 400 15px/1.2 var(--serif); color: var(--ink); margin-bottom: 3px; letter-spacing: 0.01em; }
+.label { position: absolute; left: 0; top: 0; margin: 0; width: 268px; padding: 13px 16px 14px; font-size: 11px; line-height: 1.5; color: var(--ink-2);
+  background: rgba(249, 247, 242, 0.84); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+  border-left: 1px solid rgba(40, 37, 33, 0.55); box-shadow: 0 10px 30px -18px rgba(20, 18, 16, 0.35);
+  opacity: 0; transition: opacity 0.45s var(--ease); will-change: transform, opacity; }
+.label b { display: block; font: 400 17px/1.22 var(--serif); color: var(--ink); margin: 2px 0 4px; letter-spacing: 0.005em; }
+.label .l-kick { display: block; font-size: 9px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--ink-3); }
+.label .l-desc { display: block; margin-top: 8px; font: italic 300 13px/1.45 var(--serif); color: var(--ink-2); }
+.label .l-more { display: block; margin-top: 9px; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-3); }
 .label.on { opacity: 1; }
+.label.focused { border-left-width: 2px; }
 
 /* compass */
 #compass { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; width: 300px; height: 92px;
@@ -203,7 +209,7 @@ body.textmode { overflow: auto; }
   .i-fold { top: 16px; }
   .i-facts div { grid-template-columns: 1fr; gap: 2px; }
   #sheet { padding: 64px 24px 30px; }
-  .label { max-width: 150px; font-size: 10.5px; }
+  .label { width: 210px; padding: 10px 12px; font-size: 10.5px; } .label b { font-size: 15px; } .label .l-desc { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -220,3 +226,13 @@ body.textmode { overflow: auto; }
 body.in-project #top::before { opacity: 0; }
 @media (max-width: 760px) { #gate-enter { letter-spacing: 0.42em; padding-left: 0.42em; } }
 canvas#gl.looking { cursor: grabbing; }
+
+/* the drafting pen of the opening drawing */
+#pen { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; will-change: transform, opacity; }
+#pen svg { position: absolute; left: -14px; top: -236px; overflow: visible; filter: drop-shadow(5px 9px 5px rgba(20, 18, 16, 0.2)); transition: filter 0.25s, transform 0.25s; }
+#pen.lifted svg { filter: drop-shadow(12px 20px 9px rgba(20, 18, 16, 0.12)); transform: translate(-3px, -6px); }
+body.arrived #pen { display: none; }
+
+/* the floor ring where a click sends the visitor */
+.walk-mark { position: fixed; left: 0; top: 0; z-index: 3; width: 46px; height: 46px; margin: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(30, 28, 26, 0.18); pointer-events: none; opacity: 0; }

@@ -1,5 +1,5 @@
 {
- "note": "The owner's original works, photographed and kept whole (no crop, no retouching; colour converted from Display P3 to sRGB by tools/museum/prepare_artworks.py). Titles, dates and media are left for the owner to fill in: edit 'title', 'date' and 'medium' here, and the gallery labels and texts follow.",
+ "note": "The owner's original works, photographed and kept whole (no crop, no retouching; colour converted from Display P3 to sRGB by tools/museum/prepare_artworks.py). Titles, medium, dimensions and descriptions are PROVISIONAL curatorial content (\"provisional\": true), written from the photographs for the owner to review and edit: change 'title', 'medium', 'dimensions', 'description' and 'date' here, and set 'provisional' to false once a work's details are confirmed. See documentation/museum/curatorial.md.",
  "items": [
   {
    "id": "work_01",
@@ -8,12 +8,15 @@
    "w": 2540,
    "h": 2576,
    "aspect": 0.986,
-   "title": "Untitled",
+   "title": "The Harlequin Apparatus",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Red-and-black diamonds migrate across an impossible machine of cables, gauges and dashed projection lines, as though a harlequin's costume had been taken apart and rebuilt as an engine. Every arrow promises motion, yet the compass, the little propeller and the numbered rule hold the contraption in a state of theatrical calculation.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_02",
@@ -22,12 +25,15 @@
    "w": 2522,
    "h": 2576,
    "aspect": 0.979,
-   "title": "Untitled",
+   "title": "Flight, Pinned and Measured",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "An airship drifts across the upper register, fixed by plumb lines to a row of pins in the manner of an entomologist's specimen, while a striped and checkered machine of portholes and switches anchors the composition below. Lightness and mechanism meet in a single drafted image, a record of how flight might be stopped long enough to be understood.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_03",
@@ -36,12 +42,15 @@
    "w": 2466,
    "h": 2576,
    "aspect": 0.9573,
-   "title": "Untitled",
+   "title": "Section A–A, Unresolved",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Struts, planes and phantom volumes fly apart around a central axis, restrained only by the section arrows marked A that bracket the whole like quotation marks. This is architecture caught at the instant of conception, before structure has decided what it wants to be.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_04",
@@ -50,12 +59,15 @@
    "w": 2554,
    "h": 2576,
    "aspect": 0.9915,
-   "title": "Untitled",
+   "title": "The Moored Tower",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Built up in dense, bleeding black, a sail-backed tower rises beside a low deck of masts and rails, so that the building seems less constructed than moored, waiting on the verge of departure. A loose flock of blotted birds lifts away into open sky, a sudden weightless counterpoint to the heavy verticals.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_05",
@@ -64,12 +76,15 @@
    "w": 2506,
    "h": 2576,
    "aspect": 0.9728,
-   "title": "Untitled",
+   "title": "The House That Holds October",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Rust and wine-dark washes seep from the surrounding trees into the walls themselves, until the angular house, its shed roofs canted toward the sky, appears to have absorbed the autumn that encloses it. A broken stair of black line climbs toward the entrance, where landscape and dwelling are made of one pigment.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_06",
@@ -78,12 +93,15 @@
    "w": 2574,
    "h": 2576,
    "aspect": 0.9992,
-   "title": "Untitled",
+   "title": "A Street Remembered in Amber",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Beneath a heavy masonry arch, a narrow street recedes into amber light, its distant figures reduced to quick upright strokes in the glow. Terracotta washes spill past the linework with the warmth of a recollected afternoon, and the old city reads less as a place than as the residue of one.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_07",
@@ -92,12 +110,15 @@
    "w": 2550,
    "h": 2576,
    "aspect": 0.9899,
-   "title": "Untitled",
+   "title": "A Curved Span in Turquoise and Smoke",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "A ribbon of finely striated structure swings across a haze of smoky grey, pulling wedges, stepped blocks and a sliver of glazed turquoise into its orbit. The composition is at once aerial plan and frozen explosion, recalling the Suprematist dream of building from pure velocity.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_08",
@@ -106,12 +127,15 @@
    "w": 2504,
    "h": 2576,
    "aspect": 0.972,
-   "title": "Untitled",
+   "title": "The Buried Plan",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Cut open like an archaeological trench, the ground reveals a vertical narrative: periscope towers above, a long subterranean hall and a shaft descending to tiny figures below, all set within an earth woven from basket-weave hatching. In a pale clearing near its base lies a fragment of plan in scarlet, the building's origin buried beneath its own foundations.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_09",
@@ -120,12 +144,15 @@
    "w": 2550,
    "h": 2576,
    "aspect": 0.9899,
-   "title": "Untitled",
+   "title": "Roofline, Unclouded",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Beneath an untouched white sky, a crowded skyline of chimneys, spires, ladders and arched lanterns is set down in quick, nervous line over a base of dragged black pigment. Darkness below and openness above divide the canvas into night and morning in a single instant.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_10",
@@ -134,12 +161,15 @@
    "w": 2470,
    "h": 2576,
    "aspect": 0.9589,
-   "title": "Untitled",
+   "title": "Convergence in Ochre and Violet",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Hatched masses interlock at the perimeter as city blocks do in a figure-ground map, while at the center translucent planes of ochre and violet collide, overlap and are pierced by a single falling beam. The pale channels between the fragments carry as much meaning as the forms, carving streets of absence through a dense geometry of arrival.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_11",
@@ -148,12 +178,15 @@
    "w": 2576,
    "h": 2550,
    "aspect": 1.0102,
-   "title": "Untitled",
+   "title": "Rigging for a Cadmium Sky",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "A central mast throws a web of cables and taut membranes across a blaze of cadmium yellow, part tensile canopy, part ship's rigging, anchored to a bare plinth cut by one semicircular void. The violet band beneath cools the heat above, so that the frame seems to hold the light in tension rather than merely stand before it.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_12",
@@ -162,12 +195,15 @@
    "w": 2440,
    "h": 2576,
    "aspect": 0.9472,
-   "title": "Untitled",
+   "title": "Incandescent Threshold",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Two scaffolded masses, rendered in restless, splintered strokes, part to reveal a narrow opening ablaze with orange and saffron, the floor plane rushing toward it in steep perspective. Everything built here exists only to frame this gap; whether fire or dawn lies beyond it is left deliberately unresolved.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_13",
@@ -176,12 +212,15 @@
    "w": 2544,
    "h": 2576,
    "aspect": 0.9876,
-   "title": "Untitled",
+   "title": "A Topography of Breath",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Hundreds of tight contour lines swell and eddy as wood grain does, or elevation on a survey, building a landmass whose shore meets a flat expanse of verdigris sea. Look again and the coastline may be read as a face in profile, its parted lips releasing a single small island like an exhaled breath.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_14",
@@ -190,12 +229,15 @@
    "w": 2576,
    "h": 2574,
    "aspect": 1.0008,
-   "title": "Untitled",
+   "title": "Envelopes of Dusk",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "Curved, net-like shells billow upward from a scored and shadowed base, recalling sails, the bowed envelopes of a contemporary museum and a vessel half-remembered. Mauve pigment trails beneath them as a reflection would on still water, lending the scene the hush of a harbor at nightfall.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_15",
@@ -204,12 +246,15 @@
    "w": 2576,
    "h": 2473,
    "aspect": 1.0416,
-   "title": "Untitled",
+   "title": "Roofline, Before the Storm",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "36 × 36 in",
+   "description": "The chimneys and conical spire of Roofline, Unclouded return beneath a slate-grey wash of weather, now silhouetted by gathering cloud. Read as a pair, the two canvases propose that atmosphere, rather than form, decides the mood of a city.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   },
   {
    "id": "work_16",
@@ -218,12 +263,15 @@
    "w": 1242,
    "h": 1504,
    "aspect": 0.8258,
-   "title": "Untitled",
+   "title": "The Persistence of the Gaze",
    "artist": "",
    "date": "",
-   "medium": "",
+   "medium": "Acrylic on canvas",
+   "dimensions": "8 × 10 ft",
+   "description": "A monumental homage to Salvador Dalí: the face, modeled in silvery greys, tilts out of the frame with eyes wide in theatrical alarm, while one waxed moustache tip sweeps across smoldering crimson like a single stroke of calligraphy. At eight by ten feet the portrait turns into a surreal landscape in its own right, where a famous face gives way to scale, gesture and dream.",
    "credit": "",
-   "placeholder": false
+   "placeholder": false,
+   "provisional": true
   }
  ]
 }

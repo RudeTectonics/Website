@@ -256,7 +256,7 @@ void main(){
   float len = length(dir);
   vec2 un = len > 0.001 ? dir / len : vec2(1.0, 0.0);
   vec2 side = vec2(-un.y, un.x);
-  float over = k > 0.999 ? 4.0 + 10.0 * aW * aI : 0.0;        // an architect's overshoot at finished ends, by weight
+  float over = k > 0.999 ? 2.0 + 5.0 * aW * aI : 0.0;         // a draughtsman's slight overshoot at finished ends, by weight
   bool atEnd = aP.y > 0.5;
   vec4 cc = atEnd ? cb : ca;
   vec2 sp = atEnd ? sb + un * over : sa - un * over;
@@ -265,16 +265,16 @@ void main(){
   vSide = aP.x; vAlong = atEnd ? len + over : -over; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0); vI = aI;
 }`;
 const LINE_FS = /* glsl */`
-uniform float uAlpha; uniform vec3 uInk;
+uniform float uAlpha; uniform vec3 uInk; uniform float uGlow;
 varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI;
-float h(float x){ return fract(sin(x * 12.9898) * 43758.5453); }
 void main(){
   if (vW <= 0.0) discard;
-  float edge = 1.0 - smoothstep(0.35, 1.0, abs(vSide));
-  float grain = 0.72 + 0.28 * h(floor(vAlong * 0.7) + floor(vSide * 2.0) * 7.0);
-  // pressure: a stroke is darker where it starts and lightens along its run
-  float press = mix(1.0, 0.72, smoothstep(0.0, 1.0, vAlong / max(40.0, vLen)));
-  gl_FragColor = vec4(uInk, edge * grain * press * vI * uAlpha);
+  // a technical pen: an even, crisp line of ink (anti-aliased over a pixel), a touch denser where the nib set down
+  float edge = 1.0 - smoothstep(0.5, 1.0, abs(vSide));
+  float pool = 1.0 + 0.25 * (1.0 - smoothstep(0.0, 3.0, abs(vAlong)));
+  // while the film's luminous line is still there, the ink line carries its glow and fades it out
+  float glow = uGlow * (1.0 - smoothstep(0.0, 1.0, abs(vSide))) * 0.6;
+  gl_FragColor = vec4(uInk, clamp(edge * pool * vI * uAlpha + glow, 0.0, 1.0));
 }`;
 
 export class Lines {
@@ -301,7 +301,7 @@ export class Lines {
       vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthTest: false, depthWrite: false,
       side: THREE.DoubleSide,        // a ribbon's winding flips with the line's screen direction
       uniforms: { uProg: { value: 0 }, uWidth: { value: 1 }, uNear: { value: 0.05 }, uRes: { value: new THREE.Vector2(1, 1) },
-        uAlpha: { value: 1 }, uInk: { value: new THREE.Color(0x2b2825) } },
+        uAlpha: { value: 1 }, uInk: { value: new THREE.Color(0x2b2825) }, uGlow: { value: 0 } },
     });
     this.mesh = new THREE.Mesh(g, this.mat);
     this.mesh.frustumCulled = false;

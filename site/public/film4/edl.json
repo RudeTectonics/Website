@@ -1,0 +1,225 @@
+{
+ "_note": "Cut list of the opening film (film4/parallax_film.mp4). 24 fps, picture only (no audio track). Every cut is a straight cut on a frame boundary: record_in_s = record_in_frame / 24 exactly; record_out is exclusive (it is the next shot's first frame). Source frames are 0-based at 24 fps, both ends inclusive. Each shot starts at least 2 frames after a cut in the source and ends at least 2 frames before the next one; the grid shot samples no later than source position 492.6 (the strobing begins at frame 495); the last shot starts 2 frames after the pencil has left the frame (last trace in frame 623) and ends on source frame 641, untouched, the last frame before the luminous rods enter (frame 642). Slow-motion shots sample the source at the listed speed, between source_positions_first_last. source_in_s / source_out_s are the start of the first and the end of the last source frame (out = (frame + 1) / 24).",
+ "fps": 24,
+ "frames": 393,
+ "duration_s": 16.375,
+ "size": [
+  1920,
+  1080
+ ],
+ "sources": {
+  "F30.mp4": "the owner's 30 s black-and-white film (identical video stream to site/public/film3/parallax_film.mp4)"
+ },
+ "cuts_s": [
+  3.5,
+  6.833333,
+  9.083333,
+  11.041667,
+  12.75,
+  14.75,
+  15.5
+ ],
+ "cuts_frame": [
+  84,
+  164,
+  218,
+  265,
+  306,
+  354,
+  372
+ ],
+ "shots": [
+  {
+   "shot": 1,
+   "id": "sky",
+   "record_in_s": 0.0,
+   "record_out_s": 3.5,
+   "duration_s": 3.5,
+   "record_in_frame": 0,
+   "record_out_frame_exclusive": 84,
+   "frames": 84,
+   "record_in_tc": "00:00:00:00",
+   "record_out_tc": "00:00:03:12",
+   "source": "F30.mp4",
+   "source_in_s": 0.0,
+   "source_out_s": 3.5,
+   "source_in_frame": 0,
+   "source_out_frame_inclusive": 83,
+   "speed": 1.0,
+   "retime": "none (real time)",
+   "source_positions_first_last": [
+    0.0,
+    83.0
+   ],
+   "description": "The city: points of light resolve, as focus pulls, into the skyline at dusk."
+  },
+  {
+   "shot": 2,
+   "id": "win",
+   "record_in_s": 3.5,
+   "record_out_s": 6.833333,
+   "duration_s": 3.333333,
+   "record_in_frame": 84,
+   "record_out_frame_exclusive": 164,
+   "frames": 80,
+   "record_in_tc": "00:00:03:12",
+   "record_out_tc": "00:00:06:20",
+   "source": "F30.mp4",
+   "source_in_s": 7.75,
+   "source_out_s": 11.083333,
+   "source_in_frame": 186,
+   "source_out_frame_inclusive": 265,
+   "speed": 1.0,
+   "retime": "none (real time)",
+   "source_positions_first_last": [
+    186.0,
+    265.0
+   ],
+   "description": "The architect: from his shoulder, the camera pulls back to his silhouette at the glass, the lamp and the drafting table."
+  },
+  {
+   "shot": 3,
+   "id": "low",
+   "record_in_s": 6.833333,
+   "record_out_s": 9.083333,
+   "duration_s": 2.25,
+   "record_in_frame": 164,
+   "record_out_frame_exclusive": 218,
+   "frames": 54,
+   "record_in_tc": "00:00:06:20",
+   "record_out_tc": "00:00:09:02",
+   "source": "F30.mp4",
+   "source_in_s": 14.625,
+   "source_out_s": 16.458333,
+   "source_in_frame": 351,
+   "source_out_frame_inclusive": 394,
+   "speed": 0.8,
+   "retime": "0.8x slow motion, motion-compensated interpolation (ffmpeg minterpolate mci/aobmc/bidir) anchored on the shot's first frame",
+   "source_positions_first_last": [
+    351.0,
+    393.4
+   ],
+   "description": "Low across the drafting table, the city behind the pencils; a hand enters and begins to draw."
+  },
+  {
+   "shot": 4,
+   "id": "top",
+   "record_in_s": 9.083333,
+   "record_out_s": 11.041667,
+   "duration_s": 1.958333,
+   "record_in_frame": 218,
+   "record_out_frame_exclusive": 265,
+   "frames": 47,
+   "record_in_tc": "00:00:09:02",
+   "record_out_tc": "00:00:11:01",
+   "source": "F30.mp4",
+   "source_in_s": 12.875,
+   "source_out_s": 14.458333,
+   "source_in_frame": 309,
+   "source_out_frame_inclusive": 346,
+   "speed": 0.8,
+   "retime": "0.8x slow motion, motion-compensated interpolation (ffmpeg minterpolate mci/aobmc/bidir) anchored on the shot's first frame",
+   "source_positions_first_last": [
+    309.0,
+    345.8
+   ],
+   "description": "Overhead: the hand draws along the rule across a dense plan."
+  },
+  {
+   "shot": 5,
+   "id": "spread",
+   "record_in_s": 11.041667,
+   "record_out_s": 12.75,
+   "duration_s": 1.708333,
+   "record_in_frame": 265,
+   "record_out_frame_exclusive": 306,
+   "frames": 41,
+   "record_in_tc": "00:00:11:01",
+   "record_out_tc": "00:00:12:18",
+   "source": "F30.mp4",
+   "source_in_s": 16.625,
+   "source_out_s": 18.0,
+   "source_in_frame": 399,
+   "source_out_frame_inclusive": 431,
+   "speed": 0.8,
+   "retime": "0.8x slow motion, motion-compensated interpolation (ffmpeg minterpolate mci/aobmc/bidir) anchored on the shot's first frame",
+   "source_positions_first_last": [
+    399.0,
+    431.0
+   ],
+   "description": "The plan comes alive: luminous lines spread across the drawing past the dark sleeve."
+  },
+  {
+   "shot": 6,
+   "id": "handl",
+   "record_in_s": 12.75,
+   "record_out_s": 14.75,
+   "duration_s": 2.0,
+   "record_in_frame": 306,
+   "record_out_frame_exclusive": 354,
+   "frames": 48,
+   "record_in_tc": "00:00:12:18",
+   "record_out_tc": "00:00:14:18",
+   "source": "F30.mp4",
+   "source_in_s": 18.166667,
+   "source_out_s": 19.791667,
+   "source_in_frame": 436,
+   "source_out_frame_inclusive": 474,
+   "speed": 0.8,
+   "retime": "0.8x slow motion, motion-compensated interpolation (ffmpeg minterpolate mci/aobmc/bidir) anchored on the shot's first frame",
+   "source_positions_first_last": [
+    436.0,
+    473.6
+   ],
+   "description": "At the nib: the hand draws and the luminous lines multiply and rise off the paper."
+  },
+  {
+   "shot": 7,
+   "id": "grid",
+   "record_in_s": 14.75,
+   "record_out_s": 15.5,
+   "duration_s": 0.75,
+   "record_in_frame": 354,
+   "record_out_frame_exclusive": 372,
+   "frames": 18,
+   "record_in_tc": "00:00:14:18",
+   "record_out_tc": "00:00:15:12",
+   "source": "F30.mp4",
+   "source_in_s": 19.958333,
+   "source_out_s": 20.583333,
+   "source_in_frame": 479,
+   "source_out_frame_inclusive": 493,
+   "speed": 0.8,
+   "retime": "0.8x slow motion, motion-compensated interpolation (ffmpeg minterpolate mci/aobmc/bidir) anchored on the shot's first frame",
+   "source_positions_first_last": [
+    479.0,
+    492.6
+   ],
+   "description": "The lines stand up as space: luminous rods rise from the floor grid of the dark studio."
+  },
+  {
+   "shot": 8,
+   "id": "line",
+   "record_in_s": 15.5,
+   "record_out_s": 16.375,
+   "duration_s": 0.875,
+   "record_in_frame": 372,
+   "record_out_frame_exclusive": 393,
+   "frames": 21,
+   "record_in_tc": "00:00:15:12",
+   "record_out_tc": "00:00:16:09",
+   "source": "F30.mp4",
+   "source_in_s": 26.041667,
+   "source_out_s": 26.75,
+   "source_in_frame": 625,
+   "source_out_frame_inclusive": 641,
+   "speed": 0.8,
+   "retime": "0.8x slow motion, motion-compensated interpolation (ffmpeg minterpolate mci/aobmc/bidir) anchored so the last frame is the untouched source frame 641",
+   "source_positions_first_last": [
+    625.0,
+    641.0
+   ],
+   "description": "The line: one luminous line on the paper, running to the vanishing point. The website continues it."
+  }
+ ]
+}

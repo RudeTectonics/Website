@@ -1,0 +1,502 @@
+/**
+ * The museum as real geometry (23 December 2026): the rooms exported from the Blender scene (tools/museum/bake4.py)
+ * with their light and materials baked in Cycles, so a visitor can walk anywhere, stop in front of any work and look
+ * at it from any angle, with nothing stretched or swapped as they move.
+ *
+ * Every surface shows its baked radiance (log-encoded in 8-bit textures), tone-mapped here with AgX as Blender does,
+ * at an exposure that follows the room the visitor is in. The polished floors and the pools add a planar reflection,
+ * the glass a faint sky sheen, the vegetation its own real-time light with a little wind. A collision grid (clearance
+ * to the nearest wall, floor height, room) keeps the visitor on the floors and finds paths around obstacles.
+ * Coordinates: Blender (x, y, z) = three.js (x, z, -y).
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { FrameDef, StationDef } from './engine';
+
+export interface WorldDef {
+  version: number;
+  encode: { r0: number; rmax: number };
+  groups: { name: string; meshes: string[]; res: number; lightmap: string; lightmap_small: string; room: number }[];
+  frames: FrameDef[];
+  lines: (number | string)[][];
+  sun_dir: number[];
+  spawn: StationDef;
+  stations: Record<string, StationDef>;
+  room_ids: Record<string, number>;
+  room_boxes: Record<string, number[]>;
+  line_cams: Record<string, { loc: number[]; target: number[]; vfov: number }>;
+  sky: { strength: number; horizon: number[]; mid: number[]; zenith: number[] };
+  signs: Record<string, number[]>;
+  luminous: { colour: number[]; strength: number };
+  veg: { file: string; instances: { a: string; m: number[] }[] };
+  grid: { file: string; cell: number; x0: number; y0: number; w: number; h: number };
+}
+
+// AgX (Blender's default view transform), with its "Medium High Contrast" look approximated by a gentle contrast
+// curve about mid grey. Input: linear scene radiance times exposure; output: display values.
+export const AGX = /* glsl */`
+vec3 agxContrast(vec3 x){ vec3 x2 = x * x; vec3 x4 = x2 * x2;
+  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
+vec3 agxDisplay(vec3 v){
+  const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772,
+    0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+  const mat3 mi = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417,
+    -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+  const float lo = -12.47393, hi = 4.026069;
+  v = m * max(v, vec3(1e-10));
+  v = clamp(log2(v), lo, hi);
+  v = (v - lo) / (hi - lo);
+  v = agxContrast(v);
+  v = mi * v;
+  // the look: a little more contrast around mid grey (Blender's "Medium High Contrast")
+  v = clamp(v, 0.0, 1.0);
+  v = mix(v, v * v * (3.0 - 2.0 * v), 0.22);
+  return v;
+}`;
+
+/** uniforms shared by every world material */
+export const U = {
+  uExposure: { value: 1.0 },
+  uMirror: { value: 0.0 },        // 1 while drawing the reflection: linear output, nothing below the floor
+  uTime: { value: 0.0 },
+  uRefl: { value: null as THREE.Texture | null },
+  uRes: { value: new THREE.Vector2(1, 1) },
+  uHasRefl: { value: 0.0 },
+  uCam: { value: new THREE.Vector3() },
+};
+
+const VS = /* glsl */`
+varying vec2 vUv; varying vec3 vW;
+void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+
+function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number) {
+  return new THREE.ShaderMaterial({
+    vertexShader: VS,
+    fragmentShader: AGX + /* glsl */`
+uniform sampler2D lm; uniform float uLogMax, uR0, uFloor; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
+uniform vec2 uRes; uniform vec3 uCam;
+varying vec2 vUv; varying vec3 vW;
+void main(){
+  if (uMirror > 0.5 && vW.y < -0.02) discard;
+  vec3 v = texture2D(lm, vUv).rgb;
+  vec3 r = uR0 * (exp2(v * uLogMax) - 1.0);
+  if (uFloor > 0.0 && uHasRefl > 0.5 && uMirror < 0.5) {
+    // a satin reflection: fresnel by the angle of view, blurred as the floor's roughness blurs it
+    vec3 V = normalize(uCam - vW);
+    float c = clamp(V.y, 0.0, 1.0);
+    float F = 0.035 + 0.965 * pow(1.0 - c, 5.0);
+    vec2 s = gl_FragCoord.xy / uRes;
+    vec3 refl = textureLod(uRefl, vec2(s.x, s.y), 2.2 + 1.5 * (1.0 - uFloor)).rgb;
+    r = r * (1.0 - F * 0.6) + refl * F * uFloor;
+  }
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+}`,
+    uniforms: { lm: { value: lm }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, ...U },
+    side: THREE.DoubleSide,
+  });
+}
+
+/** moss, mounds and rocks: their light baked into the vertices, log-encoded like the light maps */
+function vertexLitMaterial(enc: WorldDef['encode']) {
+  return new THREE.ShaderMaterial({
+    vertexShader: /* glsl */`
+varying vec3 vCol; varying vec3 vW;
+void main(){
+#if defined(USE_COLOR_ALPHA)
+  vCol = color.rgb;
+#elif defined(USE_COLOR)
+  vCol = color;
+#else
+  vCol = vec3(0.3);
+#endif
+  vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: AGX + /* glsl */`
+uniform float uLogMax, uR0, uExposure, uMirror; varying vec3 vCol; varying vec3 vW;
+void main(){
+  if (uMirror > 0.5 && vW.y < -0.02) discard;
+  vec3 r = uR0 * (exp2(vCol * uLogMax) - 1.0);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+}`,
+    uniforms: { uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, ...U },
+    vertexColors: true, side: THREE.DoubleSide,
+  });
+}
+
+function skyMaterial(def: WorldDef) {
+  const s = def.sky, sun = new THREE.Vector3(def.sun_dir[0], def.sun_dir[2], -def.sun_dir[1]).normalize().negate();
+  return new THREE.ShaderMaterial({
+    vertexShader: VS,
+    fragmentShader: AGX + /* glsl */`
+uniform vec3 cH, cM, cZ, sunDir; uniform float uStrength, uExposure, uMirror; uniform vec3 uCam;
+varying vec2 vUv; varying vec3 vW;
+void main(){
+  vec3 d = normalize(vW - uCam);
+  float t = 0.5 + 0.5 * d.y;
+  vec3 c = t < 0.62 ? mix(cH, cM, smoothstep(0.5, 0.62, t)) : mix(cM, cZ, (t - 0.62) / 0.38);
+  vec3 r = c * uStrength + vec3(1.0, 0.95, 0.87) * (pow(max(dot(d, sunDir), 0.0), 900.0) * 60.0 + pow(max(dot(d, sunDir), 0.0), 18.0) * 0.35);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+}`,
+    uniforms: {
+      cH: { value: new THREE.Vector3(...s.horizon) }, cM: { value: new THREE.Vector3(...s.mid) }, cZ: { value: new THREE.Vector3(...s.zenith) },
+      sunDir: { value: sun }, uStrength: { value: s.strength }, ...U,
+    },
+    side: THREE.DoubleSide, depthWrite: false,     // double: the mirrored pass flips every winding
+  });
+}
+
+function glassMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: VS,
+    fragmentShader: AGX + /* glsl */`
+uniform float uExposure, uMirror; uniform vec3 uCam; varying vec2 vUv; varying vec3 vW;
+void main(){
+  vec3 V = normalize(uCam - vW);
+  float F = 0.04 + 0.96 * pow(1.0 - abs(dot(V, normalize(cross(dFdx(vW), dFdy(vW))))), 5.0);
+  vec3 r = vec3(0.86, 0.9, 0.95) * 1.2;
+  vec3 c = uMirror > 0.5 ? r * uExposure : agxDisplay(r * uExposure);
+  gl_FragColor = vec4(c, 0.035 + 0.55 * F);
+}`,
+    uniforms: { ...U }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+}
+
+function waterMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: VS,
+    fragmentShader: AGX + /* glsl */`
+uniform float uExposure, uMirror, uTime, uHasRefl; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam;
+varying vec2 vUv; varying vec3 vW;
+void main(){
+  vec3 V = normalize(uCam - vW);
+  float F = 0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
+  vec2 s = gl_FragCoord.xy / uRes;
+  vec2 rip = vec2(sin(vW.x * 3.1 + uTime * 0.9) + sin(vW.z * 4.3 - uTime * 0.7), cos(vW.x * 2.7 - uTime * 0.8)) * 0.0025;
+  vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + rip, 0.6).rgb : vec3(0.7, 0.78, 0.9);
+  vec3 r = vec3(0.012, 0.016, 0.015) + refl * max(F, 0.18);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+}`,
+    uniforms: { ...U },
+  });
+}
+
+function emissiveMaterial(col: number[], strength: number) {
+  return new THREE.ShaderMaterial({
+    vertexShader: VS,
+    fragmentShader: AGX + /* glsl */`
+uniform vec3 uCol; uniform float uExposure, uMirror; varying vec2 vUv; varying vec3 vW;
+void main(){ vec3 r = uCol; gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0); }`,
+    uniforms: { uCol: { value: new THREE.Vector3(col[0] * strength, col[1] * strength, col[2] * strength) }, ...U },
+    side: THREE.DoubleSide,
+  });
+}
+
+/** standard (lit) materials of the plants: their output goes through the same exposure and AgX, and they sway */
+function patchPlant(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uExposure = U.uExposure; sh.uniforms.uMirror = U.uMirror; sh.uniforms.uTime = U.uTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */`
+#include <begin_vertex>
+{
+  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+  float h = max(0.0, transformed.y);
+  float k = 0.012 * h * h / (1.0 + 0.08 * h * h);
+  transformed.x += k * sin(uTime * 1.1 + wp.x * 0.35 + wp.z * 0.21);
+  transformed.z += k * 0.7 * cos(uTime * 0.9 + wp.x * 0.27);
+}`);
+    sh.fragmentShader = 'uniform float uExposure, uMirror;\n' + AGX + '\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
+      'gl_FragColor.rgb = uMirror > 0.5 ? gl_FragColor.rgb * uExposure : agxDisplay(gl_FragColor.rgb * uExposure);');
+  };
+  m.needsUpdate = true;
+}
+
+// ------------------------------------------------------------------------------------------------ the collision grid
+
+export class Grid {
+  data!: Uint8ClampedArray;
+  constructor(readonly d: WorldDef['grid']) {}
+  async load(url: string) {
+    const r = await fetch(url);
+    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(bm.width, bm.height);
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(bm, 0, 0);
+    this.data = g.getImageData(0, 0, bm.width, bm.height).data;
+    bm.close();
+  }
+  /** index of the cell under a three.js point (x, -z are Blender x, y) */
+  idx(x: number, z: number) {
+    const i = Math.floor((x - this.d.x0) / this.d.cell), j = Math.floor((-z - this.d.y0) / this.d.cell);
+    if (i < 0 || j < 0 || i >= this.d.w || j >= this.d.h) return -1;
+    return ((this.d.h - 1 - j) * this.d.w + i) * 4;
+  }
+  clearance(x: number, z: number) { const k = this.idx(x, z); return k < 0 ? 0 : this.data[k] * 0.02; }
+  floor(x: number, z: number) { const k = this.idx(x, z); return k < 0 || !this.data[k + 1] ? 0 : this.data[k + 1] / 255 - 0.3; }
+  room(x: number, z: number) { const k = this.idx(x, z); return k < 0 ? 0 : this.data[k + 2]; }
+
+  /** smooth floor height (bilinear over the cells that are floor) */
+  floorAt(x: number, z: number) {
+    const c = this.d.cell;
+    let s = 0, n = 0;
+    for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+      const k = this.idx(x + dx * c, z + dz * c);
+      if (k >= 0 && this.data[k + 1]) { s += this.data[k + 1] / 255 - 0.3; n++; }
+    }
+    return n ? s / n : 0;
+  }
+
+  /** a straight walk from a to b keeps at least r from every wall */
+  clear(ax: number, az: number, bx: number, bz: number, r: number) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / (this.d.cell * 0.7)));
+    for (let k = 0; k <= n; k++) { const t = k / n; if (this.clearance(ax + (bx - ax) * t, az + (bz - az) * t) < r) return false; }
+    return true;
+  }
+
+  /** the nearest point to (x, z) with clearance >= r, searching outward (null if none within maxR) */
+  nearestFree(x: number, z: number, r: number, maxR = 6) {
+    if (this.clearance(x, z) >= r) return { x, z };
+    const c = this.d.cell;
+    for (let rad = c; rad <= maxR; rad += c) {
+      const n = Math.max(8, Math.round((2 * Math.PI * rad) / c));
+      let best: { x: number; z: number } | null = null, bd = 1e9;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2, px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
+        if (this.clearance(px, pz) >= r) { const d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = { x: px, z: pz }; } }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  /** A* on a 0.2 m lattice over the cells with clearance >= r, then pulled taut by line of sight */
+  path(ax: number, az: number, bx: number, bz: number, r: number): THREE.Vector2[] | null {
+    const S = 2;                                   // lattice step in cells
+    const c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
+    const toN = (x: number, z: number) => { const i = Math.round((x - this.d.x0) / c), j = Math.round((-z - this.d.y0) / c); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
+    const pos = (n: number) => [this.d.x0 + (n % W) * c, -(this.d.y0 + Math.floor(n / W) * c)];
+    const ok = (n: number) => { const [x, z] = pos(n); return this.clearance(x, z) >= r; };
+    let s = toN(ax, az), g = toN(bx, bz);
+    if (s < 0 || g < 0) return null;
+    if (!ok(g)) return null;
+    if (!ok(s)) {                                  // standing a little too close to something: start from the nearest free node
+      const f = this.nearestFree(ax, az, r, 1.5); if (!f) return null; s = toN(f.x, f.z);
+    }
+    const gs = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), closed = new Uint8Array(W * H);
+    const heap: [number, number][] = [];
+    const push = (n: number, f: number) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], end = heap.pop()!; if (heap.length) { heap[0] = end; let i = 0; for (;;) { const l = 2 * i + 1, rr = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const gx = g % W, gy = Math.floor(g / W);
+    const hf = (n: number) => { const dx = Math.abs((n % W) - gx), dy = Math.abs(Math.floor(n / W) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * c; };
+    gs[s] = 0; push(s, hf(s));
+    const nb = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+    let found = false, iter = 0;
+    while (heap.length && iter++ < 400000) {
+      const [, n] = pop();
+      if (closed[n]) continue;
+      closed[n] = 1;
+      if (n === g) { found = true; break; }
+      const x = n % W, y = Math.floor(n / W);
+      for (const [dx, dy, w] of nb) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const m = yy * W + xx;
+        if (closed[m] || !ok(m)) continue;
+        const ng = gs[n] + w * c;
+        if (ng < gs[m]) { gs[m] = ng; from[m] = n; push(m, ng + hf(m)); }
+      }
+    }
+    if (!found) return null;
+    const raw: THREE.Vector2[] = [];
+    for (let n = g; n >= 0; n = from[n]) { const [x, z] = pos(n); raw.push(new THREE.Vector2(x, z)); if (n === s) break; }
+    raw.reverse();
+    raw[0] = new THREE.Vector2(ax, az);
+    raw[raw.length - 1] = new THREE.Vector2(bx, bz);
+    // pull taut: from each kept point, jump to the farthest point still in plain sight
+    const out = [raw[0]];
+    let i = 0;
+    while (i < raw.length - 1) {
+      let j = raw.length - 1;
+      while (j > i + 1 && !this.clear(raw[i].x, raw[i].y, raw[j].x, raw[j].y, r * 0.98)) j--;
+      out.push(raw[j]);
+      i = j;
+    }
+    return out;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ the world
+
+const B2T = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);   // Blender -> three.js
+const T2B = B2T.clone().invert();
+
+export class World {
+  scene = new THREE.Scene();
+  grid: Grid;
+  sky: THREE.Mesh;
+  ready: Promise<void>;
+  loaded = 0;                                  // light maps on the GPU
+  total = 1;
+  private mirrorRT?: THREE.WebGLRenderTarget;
+  private mirrorCam = new THREE.PerspectiveCamera();
+  private floors: THREE.Object3D[] = [];
+  readonly rooms = new Map<number, string>();
+  private roomJobs = new Map<string, Promise<void>>();
+  /** resolves when a group's light map is on the GPU */
+  roomReady(name: string) { return this.roomJobs.get(name) ?? this.ready; }
+
+  constructor(private base: string, readonly def: WorldDef, private renderer: THREE.WebGLRenderer,
+    private opts: { small: boolean; reflections: boolean; vegetation: boolean }) {
+    this.grid = new Grid(def.grid);
+    for (const [k, v] of Object.entries(def.room_ids)) this.rooms.set(v, k);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 24), skyMaterial(def));
+    this.sky.frustumCulled = false;
+    this.sky.renderOrder = -10;
+    this.scene.add(this.sky);
+    this.ready = this.load();
+  }
+
+  private async texture(url: string) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' });
+    const t = new THREE.Texture(bm as unknown as HTMLImageElement);
+    t.colorSpace = THREE.NoColorSpace;
+    t.flipY = false;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    t.onUpdate = () => bm.close();
+    t.needsUpdate = true;
+    return t;
+  }
+
+  private async load() {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const [glb] = await Promise.all([loader.loadAsync(this.base + 'museum.glb'), this.grid.load(this.base + this.def.grid.file)]);
+    // the model keeps its own hierarchy: the compressed meshes carry their de-quantising transforms on their nodes
+    this.scene.add(glb.scene);
+    glb.scene.updateMatrixWorld(true);
+    const find = (name: string) => {
+      const out: THREE.Mesh[] = [];
+      glb.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && (o.name === name || o.name.startsWith(name + '_') || o.parent?.name === name)) out.push(o as THREE.Mesh); });
+      return out;
+    };
+    const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    black.needsUpdate = true;
+    // the rooms first in the order a visitor meets them; each shows as soon as its light map is on the GPU
+    const order = ['pavilion', 'architecture', 'gallery', 'court', 'vision', 'drum', 'exterior'];
+    const groups = [...this.def.groups].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    this.total = groups.length;
+    const jobs: Promise<void>[] = [];
+    for (const g of groups) {
+      const meshes = g.meshes.flatMap((n) => find(n).map((m) => ({ m, floor: n.startsWith('F_') })));
+      const mats = meshes.map(({ m, floor }) => {
+        const mat = lmMaterial(black, this.def.encode, floor ? (g.name === 'architecture' ? 0.55 : 1.0) : 0);
+        m.material = mat;
+        m.frustumCulled = true;
+        if (floor) { m.layers.set(2); this.floors.push(m); }
+        m.visible = false;
+        return mat;
+      });
+      const job = this.texture(this.base + (this.opts.small ? g.lightmap_small : g.lightmap)).then((t) => {
+        for (const mat of mats) mat.uniforms.lm.value = t;
+        try { this.renderer.initTexture(t); } catch { /* uploaded at first sight */ }
+        for (const { m } of meshes) m.visible = true;
+        this.loaded++;
+      }).catch((e) => { console.warn('[world] light map', g.name, e); for (const { m } of meshes) m.visible = true; this.loaded++; });
+      this.roomJobs.set(g.name, job);
+      jobs.push(job);
+    }
+    const vmat = vertexLitMaterial(this.def.encode);
+    for (const o of (this.def as WorldDef & { organic?: { mesh: string }[] }).organic ?? []) for (const m of find(o.mesh)) m.material = vmat;
+    for (const m of find('glass')) { m.material = glassMaterial(); m.renderOrder = 5; m.layers.set(2); }
+    for (const m of find('water')) { m.material = waterMaterial(); m.layers.set(2); this.floors.push(m); }
+    for (const m of find('luminous')) m.material = emissiveMaterial(this.def.luminous.colour, this.def.luminous.strength);
+    if (this.opts.vegetation) jobs.push(this.loadVegetation().catch((e) => console.warn('[world] vegetation', e)));
+    await Promise.all(jobs);
+  }
+
+  private async loadVegetation() {
+    const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.95, 0.87), 7.0);
+    sun.position.set(-this.def.sun_dir[0], -this.def.sun_dir[2], this.def.sun_dir[1]).multiplyScalar(100);
+    const hemi = new THREE.HemisphereLight(new THREE.Color(0.74, 0.8, 0.92), new THREE.Color(0.32, 0.31, 0.26), 3.2);
+    this.scene.add(sun, sun.target, hemi);
+    const glb = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(this.base + this.def.veg.file);
+    glb.scene.updateMatrixWorld(true);
+    const protos = new Map<string, THREE.Mesh[]>();
+    glb.scene.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      let p: THREE.Object3D | null = o;
+      while (p && !p.name.startsWith('V_')) p = p.parent;
+      if (!p) return;
+      const a = p.name.slice(2).replace(/\.\d+$/, '');
+      const m = o as THREE.Mesh;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mm of mats) {
+        const sm = mm as THREE.MeshStandardMaterial;
+        sm.side = THREE.DoubleSide;
+        if (sm.transparent || sm.alphaTest > 0 || sm.map?.format === THREE.RGBAFormat) { sm.transparent = false; sm.alphaTest = Math.max(sm.alphaTest, 0.45); }
+        sm.envMapIntensity = 0;
+        patchPlant(sm);
+      }
+      protos.set(a, [...(protos.get(a) ?? []), m]);
+    });
+    const byA = new Map<string, THREE.Matrix4[]>();
+    for (const it of this.def.veg.instances) {
+      const mb = new THREE.Matrix4().fromArray(it.m).transpose();          // rows were written row by row
+      byA.set(it.a, [...(byA.get(it.a) ?? []), B2T.clone().multiply(mb).multiply(T2B)]);
+    }
+    for (const [a, ms] of byA) {
+      for (const m of protos.get(a) ?? []) {
+        const im = new THREE.InstancedMesh(m.geometry, m.material, ms.length);
+        const local = m.matrixWorld.clone();
+        ms.forEach((M, i) => im.setMatrixAt(i, M.clone().multiply(local)));
+        im.instanceMatrix.needsUpdate = true;
+        im.computeBoundingSphere();
+        this.scene.add(im);
+      }
+    }
+  }
+
+  /** the reflection of everything above the floor, drawn from the camera mirrored in the floor plane */
+  update(camera: THREE.PerspectiveCamera, w: number, h: number, time: number) {
+    U.uTime.value = time;
+    U.uCam.value.copy(camera.position);
+    this.sky.position.copy(camera.position);
+    U.uRes.value.set(w, h);
+    if (!this.opts.reflections) { U.uHasRefl.value = 0; return; }
+    const rw = Math.max(2, Math.round(w / 2)), rh = Math.max(2, Math.round(h / 2));
+    if (!this.mirrorRT || this.mirrorRT.width !== rw || this.mirrorRT.height !== rh) {
+      this.mirrorRT?.dispose();
+      this.mirrorRT = new THREE.WebGLRenderTarget(rw, rh, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: true });
+    }
+    const mc = this.mirrorCam;
+    mc.copy(camera);
+    const flip = new THREE.Matrix4().makeScale(1, -1, 1);
+    mc.matrixWorld.copy(flip).multiply(camera.matrixWorld);
+    mc.matrixWorldInverse.copy(mc.matrixWorld).invert();
+    mc.matrixAutoUpdate = false;
+    mc.layers.set(0);
+    U.uMirror.value = 1;
+    U.uHasRefl.value = 0;
+    const prev = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.mirrorRT);
+    this.renderer.setClearColor(0, 1);
+    this.renderer.clear();
+    this.sky.position.set(camera.position.x, -camera.position.y, camera.position.z);
+    U.uCam.value.copy(this.sky.position);         // the mirrored eye
+    this.renderer.render(this.scene, mc);
+    this.sky.position.copy(camera.position);
+    U.uCam.value.copy(camera.position);
+    this.renderer.setRenderTarget(prev);
+    U.uMirror.value = 0;
+    // the mirrored image is upside down in screen space: flipped back in the floor shader by sampling it as is,
+    // because the mirrored camera's projection already flips it
+    U.uRefl.value = this.mirrorRT.texture;
+    U.uHasRefl.value = 1;
+  }
+
+  /** the room a point lies in (by the grid), as its name */
+  roomAt(x: number, z: number) { return this.rooms.get(this.grid.room(x, z)) ?? ''; }
+}
