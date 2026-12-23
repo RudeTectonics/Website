@@ -238,3 +238,9 @@ body.arrived #pen { display: none; }
 /* the floor ring where a click sends the visitor */
 .walk-mark { position: fixed; left: 0; top: 0; z-index: 3; width: 46px; height: 46px; margin: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 0 0 1px rgba(30, 28, 26, 0.18); pointer-events: none; opacity: 0; }
+
+/* phones: the label carries the title and the facts; the description is in the opened record */
+@media (max-width: 700px) {
+  .label .l-desc { display: none; }
+  .label { width: min(268px, calc(100vw - 32px)); }
+}

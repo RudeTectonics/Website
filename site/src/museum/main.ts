@@ -520,12 +520,14 @@ function focusFrame(id: string): Promise<void> {
   const o = it.def.outer;
   const fh = Math.abs(o[2][2] - o[1][2]), fw = b2t(o[0]).distanceTo(b2t(o[1]));
   const c = b2t(it.def.centre), n = b2t(it.def.normal).sub(b2t([0, 0, 0]));
-  const st = walker.standFor(c, n, fw, fh, W / H);
+  // on a portrait screen the work keeps to the upper part of the view, leaving room below it for its label
+  const st = walker.standFor(c, n, fw, fh, W / H < 1 ? (W / H) * 0.72 : W / H);
   { const f = focusId && focusId !== id ? pictures.items.get(focusId) : undefined; if (f) f.target = 0; }
   focusId = id;
   focusReach = (st ? Math.hypot(st.x - c.x, st.z - c.z) : 4) + 4;     // its viewing distance, and a few steps more
   it.target = 1;
   if (!st) return Promise.resolve();
+  if (W / H < 1) st.face.pitch -= 0.07;              // and sits a little high, the label beneath it
   return new Promise<void>((res) => {
     const ok = walker.goTo(st.x, st.z, { face: { ...st.face, vfov: 56 }, onArrive: () => res() });
     if (!ok) { walker.viewT.yaw = walker.view.yaw + wrap(st.face.yaw - walker.view.yaw); walker.viewT.pitch = st.face.pitch; res(); }
