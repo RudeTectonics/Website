@@ -3,6 +3,102 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## Current design: 23 December 2026, the immersive upgrade (v5)
+
+The sections after this one describe earlier designs and are kept as history. This section describes the site as it is
+now.
+
+### What changed, and why
+
+- **The museum is real geometry.** Until v4, each room was a set of fixed viewpoints: six-face panoramas over depth
+  meshes. They stretched at depth steps, could not be walked between, and picked frames unreliably. The flicker, the
+  walls you could not reach and the unselectable projects all came from that design. v5 replaces it with the
+  Blender scene itself, exported as glTF with its light baked in Cycles:
+  - `tools/museum/bake4.py` builds `museum4.py`'s scene and joins each room into one mesh with its own light-map
+    atlas (about 40 px/m indoors, 4096 px maximum).
+  - It bakes diffuse, normal and combined passes (256 samples, RTX 4090 on RunPod, about 7 minutes) and denoises
+    them with the OIDN library inside bpy (`oidn_bpy.py`), guided by albedo and normal.
+  - Moss and rocks are baked per vertex.
+  - The light is log-encoded into WebP.
+  - It writes `museum.glb`, `veg.glb` (instanced plants), a collision grid (`grid.png`: 0.1 m cells holding clearance,
+    floor height and room) and `world.json` (frames, lines, rooms, stations, encode).
+  - Output goes to `site/public/museum/world/`: 13 MB in all.
+- **Rendering** (`site/src/museum/world.ts`):
+  - The light maps are decoded per pixel, then AgX tone mapping and a per-room exposure with eye adaptation.
+  - A planar mirror pass reflects into the polished floors and the garden pool. Glass has fresnel sheen, the Concepts
+    ceiling is emissive, the sky is a gradient dome, and plants sway in the wind.
+  - Light maps load room by room in the order of the visit.
+- **Walking** (`site/src/museum/nav.ts`):
+  - Eye height is 1.65 m and the body radius 0.32 m, with collision against the grid and sliding along walls.
+  - Click the floor to walk an A* path there. Arrows or WASD move, Shift is faster, the wheel steps along, and drag
+    looks around.
+  - Selecting a work walks the visitor to stand before it at eye level, at a distance where the whole frame fills the
+    view. Selecting it again opens its record. Selection and movement never trigger each other.
+  - A work leaves focus when the visitor walks on or turns away.
+- **Picking:** a ray against the pictures, then the installation's volume. A frame seen from behind, or through a wall
+  (judged on the collision grid), cannot be chosen. Each label stands beside its frame, on whichever side has room,
+  and never over the work.
+- **gltfpack** runs with `-cc -kn -km -kv -vtf -vpf`. Positions stay float: the default 14-bit grid merged mats and
+  papers 10 mm apart in the large rooms, so pictures multiplied over a black mat.
+
+### The opening (film → drawing → museum, one timeline)
+
+- **Film:** `site/public/film4/parallax_film.mp4`, a 16.4 s re-cut of the owner's film.
+  - Eight shots of mostly 3–5 s, straight cuts, one monochrome grade, no speed-up.
+  - It ends on the luminous line. The edit decisions are in `film4/edl.json` and the line's geometry in
+    `film4/film.json`.
+- **Drawing:** 17 s in real time (`lineFrame` in `main.ts`).
+  - The film's line stays where it is and condenses from light into a 0.13–0.35 mm technical-pen ink line. It
+    becomes the drawing's axis, from the bottom of the frame to the vanishing point.
+  - A drafting pen (SVG, `#pen`) rides the head of the main stroke. The film's frame dissolves under the drawing over
+    0.9–4.2 s.
+  - The drawing keeps the brief's order: horizon, grid, floor, walls, ceiling, openings, apertures, glazing,
+    proportions. Line weights follow the same hierarchy.
+  - Its pace eases out, brisk at first and then slower and slower, over about 13 s.
+  - The camera never stops: it rises from the film's last viewpoint to the atrium.
+  - The room is revealed as graphite, then watercolour washes, then the lit room (11.2–16.4 s). The lines fade on the
+    exact first interactive view.
+  - On a slow connection the finished drawing waits before the reveal rather than showing an empty room.
+  - Skip is discreet, and from the threshold there is "Skip the film".
+- **Line rendering:** the ribbon's across and along coordinates are interpolated linearly in screen space. Without
+  this, a line from beside the eye to the far end of the hall vanished.
+
+### Rooms and content
+
+- **Architecture hall:**
+  - Warm ivory walls, a limestone floor, a graphite end wall and a terracotta entrance wall.
+  - Graphite model tables, and oak benches with sage seats.
+  - A warm picture light on every frame.
+- **Art gallery:** sixteen paintings. A glazed door at its west end opens into the garden, with stepping stones and a
+  seat wall.
+- **Concepts:** twelve residential concept studies under a luminous ceiling.
+- **The Architecture of Air** (`site/src/museum/sculpture.ts`): about 2,400 crystalline elements in one instanced
+  draw call.
+  - They form a flowing horizontal volume at 3.4–6.5 m, with no visible cables.
+  - Pearl, champagne and pale gold, with a slow light travelling through them.
+  - The visitor can walk under and around it. It is selectable and carries the label given in the brief.
+- **Curatorial texts (provisional, editable):**
+  - `site/public/museum/art/owner/works.json`: titles, *Acrylic on canvas*, 36 × 36 in for the square works,
+    8 × 10 ft for *The Persistence of the Gaze*, and no dimensions for the other non-square works.
+  - `site/public/museum/concepts.json`: name, California location, area, Custom Residential, Concept Design, and
+    status *Conceptual design study*.
+  - See `documentation/museum/curatorial.md`.
+- **Drawings:** `tools/museum/enhance_drawings.py` adds line-weight hierarchy, hatching and per-project washes to the
+  architecture studies. The studies stay private.
+  - It reads the originals from `private_backup/sketches_orig/`, which is git-ignored and outside `site/public`, so
+    the originals are never built or published.
+
+### Rebuilding the museum
+
+```bash
+# on a GPU pod (tools/launch/gpu/runpod_job.py), with the asset bundle at /w/m4
+python bake4.py OUT TEX VEG --gpu --samples 256 --max 4096
+npx gltfpack@0.24.0 -i OUT/museum.glb -o museum.glb -cc -kn -km -kv -vtf -vpf
+npx gltfpack@0.24.0 -i OUT/veg.glb -o veg.glb -cc -kn -km
+```
+
+Then copy `museum.glb`, `veg.glb`, `grid.png`, `world.json` and `lm/*.webp` into `site/public/museum/world/`.
+
 ## The sequence
 
 1. **Threshold** (`#gate`): the name, *From imagination to reality*, and two buttons: enter with sound or in silence.

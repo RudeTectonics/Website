@@ -111,7 +111,7 @@ body.in-project .t-brand { color: var(--bone); }
 #compass .c-s { left: 50%; top: 58px; transform: translateX(-50%); }
 #compass .c-w { right: calc(50% + 26px); top: 27px; }
 #compass .c-e { left: calc(50% + 26px); top: 27px; }
-#compass .c-g { right: calc(50% + 30px); top: 2px; }
+#compass .c-g { right: calc(50% + 66px); top: 8px; }        /* north-west, as the garden lies from the gallery */
 #compass[data-at='garden'] .c-dot { transform: translate(-11px, -11px); }
 .c-ring { position: absolute; left: 50%; top: 22px; width: 36px; height: 36px; transform: translateX(-50%); }
 .c-ring svg { width: 100%; height: 100%; overflow: visible; }

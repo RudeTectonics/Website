@@ -254,7 +254,7 @@ sc.render.bake.use_pass_emit = True
 sc.cycles.max_bounces = 8
 sc.cycles.diffuse_bounces = 5
 
-R0, RMAX = 0.06, 40.0          # log encoding: value = log2(1 + r / R0) / log2(1 + RMAX / R0)
+R0, RMAX = 0.02, 40.0          # log encoding: value = log2(1 + r / R0) / log2(1 + RMAX / R0); R0 0.02 (was 0.06): 3x finer steps in dark rooms (the shipped bake used 0.06, deblocked afterwards)
 LOGMAX = math.log2(1 + RMAX / R0)
 
 

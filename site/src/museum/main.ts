@@ -302,7 +302,7 @@ function placeOverlays() {
     el.classList.toggle('on', HUD && inAtrium && !walker.walking && v.z < 1 && Math.abs(v.x) < 1.05);
   }
   for (const [id, el] of labelEls) {
-    const show = HUD && !project && phase === 'museum' && (hoverId === id || focusId === id) && !(walker.walking && focusId !== id);
+    const show = HUD && !project && phase === 'museum' && (hoverId === id || (focusId === id && (!hoverId || hoverId === id))) && !(walker.walking && focusId !== id);
     if (!show) { el.classList.remove('on'); continue; }
     // beside the frame, on whichever side has room; never over the work
     const corners = id === AIR_ID ? airCorners() : pictures.items.get(id)!.def.outer.map((c) => b2t(c));
@@ -311,9 +311,21 @@ function placeOverlays() {
     const xs = o.map((p) => (p.x * 0.5 + 0.5) * W), ys = o.map((p) => (0.5 - p.y * 0.5) * H);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const lw = el.offsetWidth || 260, lh = el.offsetHeight || 120;
+    if (id === AIR_ID) {
+      // the installation fills the view: its label hangs below the form, never over it
+      const [cx, cy, cz] = AIR.centre, [hx, hy, hz] = AIR.half;
+      const low = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, 0]].map(([a, b]) => v3.copy(b2t([cx + a * hx, cy + b * hy, cz - hz - 0.35])).project(camera))
+        .filter((q) => q.z < 1 && Math.abs(q.x) < 1.2).map((q) => (0.5 - q.y * 0.5) * H);
+      const yb = low.length ? Math.max(...low) : H * 0.55;
+      const ya = THREE.MathUtils.clamp(yb + 16, 70, H - lh - 122);
+      el.style.transform = `translate(${(W / 2 - lw / 2).toFixed(1)}px, ${ya.toFixed(1)}px)`;
+      el.classList.add('on');
+      el.classList.toggle('focused', focusId === id);
+      continue;
+    }
     const right = x1 + 22 + lw < W - 12, left = x0 - 22 - lw > 12;
     const x = right ? x1 + 22 : left ? x0 - 22 - lw : Math.min(W - lw - 12, Math.max(12, x1 - lw));
-    const y = right || left ? THREE.MathUtils.clamp((y0 + y1) / 2 - lh / 2, 70, H - lh - 90) : Math.min(H - lh - 90, y1 + 18);
+    const y = right || left ? THREE.MathUtils.clamp((y0 + y1) / 2 - lh / 2, 70, H - lh - 122) : Math.min(H - lh - 122, y1 + 18);
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.classList.add('on');
     el.classList.toggle('focused', focusId === id);
@@ -325,7 +337,7 @@ const airCorners = () => { const [cx, cy, cz] = AIR.centre, [hx, hy, hz] = AIR.h
 
 // ------------------------------------------------------------------------------------------------ input
 
-let hoverId: string | undefined, focusId: string | undefined;
+let hoverId: string | undefined, focusId: string | undefined, focusReach = 8;
 const ray = new THREE.Raycaster();
 /** the work under the pointer, if it is the nearest thing there (not seen through a wall) */
 function frameAt(x: number, y: number) {
@@ -351,7 +363,9 @@ function sightClear(a: THREE.Vector3, b: THREE.Vector3) {
   const d = b.clone().sub(a), L = d.length();
   for (let s = 0.3; s < L - 0.25; s += 0.12) {
     const p = a.clone().addScaledVector(d, s / L);
-    if (p.y < 2.4 && world.grid.clearance(p.x, p.z) === 0 && world.grid.floor(p.x, p.z) === 0) return false;
+    // the grid knows where things stand, not how tall they are: between 1.15 and 2.4 m only walls and glass remain
+    // (tables, benches and plinths stay below; a line of sight from the eye to a hung work is above them)
+    if (p.y > 1.15 && p.y < 2.4 && world.grid.clearance(p.x, p.z) === 0 && world.grid.floor(p.x, p.z) === 0) return false;
   }
   return true;
 }
@@ -509,6 +523,7 @@ function focusFrame(id: string): Promise<void> {
   const st = walker.standFor(c, n, fw, fh, W / H);
   { const f = focusId && focusId !== id ? pictures.items.get(focusId) : undefined; if (f) f.target = 0; }
   focusId = id;
+  focusReach = (st ? Math.hypot(st.x - c.x, st.z - c.z) : 4) + 4;     // its viewing distance, and a few steps more
   it.target = 1;
   if (!st) return Promise.resolve();
   return new Promise<void>((res) => {
@@ -893,11 +908,11 @@ class Audio {
   private place = 'pavilion';
   // the museum's three stems and the garden's air, mixed by the place the visitor is in
   static MIX: Record<string, Record<string, number>> = {
-    pavilion: { museum_pad: 1, museum_keys: 0.85, museum_glass: 0.12, garden_air: 0.0 },
+    pavilion: { museum_pad: 1, museum_keys: 0.9, museum_glass: 0.1, garden_air: 0.0 },
     architecture: { museum_pad: 1, museum_keys: 1, museum_glass: 0.0, garden_air: 0.0 },
-    art: { museum_pad: 0.9, museum_keys: 0.55, museum_glass: 0.05, garden_air: 0.18 },
-    vision: { museum_pad: 0.9, museum_keys: 0.35, museum_glass: 1, garden_air: 0.0 },
-    garden: { museum_pad: 0.45, museum_keys: 0.12, museum_glass: 0.0, garden_air: 1 },
+    art: { museum_pad: 1, museum_keys: 0.5, museum_glass: 0.0, garden_air: 0.15 },     // the garden is beyond the glass
+    vision: { museum_pad: 0.7, museum_keys: 0.3, museum_glass: 0.7, garden_air: 0.0 },  // the installation's glass
+    garden: { museum_pad: 0.4, museum_keys: 0.1, museum_glass: 0.0, garden_air: 1 },
   };
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -926,6 +941,10 @@ class Audio {
       b.textContent = on ? 'Sound on' : 'Sound off';
     }
     if (on && phase === 'museum') this.startMuseum(0);
+    else if (on && (phase === 'film' || phase === 'line')) {
+      const v = $<HTMLVideoElement>('filmv');
+      this.startIntro(phase === 'film' ? v.currentTime : (filmCfg.duration ?? v.duration ?? 16.4) + Math.max(0, lineT));
+    }
   }
   /** the score of the opening, from the film's first frame (offset: how far into the film it already is) */
   async startIntro(offset = 0) {
@@ -961,7 +980,7 @@ class Audio {
       src.start(t);
       this.stems.set(n, { src, gain });
     });
-    this.mix(t, at ? 0.4 : 2.5);
+    this.mix(t, at ? 0.6 : 2.5);
   }
   private mix(when: number, tc: number) {
     const m = Audio.MIX[this.place] ?? Audio.MIX.pavilion;
@@ -1179,6 +1198,16 @@ function frame() {
     // the room underfoot: the place, its sound, and the eye adapting to its light
     const r = world.roomAt(walker.pos.x, walker.pos.z);
     if (r) { setPlace(placeOf(r)); targetEV = EXPOSURE[r] ?? targetEV; }
+    // a work stays in focus while the visitor stays with it; walking on (or turning away) lets it go, label and all
+    if (focusId && !walker.walking) {
+      let away = false;
+      if (focusId === AIR_ID) away = r !== 'vision';
+      else {
+        const f = pictures.items.get(focusId)?.def;
+        if (f) { const c = b2t(f.centre); away = Math.hypot(walker.pos.x - c.x, walker.pos.z - c.z) > focusReach || v3.copy(c).project(camera).z > 1; }
+      }
+      if (away) { const it = pictures.items.get(focusId); if (it) it.target = 0; focusId = undefined; }
+    }
   }
   exposureEV += (targetEV - exposureEV) * (1 - Math.exp(-dt * 1.1));
   WU.uExposure.value = Math.pow(2, exposureEV);
@@ -1422,9 +1451,10 @@ async function boot() {
   for (const f of def.frames) {
     const el = document.createElement('p');
     el.className = 'label';
+    el.dataset.work = f.id;
     const it = itemAt.get(f.id);
     const more = '<span class="l-more">Select to open</span>';
-    el.innerHTML = !it ? '' : it.kind === 'project' ? `<span class="l-kick">Architecture</span><b>${esc(it.p.short)}</b>${esc(it.p.location)}<br />${esc(it.p.type)}${more}`
+    el.innerHTML = !it ? (f.id.startsWith('arch_') ? '<span class="l-kick">Architecture</span><b>Reserved</b>For a future project' : '') : it.kind === 'project' ? `<span class="l-kick">Architecture</span><b>${esc(it.p.short)}</b>${esc(it.p.location)}<br />${esc(it.p.type)}${more}`
       : it.kind === 'reserved' ? `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<br />In preparation`
         : it.kind === 'art' ? (it.a.placeholder ? `<b>${esc(it.a.title)}</b>${esc(it.a.artist)}, ${esc(it.a.date)}<br />Placeholder · The Met, CC0`
           : `<span class="l-kick">Art</span><b>${esc(it.a.title || 'Untitled')}</b>${[it.a.medium, it.a.dimensions ?? ""].filter(Boolean).map(esc).join(' · ')}${it.a.description ? `<span class="l-desc">${esc(it.a.description)}</span>` : ''}${more}`)
@@ -1440,7 +1470,7 @@ async function boot() {
     labelEls.set(AIR_ID, el);
   }
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }) };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');

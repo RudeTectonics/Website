@@ -80,7 +80,10 @@ varying vec2 vUv; varying vec3 vW;
 void main(){
   if (uMirror > 0.5 && vW.y < -0.02) discard;
   vec3 v = texture2D(lm, vUv).rgb;
-  vec3 r = uR0 * (exp2(v * uLogMax) - 1.0);
+  // half a code of noise before decoding: the 8-bit log encoding steps by several per cent in dark areas, and the
+  // dither turns those contours into grain finer than the eye resolves
+  v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  vec3 r = uR0 * (exp2(max(v, 0.0) * uLogMax) - 1.0);
   if (uFloor > 0.0 && uHasRefl > 0.5 && uMirror < 0.5) {
     // a satin reflection: fresnel by the angle of view, blurred as the floor's roughness blurs it
     vec3 V = normalize(uCam - vW);

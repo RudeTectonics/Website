@@ -24,7 +24,7 @@ every original stroke where it is, and writes the four web files again, pixel-al
              at most, edges warped and dried darker, pigment granulating in the paper's tooth, highlights
              left as paper, washes fading out before the sheet edge. Each study has its own palette.
 
-Outputs per study (into site/public/museum/private/sketches/<study>/, read from sketches_orig/<study>/):
+Outputs per study (into site/public/museum/private/sketches/<study>/, read from private_backup/sketches_orig/<study>/):
   sketch.jpg        the composite drawing, same size as the original (quality 92)
   sketch_wall.jpg   the same at 1536 px on the long side (for the gallery wall)
   layers.png        r = line coverage, g = tone coverage (hatching + shading + the washes' value, so the
@@ -34,7 +34,7 @@ The paper corner that main.ts's paperOf() samples (24 px at (4, 4)) stays clean 
 
     python3 tools/museum/enhance_drawings.py [STUDY ...] [--debug DIR] [--list]
 
-Run it after backing up the originals once (sketches/<study>/* -> sketches_orig/<study>/); it never writes to
+Run it after backing up the originals once (sketches/<study>/* -> private_backup/sketches_orig/<study>/); it never writes to
 sketches_orig. The parameters of each study (its treatment) are in STUDIES below; --list prints them in words.
 Deterministic: every random field is seeded from the study name.
 """
@@ -54,7 +54,7 @@ sys.path.insert(0, HERE)
 import sketch as SK  # noqa: E402  (paper, graphite stroke model and rasteriser of the original studies)
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-SRC = os.path.join(ROOT, 'site/public/museum/private/sketches_orig')
+SRC = os.path.join(ROOT, 'private_backup/sketches_orig')     # outside site/public: never built or published
 DST = os.path.join(ROOT, 'site/public/museum/private/sketches')
 
 # ----------------------------------------------------------------------------- palette (RGB, 0..1)
