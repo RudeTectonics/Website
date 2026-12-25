@@ -75,14 +75,21 @@ export class Tour {
     return Math.atan2(b.x - a.x, -(b.y - a.y));
   }
 
-  /** the point of the route nearest a place, in the same walkable area and in plain sight of it */
-  nearest(x: number, z: number) {
+  /** the point of the route nearest a place, in plain sight of it; where the route passes by more than once (out and
+   *  back), the passage running the way the visitor is looking is preferred, so the first scroll walks on, not back */
+  nearest(x: number, z: number, yaw?: number) {
     let best = -1, bd = Infinity;
+    const fx = yaw === undefined ? 0 : Math.sin(yaw), fz = yaw === undefined ? 0 : -Math.cos(yaw);
     for (let i = 0; i < this.pts.length; i += 2) {
       const p = this.pts[i], d = Math.hypot(p.x - x, p.y - z);
-      if (d < bd && (d < 1 || this.grid.clear(x, z, p.x, p.y, RADIUS * 0.9))) { bd = d; best = i; }
+      let score = d;
+      if (yaw !== undefined) {
+        const q = this.pts[Math.min(this.pts.length - 1, i + 8)], tx = q.x - p.x, tz = q.y - p.y, L = Math.hypot(tx, tz) || 1;
+        score += (1 - (tx * fx + tz * fz) / L) * 3.0;      // up to 6 m of penalty for a passage heading the other way
+      }
+      if (score < bd && (d < 1 || this.grid.clear(x, z, p.x, p.y, RADIUS * 0.9))) { bd = score; best = i; }
     }
-    return best < 0 ? null : { s: this.cum[best], d: bd };
+    return best < 0 ? null : { s: this.cum[best], d: Math.hypot(this.pts[best].x - x, this.pts[best].y - z) };
   }
 
   /** the stop nearest along the route to s (within reach), if any */

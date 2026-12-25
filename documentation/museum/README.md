@@ -3,6 +3,109 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## Current design: 25 December 2026 (v6)
+
+The v5 section below still describes the engine. This section lists what v6 changed.
+
+### The opening film and the transition
+
+- **The film** (`site/public/film5/`) is the owner's new edit, used exactly as delivered: 19.9 s, 1280×720, 30 fps,
+  H.264 with its own soundtrack, not re-encoded. It plays with its sound when the visitor enters with sound.
+- **The hand-over** is at 18.70 s, the film's last frame at full strength. The film then fades to black on its own
+  (18.70–19.77 s).
+- **What the film ends on.** The final lines were measured on that frame (Hough transform, `film5/film.json`): a
+  luminous corridor with its vanishing point at (0.518, 0.476) of the frame, the floor's far edge at 0.486, and the
+  bright floor axis meeting the bottom edge at 0.488.
+- **The transition** (`lineFrame` in `main.ts`). There is no drawing instrument any more.
+  - The museum's own wireframe fades in during the film's fade. It is drawn in the same light-on-black line: a crisp
+    core inside a soft halo, the film's floor grid continued as a 2.4 m regulating grid. It shares the film's
+    vanishing point, horizon and floor axis.
+  - The film stays underneath, screen-blended, so its dimming lines add to the museum's and the picture never goes
+    dark.
+  - The camera starts moving at once, continuing the film's forward glide. It rises from 1.25 m to eye height and
+    settles on the atrium's first view (11.4 s).
+  - Meanwhile the openings, apertures, glazing and frames are drawn out of the base lines, brisk at first and then
+    slower.
+  - Daylight then enters the drawn space (5.6–11.2 s). Each surface appears as its light reaches it, the brightest
+    first: the sunlit floor, the skylights, the glass. The lines condense to hairlines and fade on the exact first
+    interactive view (12.4 s after the hand-over).
+- **Sound.** The film's soundtrack plays to its end. The museum's music rises under it from the hand-over: matched to
+  the film's level (about 5 dB quieter than the stems) for 3.5 s, then reaching its own level as the room is lit.
+- **Tested** headless with a WebM copy of the film (the test browser has no H.264 decoder).
+  - The film plays, and the hand-over and drawing run with no page errors.
+  - The brightest pixels never fall below 130 of 255 through the hand-over, so there is no black frame.
+
+### Floors, materials and light (re-baked)
+
+- **Floors:** one white polished concrete everywhere, with a matte-satin finish (roughness about 0.42, no clear coat).
+  The Architecture hall's limestone is gone.
+  - In the browser there is no mirror pass any more, so no mirror floors. The floor has the faintest sheen at grazing
+    angles only.
+  - World-space concrete detail at two scales gives fine grain and broad tonal variation without visible repeats. A
+    softer grain is applied to walls and ceilings. Both are made from the scene's own CC0 textures
+    (`world/detail/`).
+- **The Art gallery's courtyard side** is now one continuous wall of full-height glass: 3.5 m panes between slender
+  fins, the frame let into floor and ceiling.
+  - The door, the sill, the granite path along the glass and the stepping stones are gone. A strip of pale raked
+    gravel lies along the glass.
+  - The courtyard is a garden to look at. The garden visitors walk into is the moss garden under the oculus at the
+    gallery's end, which is now the compass's Garden.
+- **The sun** is low and warm (24°, late afternoon) and comes from beyond the courtyard. It passes under the canopy's
+  edge and through the glass, so the mullions and the courtyard trees cast their shadows across the gallery floor.
+- **Glass in the bake.** Cycles treats refractive glass as opaque to light in a bake. Until now no sun or sky came
+  through any glazing in the baked light. `bake4.py` now makes glass invisible to light paths while baking.
+- **Light-map encoding** uses R0 0.02, which gives finer steps in dark areas.
+
+### Navigation and stability
+
+- **Possible cause of the reported crashes.** The crash could not be reproduced in the software-rendered test browser.
+  The likely cause is GPU memory: if the browser loses the WebGL context, the site reloads, which looks like a crash.
+  The changes that reduce that load:
+  - The mirror pass is removed. It drew the museum twice per frame into a full-size half-float target.
+  - Light maps are loaded by room. Every room has its half-size map, and only the room the visitor is in holds its
+    full-size map.
+  - Pixel density is capped at 1.6.
+  - Unreachable clicks now fail at once, using a precomputed map of connected walkable areas. They used to explore the
+    whole museum for about 100 ms each.
+- **Speed:** walking and turning are about 20–25% quicker.
+- **Scroll tour** (`tour.ts`): one curated route through the museum, 436 m with 55 stops.
+  - The order: the atrium; the hall's east wall going north; Javits; the west wall coming back; the gallery's paintings
+    westward; the moss garden; a pause facing the courtyard through the glass; Concepts round its walls; beneath the
+    installation.
+  - The route is built from collision-grid paths that keep to the middle of doorways and clear of furniture, rounded
+    and resampled every 0.25 m. Scrolling moves the body along it with eased acceleration.
+  - Every stop is a detent. The walk settles in front of the work facing it, the work is in focus (its label shows, a
+    click opens it), and about one and a half more wheel notches walk on. Scrolling back retraces the route.
+  - Dragging still looks around. A click or a key leaves the route, and the next scroll rejoins it at the nearest
+    point in plain sight, preferring the passage that runs the way the visitor faces.
+
+### Exhibition imagery
+
+- The owner's portfolio covers seven of the hall's projects. For the other listed projects, openly licensed photographs
+  of the completed buildings were searched for on Wikimedia Commons.
+- **Three hang**, mounted on the frame's paper with a credit line, and labelled in their records as third-party
+  photographs, not the architect's work: Las Vegas Convention Center West Hall (Antony-22, CC BY-SA 4.0, cropped),
+  Charleston Coliseum & Convention Center (Armyvet92, CC BY-SA 4.0) and Marriott Marquis Washington, DC (APK,
+  CC BY 4.0).
+- **The rest show "Image pending"** on the card, the label and the record: Charlotte expansion, Governors Lake (never
+  built), St. Anthony, the Atlanta United training ground, Tysons Galleria, Courtyard & Residence Inn DC, Benton,
+  Foothill Recovery, 1200 Peachtree and Penn Street. See `site/public/museum/photos/CREDITS.md`.
+
+### QA on 25 December 2026
+
+- First visit, threshold to atrium: no page errors and no black frame.
+- Click-forward stress test in every room: no errors, no lost GPU context. Paths take at most 39 ms; unreachable
+  clicks take 5–29 ms.
+- Collision: as in v5.
+- A click on the courtyard stops at the glass.
+- Garden: the compass reaches the drum.
+- Scroll tour:
+  - From the atrium, the hall's works are reached in order.
+  - From the gallery entrance, the gallery's works are reached in order, into the drum.
+  - From Concepts, its works are reached in order.
+- Photograph records: open and close correctly, with credits.
+- Phone (iPhone 13 emulation): tap-to-walk, select, open and close all pass.
+
 ## Current design: 23 December 2026, the immersive upgrade (v5)
 
 The sections after this one describe earlier designs and are kept as history. This section describes the site as it is

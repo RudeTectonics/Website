@@ -180,7 +180,7 @@ function loadWalls(room: string): Promise<void> {
     if (it.kind === 'project') jobs.push(wallStudy(it.p).then((s) => { if (s) hang(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); }));
     // a listed project: an openly licensed photograph of the completed building where one exists, otherwise a card
     // that says plainly that its image is still to come
-    else if (it.kind === 'reserved' && it.r.photo) jobs.push(loadTexture(BASE + it.r.photo.src, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
+    else if (it.kind === 'reserved' && it.r.photo) jobs.push(photoCard(it.r.photo, fd.w / fd.h).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
     else if (it.kind === 'reserved') hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
     else if (it.kind === 'art') jobs.push(loadTexture(BASE + it.a.thumb, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
     else jobs.push(loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
@@ -406,7 +406,7 @@ addEventListener('wheel', (e) => {
   if (!tour?.ready) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
   if (!touring) {
     // join the route at its nearest point in plain sight; the first moments glide onto it
-    const n = tour.nearest(walker.pos.x, walker.pos.z);
+    const n = tour.nearest(walker.pos.x, walker.pos.z, walker.view.yaw);
     if (!n) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
     touring = true; tourS = tourT = n.s; tourJoin = walker.pos.clone();
     walker.stop();
@@ -635,6 +635,29 @@ let artItems: ArtItem[] = [], houseItems: HouseItem[] = [];
 const ARCH_SLOTS: string[] = [];             // slots holding a project, in walking order
 
 /** a sheet of paper with a project's name set on it, for a frame whose drawing is still to come */
+/** a photograph of a completed building, mounted on the frame's paper at its own proportions, centred, with its credit
+ *  set small beneath it as a museum credits a lent photograph */
+async function photoCard(ph: Photo, aspect: number) {
+  const r = await fetch(BASE + ph.src);
+  if (!r.ok) throw new Error(ph.src);
+  const bm = await createImageBitmap(await r.blob());
+  const long = 1600, w = aspect >= 1 ? long : Math.round(long * aspect), h = aspect >= 1 ? Math.round(long / aspect) : long;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f2f0ec'; g.fillRect(0, 0, w, h);
+  const mx = w * 0.07, capH = Math.min(w, h) * 0.07;
+  const s = Math.min((w - 2 * mx) / bm.width, (h - 2 * mx - capH) / bm.height);
+  const iw = bm.width * s, ih = bm.height * s, ix = (w - iw) / 2, iy = (h - capH - ih) / 2;
+  g.drawImage(bm, ix, iy, iw, ih);
+  bm.close();
+  g.fillStyle = '#7a766f'; g.textAlign = 'center';
+  g.font = `300 ${Math.max(11, Math.min(w, h) * 0.017)}px Jost, sans-serif`;
+  g.fillText(`Photograph: ${ph.author}, ${ph.licence}, Wikimedia Commons`, w / 2, iy + ih + capH * 0.62);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  return t;
+}
+
 function titleCard(name: string, location: string, aspect: number) {
   const long = 1024, w = aspect >= 1 ? long : Math.round(long * aspect), h = aspect >= 1 ? Math.round(long / aspect) : long;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
