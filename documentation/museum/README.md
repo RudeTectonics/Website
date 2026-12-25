@@ -3,6 +3,26 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 26 December 2026 (v6.1): pristine white, daylight in every room
+
+- **Walls and ceilings:** one smooth matte white throughout (`MUSEUM_WHITE` in `museum4.py`, albedo about 0.88 with a
+  hint of warmth).
+  - Removed: the board-formed concrete, the trowel texture, the terracotta entrance wall and the graphite end wall.
+  - The browser no longer lays any grain over walls.
+- **Floor:** white, with a very light gloss that reflects nothing. Its own grain is kept faint, and its baked light
+  lifts gently toward the eye at low angles. There is no mirror pass.
+- **The Architecture of Air** (the suspended installation in Concepts) is removed. It is not built, labelled or on the
+  scroll route.
+- **Daylight, a different quality in each room:**
+  - **Atrium:** soft top light from the central lantern, with blades of low sun through the corner slits.
+  - **Architecture hall:** even top light along the vault from the crown slit. Its last 7 m open wider, so a bright
+    wash falls down the white end wall behind Javits.
+  - **Art gallery:** low sun through the full-height glass, with the mullions and the courtyard trees drawn across the
+    floor.
+  - **Moss garden (drum):** the sky through the oculus.
+  - **Concepts:** the glowing panel is gone. The deep fin grid is open to the sky under one sheet of glass: the sky
+    falls straight down between the fins, and the low sun strikes their faces and is passed on, softened, below.
+
 ## Current design: 25 December 2026 (v6)
 
 The v5 section below still describes the engine. This section lists what v6 changed.

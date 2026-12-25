@@ -556,9 +556,9 @@ def light_polished_concrete(name="light_polished_concrete"):
     link(nt, diff.outputs["Color"], hsv.inputs["Color"])
     # lift toward white but keep a quarter of the texture's variation
     lift = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MIX")
-    lift.inputs[0].default_value = 0.8
+    lift.inputs[0].default_value = 0.9
     link(nt, hsv.outputs["Color"], lift.inputs[6])
-    lift.inputs[7].default_value = (0.895, 0.89, 0.875, 1)
+    lift.inputs[7].default_value = (0.905, 0.9, 0.885, 1)
     cloud = node(nt, "ShaderNodeTexNoise")
     cloud.inputs["Scale"].default_value = 0.35
     cloud.inputs["Detail"].default_value = 6
@@ -652,6 +652,12 @@ LIMESTONE = limestone("hall_limestone")
 OAK_B = plain("oiled_oak", (0.42, 0.29, 0.18), 0.5)
 SAGE = plain("sage_felt", (0.20, 0.235, 0.17), 0.95)
 LUMINOUS = light_emitter("luminous_ceiling", (1.0, 0.985, 0.96), 2.6)
+# 26 December 2026: pristine white walls and ceilings throughout, as in a museum: one smooth matte white (a hint of
+# warmth, albedo ~0.88), no board-formed concrete, no trowel texture, no terracotta and no graphite wall
+MUSEUM_WHITE = plain("museum_white", (0.885, 0.88, 0.865), 0.92)
+CEIL_WHITE = plain("museum_white_ceiling", (0.87, 0.865, 0.85), 0.95)
+PLAST = IVORY = GRAPHITE_WALL = TERRACOTTA = CONC = CONC_LIGHT = MUSEUM_WHITE
+PLAST_CEIL = CEIL_WHITE
 GLASS_OBJ = []          # hidden in the depth pass: depth is what lies behind the glass
 HAZE_OBJ = []
 
@@ -796,7 +802,10 @@ yy, i = AY0 + 1.0, 0
 while yy < AY1 - 0.5:
     box(f"crown_fin_{i}", -ACROWN, ACROWN, yy - 0.04, yy + 0.04, AH + 0.2, AH + 1.4, PLAST)
     yy += 2.0; i += 1
-plane("glow_crown", -ACROWN, ACROWN, AY0, AY1, AH + 1.8, light_emitter("crown_glow", (1.0, 0.97, 0.92), 27.0))
+plane("glow_crown", -ACROWN, ACROWN, AY0, AY1 - 7.0, AH + 1.8, light_emitter("crown_glow", (1.0, 0.97, 0.92), 27.0))
+# the last 7 m of the crown slit open wider to the sky (26 December 2026): the vault's even top light gathers into a
+# bright wash down the white end wall, so the hall draws the eye to the work at its end
+plane("glow_crown_end", -ACROWN, ACROWN, AY1 - 7.0, AY1, AH + 1.8, light_emitter("crown_glow_end", (1.0, 0.975, 0.95), 75.0))
 box("arch_roof", -AW - T, AW + T, AY0, AY1 + T, AH + 1.62, AH + 1.9, PLAST) if False else None
 # shadow gaps at the wall bases
 gap_strip("agap_w", -AW, -AW + g, AY0, AY1)
@@ -1129,9 +1138,12 @@ while xx < CX1:
 yy, i = CY0 + 0.8, 0
 while yy < CY1:
     box(f"cfin_y_{i}", CX0, CX1, yy - 0.04, yy + 0.04, FINZ[0], FINZ[1], PLAST); yy += 1.6; i += 1
-lum = plane("concepts_luminous", CX0, CX1, CY0, CY1, CH + 0.05, LUMINOUS, camera_visible=True)
-lum.visible_shadow = False
-box("concepts_roof", CX0, CX1 + T, CY0 - T, CY1 + T, CH + 0.3, CH + 0.6, PLAST)
+# the roof (26 December 2026): daylight, not a lit panel. The deep fin grid is open to the sky under one sheet of glass:
+# the sky comes straight down between the fins, the low sun strikes their faces and is passed on, softened, below
+roof_glass = box("concepts_roof_glass", CX0, CX1, CY0, CY1, CH + 0.3, CH + 0.32, GLASS)
+GLASS_OBJ.append(roof_glass)
+for nm, (a0, a1, b0, b1) in {"n": (CX0, CX1 + T, CY1, CY1 + T), "s": (CX0, CX1 + T, CY0 - T, CY0), "e": (CX1, CX1 + T, CY0, CY1)}.items():
+    box(f"concepts_roof_edge_{nm}", a0, a1, b0, b1, CH, CH + 0.6, PLAST)
 gap_strip("cgap_s", CX0, CX1, CY0, CY0 + g)
 gap_strip("cgap_e", CX1 - g, CX1, CY0, CY1)
 # one long table of white house models

@@ -208,7 +208,7 @@ function releaseWalls(room: string) {
 type Room = 'pavilion' | 'architecture' | 'art' | 'vision' | 'garden';
 const placeOf = (r: string): Room => (r === 'gallery' ? 'art' : r === 'drum' || r === 'court' ? 'garden' : (r || 'pavilion') as Room);
 let here0: Room = 'pavilion';            // the place the visitor is in
-const EXPOSURE: Record<string, number> = { pavilion: 0.72, architecture: 0.85, gallery: 0.45, court: 0.35, drum: 0.2, vision: 0.16, exterior: 0.4 };
+const EXPOSURE: Record<string, number> = { pavilion: 0.72, architecture: 0.8, gallery: 0.45, court: 0.35, drum: -0.45, vision: 0.62, exterior: 0.4 };
 let exposureEV = 0.8;
 
 /** a pose from Blender coordinates */
@@ -1259,7 +1259,6 @@ function tourStops(): TourStop[] {
   by('con_s', (f) => f.centre[0]).forEach(atWork);
   by('con_e', (f) => f.centre[1]).forEach(atWork);
   by('con_n', (f) => -f.centre[0]).forEach(atWork);
-  { const p = b2t([AIR.centre[0] - 8.5, AIR.centre[1] - 8.2, 1.65]), c = b2t(AIR.centre); out.push({ id: 'air', x: p.x, z: p.z, face: { ...anglesOf(c.clone().sub(p)), vfov: 62 }, work: AIR_ID }); }
   return out;
 }
 
@@ -1546,8 +1545,7 @@ async function boot() {
   }).catch(() => undefined);
   walker = new Walker(world.grid);
   camera.layers.enable(2);
-  sculpture = new Sculpture();
-  world.scene.add(sculpture.mesh);
+  // (26 December 2026) the suspended installation in Concepts was removed at the owner's request
   [artItems, houseItems] = await Promise.all([
     fetch(BASE + exhibits.art.source).then((r) => r.json()).then((j) => j.items as ArtItem[]).catch(() => []),
     fetch(BASE + exhibits.concepts.source).then((r) => r.json()).then((j) => (Array.isArray(j) ? j : j.items) as HouseItem[]).catch(() => []),
@@ -1583,15 +1581,9 @@ async function boot() {
     labelsEl.appendChild(el);
     labelEls.set(f.id, el);
   }
-  {
-    const el = document.createElement('p');
-    el.className = 'label label-air';
-    el.innerHTML = '<span class="l-kick">Conceptual Art Installation</span><b>The Architecture of Air</b>Suspended crystalline elements and integrated illumination<span class="l-desc">An exploration of geometry liberated from gravity, where individual fragments collectively define a continuous spatial form. Light and movement transform the installation into an architecture of perception.</span>';
-    labelsEl.appendChild(el);
-    labelEls.set(AIR_ID, el);
-  }
+
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = EXPOSURE[r] ?? exposureEV; return exposureEV; } };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');

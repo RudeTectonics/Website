@@ -94,13 +94,15 @@ void main(){
   if (uFloor > 0.0) {
     // white polished concrete, matte-satin: its aggregate and trowel grain at two scales (no visible repeat), a
     // broad cloud of tone, and at grazing angles only the faintest sheen of the room's light (no mirror)
+    // (26 December 2026) white, with a very light gloss that shows the light falling on it but reflects nothing:
+    // the floor's own grain kept faint, and a soft lift of its baked light toward the eye at low angles
     float f1 = texture2D(tDetF, vW.xz / 1.7).r, f2 = texture2D(tDetF, vW.xz / 7.9 + 0.37).r;
-    float dF = (f1 - 0.5) * 0.55 + (f2 - 0.5) * 0.75;
-    r *= 1.0 + dF * 0.22 * near;
+    float dF = (f1 - 0.5) * 0.4 + (f2 - 0.5) * 0.6;
+    r *= 1.0 + dF * 0.07 * near;
     vec3 V = normalize(uCam - vW);
-    float F = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
-    r += vec3(0.95, 0.96, 1.0) * F * 0.06 * (0.5 + 0.5 * f2);
-  } else if (near > 0.0) {
+    float F = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
+    r *= 1.0 + F * 0.35;
+  } else if (near > 0.0 && false) {
     // walls and ceilings: a soft grain, projected along the surface's own axis
     vec3 n = abs(normalize(vN));
     vec3 wb = pow(n, vec3(4.0)); wb /= max(1e-4, wb.x + wb.y + wb.z);
