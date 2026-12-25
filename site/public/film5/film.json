@@ -1,0 +1,38 @@
+{
+ "_note": "The opening film (25 December 2026): the owner's own edit (smooth_cinematic.mp4), used as delivered: 19.9 s, 1280x720, 30 fps, H.264 with its soundtrack (AAC), not re-encoded. It ends on a luminous wireframe corridor in one-point perspective and fades to black between 18.70 s and 19.77 s. The site takes over at 'handover' (18.70 s, the last frame at full strength): the museum's own wireframe, in the same light-on-black line, fades in over the film's fade at the same vanishing point, horizon and floor axis, so the picture never goes dark. The geometry was measured on handover.jpg (Hough lines: 57 horizontal, 12 vertical, 7 receding; vanishing point by least squares).",
+ "sources": {
+  "mp4": "parallax_film.mp4"
+ },
+ "first_frame": "first.jpg",
+ "handover_frame": "handover.jpg",
+ "duration": 19.9,
+ "fps": 30,
+ "size": [
+  1280,
+  720
+ ],
+ "audio": true,
+ "handover": 18.7,
+ "fade_end": 19.77,
+ "line": {
+  "_note": "fractions of the frame, measured at the handover: the vanishing point of the receding lines, the floor's far edge (horizon), and the bright axis on the floor where it meets the bottom edge",
+  "type": "corridor",
+  "vp": [
+   0.5176,
+   0.4762
+  ],
+  "axis_bottom": [
+   0.488,
+   1.0
+  ],
+  "horizon": 0.486,
+  "bottom": [
+   0.488,
+   1.0
+  ],
+  "top": [
+   0.5176,
+   0.4762
+  ]
+ }
+}

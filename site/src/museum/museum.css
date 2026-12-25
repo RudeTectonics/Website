@@ -230,11 +230,7 @@ body.in-project #top::before { opacity: 0; }
 canvas#gl.looking { cursor: grabbing; }
 
 /* the drafting pen of the opening drawing */
-#pen { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; will-change: transform, opacity; }
-#pen svg { position: absolute; left: -14px; top: -236px; overflow: visible; filter: drop-shadow(5px 9px 5px rgba(20, 18, 16, 0.2)); transition: filter 0.25s, transform 0.25s; }
-#pen.lifted svg { filter: drop-shadow(12px 20px 9px rgba(20, 18, 16, 0.12)); transform: translate(-3px, -6px); }
-body.arrived #pen { display: none; }
-
+body.arrived 
 /* the floor ring where a click sends the visitor */
 .walk-mark { position: fixed; left: 0; top: 0; z-index: 3; width: 46px; height: 46px; margin: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 0 0 1px rgba(30, 28, 26, 0.18); pointer-events: none; opacity: 0; }

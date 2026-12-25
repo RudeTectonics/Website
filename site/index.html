@@ -13,24 +13,6 @@
 </head>
 <body class="m">
   <canvas id="gl" aria-hidden="true"></canvas>
-  <!-- the drafting pen that draws the museum into being (its nib's tip is the element's origin) -->
-  <div id="pen" aria-hidden="true">
-    <svg viewBox="-14 -236 48 250" width="48" height="250">
-      <defs>
-        <linearGradient id="pen-steel" x1="0" x2="1"><stop offset="0" stop-color="#6e6d69" /><stop offset="0.45" stop-color="#dcdbd6" /><stop offset="1" stop-color="#5d5c58" /></linearGradient>
-        <linearGradient id="pen-body" x1="0" x2="1"><stop offset="0" stop-color="#0c0c0c" /><stop offset="0.38" stop-color="#3a3937" /><stop offset="1" stop-color="#0a0a0a" /></linearGradient>
-      </defs>
-      <g transform="rotate(28)">
-        <rect x="-0.55" y="-15" width="1.1" height="15" fill="#8d8c87" />
-        <path d="M -0.9 -15 L -4.6 -36 L 4.6 -36 L 0.9 -15 Z" fill="url(#pen-steel)" />
-        <rect x="-5.4" y="-74" width="10.8" height="38" rx="1.6" fill="url(#pen-body)" />
-        <rect x="-5.6" y="-78" width="11.2" height="4" fill="#a8946b" />
-        <rect x="-5.8" y="-224" width="11.6" height="146" rx="2.4" fill="url(#pen-body)" />
-        <rect x="-5.8" y="-224" width="11.6" height="6" rx="2" fill="#2a2928" />
-      </g>
-    </svg>
-  </div>
-
   <!-- the opening film; paused on its first frame, it is also the background of the threshold -->
   <div id="film" hidden>
     <video id="filmv" playsinline preload="auto" aria-label="Opening film: a city at night, an architect at work, a hand drawing; the drawing ends in one luminous line."></video>

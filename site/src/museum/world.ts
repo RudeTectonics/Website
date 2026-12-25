@@ -64,19 +64,24 @@ export const U = {
   uRes: { value: new THREE.Vector2(1, 1) },
   uHasRefl: { value: 0.0 },
   uCam: { value: new THREE.Vector3() },
+  // fine surface detail laid over the baked light in world space (25 December 2026): concrete for the floors, a softer
+  // grain for walls and ceilings (grey maps around 0.5, made from the scene's own CC0 textures)
+  tDetF: { value: null as THREE.Texture | null },
+  tDetW: { value: null as THREE.Texture | null },
+  uDet: { value: 0.0 },
 };
 
 const VS = /* glsl */`
-varying vec2 vUv; varying vec3 vW;
-void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number) {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
 uniform sampler2D lm; uniform float uLogMax, uR0, uFloor; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
-uniform vec2 uRes; uniform vec3 uCam;
-varying vec2 vUv; varying vec3 vW;
+uniform vec2 uRes; uniform vec3 uCam; uniform sampler2D tDetF, tDetW; uniform float uDet;
+varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){
   if (uMirror > 0.5 && vW.y < -0.02) discard;
   vec3 v = texture2D(lm, vUv).rgb;
@@ -84,14 +89,23 @@ void main(){
   // dither turns those contours into grain finer than the eye resolves
   v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   vec3 r = uR0 * (exp2(max(v, 0.0) * uLogMax) - 1.0);
-  if (uFloor > 0.0 && uHasRefl > 0.5 && uMirror < 0.5) {
-    // a satin reflection: fresnel by the angle of view, blurred as the floor's roughness blurs it
+  float dist = length(uCam - vW);
+  float near = uDet * (1.0 - smoothstep(16.0, 46.0, dist));      // detail fades out before it could shimmer
+  if (uFloor > 0.0) {
+    // white polished concrete, matte-satin: its aggregate and trowel grain at two scales (no visible repeat), a
+    // broad cloud of tone, and at grazing angles only the faintest sheen of the room's light (no mirror)
+    float f1 = texture2D(tDetF, vW.xz / 1.7).r, f2 = texture2D(tDetF, vW.xz / 7.9 + 0.37).r;
+    float dF = (f1 - 0.5) * 0.55 + (f2 - 0.5) * 0.75;
+    r *= 1.0 + dF * 0.22 * near;
     vec3 V = normalize(uCam - vW);
-    float c = clamp(V.y, 0.0, 1.0);
-    float F = 0.035 + 0.965 * pow(1.0 - c, 5.0);
-    vec2 s = gl_FragCoord.xy / uRes;
-    vec3 refl = textureLod(uRefl, vec2(s.x, s.y), 2.2 + 1.5 * (1.0 - uFloor)).rgb;
-    r = r * (1.0 - F * 0.6) + refl * F * uFloor;
+    float F = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
+    r += vec3(0.95, 0.96, 1.0) * F * 0.06 * (0.5 + 0.5 * f2);
+  } else if (near > 0.0) {
+    // walls and ceilings: a soft grain, projected along the surface's own axis
+    vec3 n = abs(normalize(vN));
+    vec3 wb = pow(n, vec3(4.0)); wb /= max(1e-4, wb.x + wb.y + wb.z);
+    float g = texture2D(tDetW, vW.zy / 2.3).r * wb.x + texture2D(tDetW, vW.xz / 2.3).r * wb.y + texture2D(tDetW, vW.xy / 2.3).r * wb.z;
+    r *= 1.0 + (g - 0.5) * 0.12 * near;
   }
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
@@ -177,7 +191,9 @@ void main(){
   float F = 0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
   vec2 s = gl_FragCoord.xy / uRes;
   vec2 rip = vec2(sin(vW.x * 3.1 + uTime * 0.9) + sin(vW.z * 4.3 - uTime * 0.7), cos(vW.x * 2.7 - uTime * 0.8)) * 0.0025;
-  vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + rip, 0.6).rgb : vec3(0.7, 0.78, 0.9);
+  vec3 Rd = reflect(-V, normalize(vec3(rip.x * 18.0, 1.0, rip.y * 18.0)));
+  vec3 sky = mix(vec3(0.62, 0.66, 0.68), vec3(0.3, 0.45, 0.72), smoothstep(0.0, 0.7, Rd.y));
+  vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + rip, 0.6).rgb : sky * 1.1;
   vec3 r = vec3(0.012, 0.016, 0.015) + refl * max(F, 0.18);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
@@ -274,6 +290,38 @@ export class Grid {
   }
 
   /** A* on a 0.2 m lattice over the cells with clearance >= r, then pulled taut by line of sight */
+  private comp?: { r: number; lab: Int32Array };
+  /** connected walkable areas of the lattice (for a body of radius r), labelled once */
+  private components(r: number) {
+    if (this.comp && Math.abs(this.comp.r - r) < 1e-3) return this.comp.lab;
+    const S = 2, c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
+    const lab = new Int32Array(W * H).fill(-1), free = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) free[j * W + i] = this.clearance(this.d.x0 + i * c, -(this.d.y0 + j * c)) >= r ? 1 : 0;
+    const stack = new Int32Array(W * H);
+    let next = 0;
+    for (let n0 = 0; n0 < W * H; n0++) {
+      if (!free[n0] || lab[n0] >= 0) continue;
+      let sp = 0; stack[sp++] = n0; lab[n0] = next;
+      while (sp) {
+        const n = stack[--sp], x = n % W, y = (n - x) / W;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if ((dx || dy) && xx >= 0 && yy >= 0 && xx < W && yy < H) { const m = yy * W + xx; if (free[m] && lab[m] < 0) { lab[m] = next; stack[sp++] = m; } }
+        }
+      }
+      next++;
+    }
+    this.comp = { r, lab };
+    return lab;
+  }
+  /** whether two points lie in the same walkable area (no glass, wall or garden bed between them, by any route) */
+  connected(ax: number, az: number, bx: number, bz: number, r: number) {
+    const S = 2, c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
+    const toN = (x: number, z: number) => { const i = Math.round((x - this.d.x0) / c), j = Math.round((-z - this.d.y0) / c); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
+    const lab = this.components(r), a = toN(ax, az), b = toN(bx, bz);
+    return a >= 0 && b >= 0 && lab[a] >= 0 && lab[a] === lab[b];
+  }
+
   path(ax: number, az: number, bx: number, bz: number, r: number): THREE.Vector2[] | null {
     const S = 2;                                   // lattice step in cells
     const c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
@@ -286,6 +334,7 @@ export class Grid {
     if (!ok(s)) {                                  // standing a little too close to something: start from the nearest free node
       const f = this.nearestFree(ax, az, r, 1.5); if (!f) return null; s = toN(f.x, f.z);
     }
+    { const lab = this.components(r); if (lab[s] < 0 || lab[s] !== lab[g]) return null; }   // unreachable: say so at once
     const gs = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), closed = new Uint8Array(W * H);
     const heap: [number, number][] = [];
     const push = (n: number, f: number) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -295,7 +344,7 @@ export class Grid {
     gs[s] = 0; push(s, hf(s));
     const nb = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
     let found = false, iter = 0;
-    while (heap.length && iter++ < 400000) {
+    while (heap.length && iter++ < 250000) {
       const [, n] = pop();
       if (closed[n]) continue;
       closed[n] = 1;
@@ -349,6 +398,38 @@ export class World {
   private floors: THREE.Object3D[] = [];
   readonly rooms = new Map<number, string>();
   private roomJobs = new Map<string, Promise<void>>();
+  // light maps by room (25 December 2026): every room has its half-size map; only the room the visitor is in holds its
+  // full-size one, so the GPU never carries more than one 4096 map (85 MB with mips) at a time
+  private small = new Map<string, THREE.Texture>();
+  private full = new Map<string, THREE.Texture>();
+  private mats = new Map<string, THREE.ShaderMaterial[]>();
+  private focusName?: string;
+  private focusJob = 0;
+  /** the visitor is in this room: its full-size light map comes in, the full maps of other rooms go back to half size */
+  focus(name: string) {
+    if (this.opts.small || name === this.focusName) return;
+    this.focusName = name;
+    const job = ++this.focusJob;
+    for (const [n, t] of [...this.full]) {
+      if (n === name) continue;
+      const sm = this.small.get(n);
+      const swap = (st: THREE.Texture) => { for (const m of this.mats.get(n) ?? []) m.uniforms.lm.value = st; t.dispose(); this.full.delete(n); };
+      if (sm) swap(sm);
+      else {
+        const g = this.def.groups.find((q) => q.name === n);
+        if (g) this.texture(this.base + g.lightmap_small).then((st) => { this.small.set(n, st); if (this.full.get(n) === t && this.focusName !== n) swap(st); }).catch(() => undefined);
+      }
+    }
+    if (this.full.has(name)) return;
+    const g = this.def.groups.find((q) => q.name === name);
+    if (!g || g.lightmap === g.lightmap_small) return;
+    this.texture(this.base + g.lightmap).then((t) => {
+      if (job !== this.focusJob || this.focusName !== name) { t.dispose(); return; }
+      this.full.set(name, t);
+      for (const m of this.mats.get(name) ?? []) m.uniforms.lm.value = t;
+      try { this.renderer.initTexture(t); } catch { /* uploaded at first sight */ }
+    }).catch(() => undefined);
+  }
   /** resolves when a group's light map is on the GPU */
   roomReady(name: string) { return this.roomJobs.get(name) ?? this.ready; }
 
@@ -412,7 +493,12 @@ export class World {
         m.visible = false;
         return mat;
       });
-      const job = this.texture(this.base + (this.opts.small ? g.lightmap_small : g.lightmap)).then((t) => {
+      this.mats.set(g.name, mats);
+      // the first room is loaded at full size straight away (the visit begins there); the others at half size
+      const first = !this.opts.small && g.name === 'pavilion';
+      if (first) this.focusName = 'pavilion';
+      const job = this.texture(this.base + (first ? g.lightmap : g.lightmap_small)).then((t) => {
+        (first ? this.full : this.small).set(g.name, t);
         for (const mat of mats) mat.uniforms.lm.value = t;
         try { this.renderer.initTexture(t); } catch { /* uploaded at first sight */ }
         for (const { m } of meshes) m.visible = true;

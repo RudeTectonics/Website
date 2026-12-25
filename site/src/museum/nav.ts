@@ -46,6 +46,15 @@ export class Walker {
 
   stop() { this.path = null; this.speed = 0; this.face = undefined; this.onArrive = undefined; }
 
+  /** moved along a route (the scroll tour): the body is set on the route, the gaze eased toward f; never into a wall */
+  tracking = false;
+  track(x: number, z: number, f?: Facing) {
+    this.path = null; this.face = undefined; this.onArrive = undefined;
+    this.tracking = true;
+    if (this.grid.clearance(x, z) >= RADIUS - 0.05 || this.grid.clearance(x, z) >= this.grid.clearance(this.pos.x, this.pos.z)) { this.pos.x = x; this.pos.z = z; }
+    if (f && !this.dragging) { this.viewT.yaw = this.view.yaw + wrap(f.yaw - this.view.yaw); this.viewT.pitch = f.pitch; if (f.vfov) this.viewT.vfov = f.vfov; }
+  }
+
   get walking() { return !!this.path; }
 
   /** walk to a floor point around whatever is in the way; false if it cannot be reached */
@@ -62,7 +71,7 @@ export class Walker {
     this.path = p;
     this.seg = 0;
     // a stroll for a few steps, an unhurried walk across a room, a brisk one across the museum
-    this.cruise = opts.cruise ?? THREE.MathUtils.clamp(0.9 + L / 9, 1.25, 3.4);
+    this.cruise = opts.cruise ?? THREE.MathUtils.clamp(1.15 + L / 8, 1.5, 4.0);       // about a fifth quicker than before
     this.face = opts.face;
     this.onArrive = opts.onArrive;
     return true;
@@ -97,7 +106,7 @@ export class Walker {
     // the gaze: eased toward where the visitor wants to look; while walking a path, never faster than ~80 deg/s
     const k = 1 - Math.exp(-dt * (this.dragging ? 18 : 6));
     let dy = wrap(this.viewT.yaw - this.view.yaw) * k;
-    if (this.path && !this.dragging) dy = THREE.MathUtils.clamp(dy, -1.4 * dt, 1.4 * dt);
+    if ((this.path || this.tracking) && !this.dragging) dy = THREE.MathUtils.clamp(dy, -1.75 * dt, 1.75 * dt);   // ~100 deg/s while moving
     this.view.yaw += dy;
     this.view.pitch += (this.viewT.pitch - this.view.pitch) * k;
     this.view.vfov += (this.viewT.vfov - this.view.vfov) * k;
@@ -106,7 +115,7 @@ export class Walker {
     let moved = false;
     if (this.path) {
       const rem = this.remaining();
-      const acc = 1.5;
+      const acc = 1.9;
       // turn first if the way lies behind: speed builds only once the body faces it
       const tgt = this.ahead(Math.min(1.1, rem));
       const dir = new THREE.Vector2(tgt.x - this.pos.x, tgt.y - this.pos.z);
@@ -153,7 +162,7 @@ export class Walker {
         done?.();
       }
     } else if (this.input.f || this.input.s) {
-      const v = this.input.run ? 3.0 : 1.5;
+      const v = this.input.run ? 3.6 : 1.85;
       const fw = new THREE.Vector2(Math.sin(this.view.yaw), -Math.cos(this.view.yaw));
       const rt = new THREE.Vector2(-fw.y, fw.x);
       const want = fw.multiplyScalar(this.input.f * v).add(rt.multiplyScalar(this.input.s * v * 0.8));

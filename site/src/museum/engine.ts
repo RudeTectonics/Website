@@ -239,7 +239,7 @@ export class Pictures {
 const LINE_VS = /* glsl */`
 attribute vec3 aA; attribute vec3 aB; attribute vec4 aP;   // aP: side, end (0|1), t0, t1
 attribute float aW; attribute float aI;
-uniform float uProg, uWidth, uNear; uniform vec2 uRes;
+uniform float uProg, uWidth, uNear, uGlow; uniform vec2 uRes;
 varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ;
 void main(){
   float k = clamp((uProg - aP.z) / max(1e-4, aP.w - aP.z), 0.0, 1.0);
@@ -260,7 +260,8 @@ void main(){
   bool atEnd = aP.y > 0.5;
   vec4 cc = atEnd ? cb : ca;
   vec2 sp = atEnd ? sb + un * over : sa - un * over;
-  sp += side * (aP.x * uWidth * aW);
+  // while the line still carries the film's light it is drawn wider, a crisp core inside a soft halo
+  sp += side * (aP.x * uWidth * aW * (1.0 + 4.0 * uGlow));
   gl_Position = vec4(sp / (uRes * 0.5) * cc.w, cc.z, cc.w);
   // the ribbon's across and along coordinates are screen-space quantities: carried as value * w with w alongside, so
   // the fragment can undo the perspective-correct interpolation (a line from beside the eye to the far end of the hall
@@ -275,10 +276,13 @@ void main(){
   if (vW <= 0.0) discard;
   float side = vSide / vQ, along = vAlong / vQ;
   // a technical pen: an even, crisp line of ink (anti-aliased over a pixel), a touch denser where the nib set down
-  float edge = 1.0 - smoothstep(0.5, 1.0, abs(side));
+  // the core: a crisp line one ribbon-width wide; while glowing, the ribbon is 1 + 4 glow wider and the core keeps
+  // its own width inside a soft halo (the film's luminous lines), then the halo goes and the core alone remains
+  float cw = 1.0 / (1.0 + 4.0 * uGlow);
+  float d = abs(side);
+  float edge = 1.0 - smoothstep(cw * 0.5, cw, d);
   float pool = 1.0 + 0.25 * (1.0 - smoothstep(0.0, 3.0, abs(along)));
-  // while the film's luminous line is still there, the ink line carries its glow and fades it out
-  float glow = uGlow * (1.0 - smoothstep(0.0, 1.0, abs(side))) * 0.6;
+  float glow = uGlow * exp(-d * 4.0) * 0.55;
   gl_FragColor = vec4(uInk, clamp(edge * pool * vI * uAlpha + glow, 0.0, 1.0));
 }`;
 
@@ -319,7 +323,7 @@ const FS_QUAD_VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Positi
 
 /** Weighted blend of up to three plates, then the room materialising out of graphite on paper. */
 const COMP_FS = /* glsl */`
-uniform sampler2D t0, t1, t2; uniform vec3 w; uniform float uReveal, uWash, uColour, uTime; uniform vec3 uPaper; uniform vec2 uRes;
+uniform sampler2D t0, t1, t2; uniform vec3 w; uniform float uReveal, uWash, uColour, uTime, uDark; uniform vec3 uPaper; uniform vec2 uRes;
 varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -339,6 +343,18 @@ vec4 plates(vec2 uv){
 void main(){
   vec4 p = plates(vUv);
   if (uReveal >= 0.999 && uColour >= 0.999) { gl_FragColor = vec4(p.rgb, p.a); return; }
+  if (uDark > 0.5) {
+    // after the film: the drawn space is dark, as the film's last frames are; daylight then enters it. Each surface
+    // appears when the light reaching it does: the brightest first (the sunlit floor, the skylights, the glass), the
+    // shadows last, along an uneven front, while the whole exposure comes up
+    vec2 aspd = vec2(uRes.x / uRes.y, 1.0);
+    float ld = lum(p.rgb);
+    float fd = fbm(vUv * aspd * 5.0 + 1.7);
+    float nd = clamp(1.0 - ld * 1.1 + (fd - 0.5) * 0.1 + length((vUv - vec2(0.5, 0.48)) * aspd) * 0.12, 0.0, 1.0);
+    float rd = smoothstep(nd - 0.28, nd + 0.28, uReveal * 1.6 - 0.3);
+    gl_FragColor = vec4(p.rgb * rd * (0.5 + 0.5 * uReveal), 1.0);
+    return;
+  }
   // graphite rendition: tone from luminance, edges from the luminance gradient, diagonal hatching in the shadows
   vec2 px = 1.0 / uRes;
   float l = lum(p.rgb);

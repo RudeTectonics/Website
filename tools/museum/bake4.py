@@ -101,6 +101,13 @@ def group_of(o):
 for o in HAZE_OBJ:
     o.hide_render = True
 glass_set = set(GLASS_OBJ)
+# the glazing lets light through: in a bake Cycles treats refractive glass as opaque to shadow rays (no caustics), so the
+# gallery's wall of glass, the atrium's slits and every pane would cast a full shadow. Invisible to all light paths here
+# (the browser draws the glass itself); about 8 % of the light real glass would hold back is not modelled
+for o in GLASS_OBJ:
+    for k in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter"):
+        if hasattr(o, k):
+            setattr(o, k, False)
 groups, organic, veg, water, emit = {}, {}, [], [], []
 for o in list(bpy.data.objects):
     if o.type != "MESH" or o.hide_render:

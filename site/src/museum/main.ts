@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { b2t, loadTexture, Lines, PAPER, Pictures, quad, SHADERS, stationPose, type MuseumDef, type Pose } from './engine';
 import { World, U as WU, type WorldDef } from './world';
 import { Walker, RADIUS, anglesOf, dirOf } from './nav';
+import { Tour, type TourStop } from './tour';
 import { Sculpture, AIR } from './sculpture';
 import { Dust } from './dust';
 
@@ -32,7 +33,7 @@ declare global { interface Window { __museum?: Record<string, unknown>; __museum
 const Q = new URLSearchParams(location.search);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const BASE = new URL('./museum/', location.href).href;
-const FILM = new URL('./film4/', location.href).href;
+const FILM = new URL('./film5/', location.href).href;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // the half-size renders only where the screen itself is small in device pixels (phones), or on request
 const small = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) < 1400);
@@ -77,7 +78,7 @@ try {
 } catch {
   renderer = undefined as unknown as THREE.WebGLRenderer;
 }
-const PR = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, phone ? 1.5 : 2);
+const PR = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, phone ? 1.5 : 1.6);   // 1.6: sharp with 4x MSAA, and a third fewer pixels than 2 on dense screens
 
 const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.12, 400);      // the body keeps the eye 0.32 m from any wall
 const rts: THREE.WebGLRenderTarget[] = [];
@@ -88,7 +89,7 @@ const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 const comp = quad(SHADERS.COMP_FS, {
   t0: { value: null }, t1: { value: null }, t2: { value: null }, w: { value: new THREE.Vector3(1, 0, 0) },
-  uReveal: { value: 1 }, uWash: { value: 1 }, uColour: { value: 1 }, uTime: { value: 0 }, uPaper: { value: new THREE.Vector3(PAPER.r, PAPER.g, PAPER.b) },
+  uReveal: { value: 1 }, uWash: { value: 1 }, uColour: { value: 1 }, uTime: { value: 0 }, uDark: { value: 0 }, uPaper: { value: new THREE.Vector3(PAPER.r, PAPER.g, PAPER.b) },
   uRes: { value: new THREE.Vector2(1, 1) },
 });
 comp.material.blending = THREE.NoBlending;
@@ -201,7 +202,7 @@ function releaseWalls(room: string) {
 
 // rooms: the grid knows six (pavilion, architecture, gallery, drum, court, vision); the interface speaks of five places
 type Room = 'pavilion' | 'architecture' | 'art' | 'vision' | 'garden';
-const placeOf = (r: string): Room => (r === 'gallery' || r === 'drum' ? 'art' : r === 'court' ? 'garden' : (r || 'pavilion') as Room);
+const placeOf = (r: string): Room => (r === 'gallery' ? 'art' : r === 'drum' || r === 'court' ? 'garden' : (r || 'pavilion') as Room);
 let here0: Room = 'pavilion';            // the place the visitor is in
 const EXPOSURE: Record<string, number> = { pavilion: 0.72, architecture: 0.85, gallery: 0.45, court: 0.35, drum: 0.2, vision: 0.16, exterior: 0.4 };
 let exposureEV = 0.8;
@@ -238,13 +239,16 @@ function placePose(r: Room) {
   if (r === 'architecture') return at('a0');
   if (r === 'art') return at('g0');
   if (r === 'vision') return at('c0');
-  if (r === 'garden') { const p = b2t([-32.2, 9.6, 1.6]), t = b2t([-38.0, 16.0, 1.4]); return { x: p.x, z: p.z, face: anglesOf(t.clone().sub(p)) }; }
+  // the garden one walks into is the moss garden under the oculus at the end of the gallery (the courtyard along
+  // the gallery is a garden seen through its glass)
+  if (r === 'garden') { const p = b2t([-62.0, 2.5, 1.6]), t = b2t([-70.5, 1.0, 2.6]); return { x: p.x, z: p.z, face: anglesOf(t.clone().sub(p)) }; }
   return at('hero');
 }
 /** go to a place: a continuous walk from wherever the visitor stands, around everything in the way */
 function travel(r: Room | string) {
   const room = (r === 'concepts' ? 'vision' : r) as Room;
   if (project) { closeProject().then(() => travel(room)); return; }
+  leaveTour();
   focusId = undefined;
   const p = placePose(room);
   for (const rr of roomsFor(room)) loadWalls(rr);
@@ -381,17 +385,42 @@ function updateKeys() {
 }
 
 let wheelT = 0;
+// the scroll tour: the route, where the body is along it (tourS) and where the wheel has asked it to be (tourT)
+let tour: Tour | undefined, touring = false, tourS = 0, tourT = 0;
+let tourHold: number | undefined, tourHoldAcc = 0;          // the stop the body rests at, and the scroll since arriving
+let tourJoin: THREE.Vector3 | undefined;
+function leaveTour() { if (touring) { touring = false; walker.tracking = false; tourJoin = undefined; tourHold = undefined; } }
 addEventListener('wheel', (e) => {
   if (sheetOpen || phase !== 'museum') return;
   if (project && (e.target as Element | null)?.closest?.('#info')) return;      // let the text scroll
   e.preventDefault();
   if (project) return;
-  // sideways (a trackpad's two-finger swipe): look around; vertical: a few steps forward or back
+  // sideways (a trackpad's two-finger swipe): look around; vertical: walk the museum's route forward or back
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { walker.viewT.yaw += e.deltaX * 0.0022; return; }
   const now = performance.now();
-  if (now - wheelT < 60) return;
+  const dy = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  if (!tour?.ready) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
+  if (!touring) {
+    // join the route at its nearest point in plain sight; the first moments glide onto it
+    const n = tour.nearest(walker.pos.x, walker.pos.z);
+    if (!n) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
+    touring = true; tourS = tourT = n.s; tourJoin = walker.pos.clone();
+    walker.stop();
+  }
   wheelT = now;
-  stepAlong(e.deltaY > 0 ? 1.6 : -1.6);
+  const step = THREE.MathUtils.clamp(dy, -260, 260);
+  // held before a work: a little more scrolling (about one and a half notches) is needed to walk on, so a steady
+  // scroll still stops at every work
+  if (tourHold !== undefined) {
+    tourHoldAcc += step;
+    if (Math.abs(tourHoldAcc) < 150) return;
+    tourHold = undefined;
+  }
+  tourT += step * 0.0125;                                       // a wheel notch (100) is about 1.25 m of the route
+  // never run more than a few metres ahead of the body, and never past the next stop in the direction of travel
+  tourT = THREE.MathUtils.clamp(tourT, tourS - 6, tourS + 6);
+  const nx = tour.next(tourS, Math.sign(step));
+  tourT = step > 0 ? Math.min(tourT, nx) : Math.max(tourT, nx);
 }, { passive: false });
 /** a few steps along the gaze (or back), stopping short of anything in the way */
 function stepAlong(d: number) {
@@ -452,7 +481,7 @@ addEventListener('keydown', (e) => {
   }
   if ((e.target as Element | null)?.closest?.('#info')) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'Shift'].includes(k)) { e.preventDefault(); keys.add(k); updateKeys(); }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'Shift'].includes(k)) { e.preventDefault(); keys.add(k); updateKeys(); if (k !== 'Shift') leaveTour(); }
   if (e.key === 'Enter' && focusId && document.activeElement === document.body) openItem(focusId);
 });
 addEventListener('keyup', (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (keys.delete(k)) updateKeys(); });
@@ -473,6 +502,7 @@ addEventListener('pointermove', (e) => {
 /** a click or tap: on a work, stand before it (and on the work already before you, open it); elsewhere, walk there */
 function select(x: number, y: number) {
   if (phase !== 'museum' || project) return;
+  leaveTour();
   const id = frameAt(x, y);
   if (id === AIR_ID) { focusAir(); return; }
   if (id) { if (id === focusId && !walker.walking) openItem(id); else focusFrame(id); return; }
@@ -905,6 +935,7 @@ class Audio {
   on = false;
   private bufs = new Map<string, Promise<AudioBuffer | undefined>>();
   private master?: GainNode;
+  private bus?: GainNode;                        // the museum's music as a whole (rises from the film's soundtrack)
   private stems = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
   private intro?: { src: AudioBufferSourceNode; gain: GainNode };
   private place = 'pavilion';
@@ -922,7 +953,9 @@ class Audio {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.on ? 1 : 0;
     this.master.connect(this.ctx.destination);
-    for (const n of ['score_intro', 'museum_pad', 'museum_keys', 'museum_glass', 'garden_air', 'ui_open_v5', 'ui_close_v5']) this.buf(n);
+    this.bus = this.ctx.createGain();
+    this.bus.connect(this.master);
+    for (const n of ['museum_pad', 'museum_keys', 'museum_glass', 'garden_air', 'ui_open_v5', 'ui_close_v5']) this.buf(n);
   }
   private buf(n: string) {
     let b = this.bufs.get(n);
@@ -942,33 +975,21 @@ class Audio {
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on ? 'Sound on' : 'Sound off';
     }
-    if (on && phase === 'museum') this.startMuseum(0);
-    else if (on && (phase === 'film' || phase === 'line')) {
-      // switched on mid-film or mid-drawing: the score joins where the visit is (at the film's start, its 'playing'
-      // event starts it, in step with the first frame)
-      const v = $<HTMLVideoElement>('filmv');
-      if (phase === 'line') this.startIntro((filmCfg.duration ?? v.duration ?? 16.4) + Math.max(0, lineT));
-      else if (!v.paused && v.currentTime > 0.05) this.startIntro(v.currentTime);
-    }
+    // the film's own soundtrack follows the same switch
+    const v = $<HTMLVideoElement>('filmv');
+    if (phase === 'film' || phase === 'line') v.muted = !on;
+    if (on && (phase === 'museum' || phase === 'line')) this.startMuseum(0);
   }
-  /** the score of the opening, from the film's first frame (offset: how far into the film it already is) */
-  private introAsked = false;
-  async startIntro(offset = 0) {
-    if (!this.ctx || this.introAsked) return;
-    this.introAsked = true;                        // once only, however many callers race here
-    const b = await this.buf('score_intro');
-    if (!b || this.intro) return;
-    const gain = this.ctx.createGain();
-    const src = this.ctx.createBufferSource(); src.buffer = b;
-    src.connect(gain).connect(this.master!);
-    const t0 = this.ctx.currentTime + 0.02;
-    src.start(t0, Math.min(offset, b.duration - 0.1));
-    this.intro = { src, gain };
-    // the museum's stems take over where the score arrives (32.175 s), the score's tail fading under them
-    const arriveAt = t0 + Math.max(0, 32.175 - offset);
-    this.startMuseum(arriveAt);
-    gain.gain.setValueAtTime(1, Math.max(t0, arriveAt));
-    gain.gain.linearRampToValueAtTime(0, Math.max(t0, arriveAt) + 3.8);
+  /** the film's last frame: the museum's music rises under the film's own fading soundtrack, at the film's level at
+   *  first (it is mixed about 5 dB quieter than the stems), reaching its own as the room is lit */
+  handover() {
+    if (!this.ctx || !this.on || !this.bus) return;
+    const now = this.ctx.currentTime;
+    this.bus.gain.cancelScheduledValues(now);
+    this.bus.gain.setValueAtTime(0.0001, now);
+    this.bus.gain.linearRampToValueAtTime(0.55, now + 3.5);
+    this.bus.gain.linearRampToValueAtTime(1.0, now + 12.0);
+    this.startMuseum(now);
   }
   /** the museum's stems: started together (phase-aligned), each looping, mixed by place */
   async startMuseum(at: number) {
@@ -983,7 +1004,7 @@ class Audio {
       const gain = this.ctx!.createGain();
       gain.gain.value = 0;
       const src = this.ctx!.createBufferSource(); src.buffer = b; src.loop = true;
-      src.connect(gain).connect(this.master!);
+      src.connect(gain).connect(this.bus ?? this.master!);
       src.start(t);
       this.stems.set(n, { src, gain });
     });
@@ -1024,18 +1045,16 @@ $('sound').onclick = () => audio.set(!audio.on);
 type Phase = 'gate' | 'film' | 'line' | 'museum';
 let phase: Phase = 'gate';
 let lineT = -1;                  // seconds into the line sequence
-const LINE_DUR = 17.0;
+const LINE_DUR = 12.4;           // from the film's hand-over to the first free step in the atrium
 const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
 
 /** The opening film (film3/film.json) ends on one luminous line drawn up the paper toward the vanishing point. The
  *  museum's first line, the axis of its floor, starts exactly there: the camera sits just above the floor at the
  *  film's own height and pitch (from the paper's horizon), so the axis lies on the film's line, and the camera goes on
  *  forward along it, rising, while the rest of the museum is drawn around it. */
-interface FilmCfg { sources: Record<string, string>; first_frame?: string; last_frame?: string; duration?: number; line: { bottom: number[]; top: number[]; horizon: number } }
+interface FilmCfg { sources: Record<string, string>; first_frame?: string; last_frame?: string; duration?: number; handover?: number; audio?: boolean; line: { bottom: number[]; top: number[]; horizon: number; vp?: number[]; axis_bottom?: number[] } }
 let filmCfg: FilmCfg = { sources: { mp4: 'parallax_film.mp4' }, line: { bottom: [0.505, 1], top: [0.499, 0.45], horizon: 0.333 } };
 let C0 = P([0, -16.75, 0.16], [0, 82, 0], 52, 0);          // replaced from museum.json (line_cams)
-let C1 = P([0, -14.6, 0.9], [0, 82, 2.6], 54, 0);
-let firstReach = 1.5;                // metres of the axis already drawn when the film ends (to the film line's top)
 function coverMap() {
   const v = $<HTMLVideoElement>('filmv');
   const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
@@ -1046,19 +1065,22 @@ function calibrateLine() {
   if (!def) return;
   const m = coverMap();
   const L = filmCfg.line;
-  const yh = m.oy + m.dh * L.horizon, yt = m.oy + m.dh * L.top[1];
-  const tanHalf = Math.tan(THREE.MathUtils.degToRad(C0.vfov) / 2);
-  // the horizon above the centre: the camera looks down by this much
-  const down = Math.atan((0.5 - yh / H) * 2 * tanHalf);
-  const c0 = def.line_cams?.c0?.loc ?? [0, -16.75, 0.16];
-  C0 = P(c0, [c0[0], c0[1] + 10 * Math.cos(down), c0[2] - 10 * Math.sin(down)], C0.vfov, 0);
-  // how far along the floor the film's line reaches: the angle below the horizon of its top end
-  const below = Math.atan((yt - yh) / H * 2 * tanHalf);
-  firstReach = THREE.MathUtils.clamp(c0[2] / Math.tan(Math.max(0.01, below)), 0.4, 12);
+  const vp = L.vp ?? L.top, ab = L.axis_bottom ?? L.bottom;
+  // where the film's vanishing point and floor axis fall on this screen (the film is shown cropped to cover it)
+  const vxn = ((m.ox + m.dw * vp[0]) / W) * 2 - 1, vyn = 1 - ((m.oy + m.dh * vp[1]) / H) * 2;
+  const axn = ((m.ox + m.dw * ab[0]) / W) * 2 - 1, ayn = 1 - ((m.oy + m.dh * ab[1]) / H) * 2;
+  const V0 = 60, tanV = Math.tan(THREE.MathUtils.degToRad(V0) / 2), tanH = tanV * (W / H);
+  // the axis of the atrium and the hall recedes to the film's vanishing point: a slight turn to the left and a look
+  // down so the horizon sits where the film's floor ends; the eye stands a little right of the axis, so the floor
+  // axis meets the bottom edge where the film's luminous axis does
+  const yaw = Math.atan(vxn * tanH), down = Math.atan(vyn * tanV);
+  const h = 1.25;
+  const side = THREE.MathUtils.clamp(((axn - vxn) / Math.min(-0.2, ayn - vyn)) * (W / H) * h, -0.6, 0.6);
+  const loc: [number, number, number] = [side, -16.2, h];
+  const dir = [-Math.sin(yaw) * Math.cos(down), Math.cos(yaw) * Math.cos(down), -Math.sin(down)];
+  C0 = P(loc, [loc[0] + 10 * dir[0], loc[1] + 10 * dir[1], loc[2] + 10 * dir[2]], V0, 0);
   if (lines) { lineScene.remove(lines.mesh); lines.mesh.geometry.dispose(); }
-  const segs = lineSegments();
-  penSegs = segs;
-  lines = new Lines(segs);
+  lines = new Lines(lineSegments());
   lines.mat.uniforms.uRes.value.set(W * PR, H * PR);
   lineScene.add(lines.mesh);
 }
@@ -1067,98 +1089,143 @@ function calibrateLine() {
  *  apertures, glazing, proportions (museum.json lines, orders 0 to 8), with faint construction rays to the vanishing point */
 function lineSegments() {
   const segs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number; i?: number }[] = [];
-  // a technical pen's weights: 0.35 mm for the regulating line and the floor's edge, 0.25 for walls and openings,
-  // 0.18 for ceilings and apertures, 0.13 for the grid, glazing and the frames' proportions
-  const W8: Record<string, number> = { first: 1.7, grid: 0.55, floor: 1.35, walls: 1.2, ceiling: 0.95, openings: 1.1, apertures: 0.85, glazing: 0.7, proportions: 0.7 };
-  const I8: Record<string, number> = { grid: 0.55, glazing: 0.8, proportions: 0.85 };
-  const y0 = C0.pos.z * -1;                        // the camera's place along the axis (Blender y)
-  // construction: the horizon at eye height, drawn first and faint
-  segs.push({ a: b2t([-60, 60, 1.65]), b: b2t([60, 60, 1.65]), t0: 0.27, t1: 0.36, w: 0.5, i: 0.34 });
+  // weights of a fine architectural line: the floor axis and the floor's edges strongest, then walls and openings,
+  // the ceiling and roof apertures lighter, the grid, the glazing and the frames' proportions finest
+  const W8: Record<string, number> = { first: 1.6, grid: 0.6, floor: 1.3, walls: 1.15, ceiling: 0.95, openings: 1.05, apertures: 0.85, glazing: 0.7, proportions: 0.7 };
+  const I8: Record<string, number> = { grid: 0.6, glazing: 0.8, proportions: 0.85 };
+  // the film ends on a floor grid, its axis, walls and ceiling lines: the museum's own are there from the first frame
+  // (fading in under the film's fade); its openings, apertures, glazing and frames are then drawn out of them
+  const BASE = new Set(['first', 'grid', 'floor', 'walls', 'ceiling']);
+  segs.push({ a: b2t([-60, 60, 1.65]), b: b2t([60, 60, 1.65]), t0: -1, t1: -0.5, w: 0.5, i: 0.3 });
+  // the film's floor is ruled in a fine grid: the drawing's regulating grid on the atrium's and the hall's floors
+  // (2.4 m), there from the first frame and the first lines to go as the light comes
+  const RG = 2.4;
+  for (let x = -14.4; x <= 14.41; x += RG) segs.push({ a: b2t([x, -18, 0]), b: b2t([x, 18, 0]), t0: -1, t1: -0.5, w: 0.5, i: 0.42 });
+  for (let y = -16.8; y <= 16.81; y += RG) segs.push({ a: b2t([-14.4, y, 0]), b: b2t([14.4, y, 0]), t0: -1, t1: -0.5, w: 0.5, i: 0.42 });
+  for (let x = -7.2; x <= 7.21; x += RG) segs.push({ a: b2t([x, 18, 0]), b: b2t([x, 82, 0]), t0: -1, t1: -0.5, w: 0.45, i: 0.36 });
+  for (let y = 19.2; y <= 81.61; y += RG) segs.push({ a: b2t([-7.2, y, 0]), b: b2t([7.2, y, 0]), t0: -1, t1: -0.5, w: 0.45, i: 0.36 });
   const byOrder = new Map<number, number>();
   for (const l of def.lines) {
     const [x0, ly0, z0, x1, ly1, z1, g, o] = l as [number, number, number, number, number, number, string, number];
     if (g === 'first') {
-      // the film's line, already there, then carried on to the end of the Architecture hall
-      const mid = y0 + firstReach;
-      segs.push({ a: b2t([x0, Math.max(ly0, y0 - 3), 0]), b: b2t([x0, mid, 0]), t0: -1, t1: -0.5, w: W8.first });
-      segs.push({ a: b2t([x0, mid, 0]), b: b2t([x1, ly1, z1]), t0: 0.0, t1: 0.3, w: W8.first });
+      segs.push({ a: b2t([x0, -19, 0]), b: b2t([x1, ly1, z1]), t0: -1, t1: -0.5, w: W8.first });
       continue;
     }
-    const k = byOrder.get(o) ?? 0; byOrder.set(o, k + 1);
-    // only the film's own line goes on at once; the rest of the drawing waits for the paper to come up
-    const start = 0.3 + (o - 1) * 0.062 + Math.min(0.07, k * 0.005);
-    const dur = 0.15 + (o === 3 ? 0.05 : 0);
-    segs.push({ a: b2t([x0, ly0, z0]), b: b2t([x1, ly1, z1]), t0: start, t1: start + dur, w: W8[g] ?? 1, i: I8[g] ?? 1 });
+    let t0 = -1, t1 = -0.5;
+    if (!BASE.has(g)) {
+      const k = byOrder.get(o) ?? 0; byOrder.set(o, k + 1);
+      t0 = 0.02 + (o - 5) * 0.19 + Math.min(0.08, k * 0.004);
+      t1 = t0 + 0.24;
+    }
+    segs.push({ a: b2t([x0, ly0, z0]), b: b2t([x1, ly1, z1]), t0, t1, w: W8[g] ?? 1, i: I8[g] ?? 1 });
     if ((g === 'floor' || g === 'ceiling') && Math.abs(x1 - x0) < 1e-3 && Math.abs(z1 - z0) < 1e-3 && Math.abs(ly1 - ly0) > 1) {
       const far = Math.max(ly0, ly1);
-      segs.push({ a: b2t([x0, far, z0]), b: b2t([x0, far + 30, z0]), t0: start + dur * 0.6, t1: start + dur + 0.25, w: 0.5, i: 0.3 });
+      segs.push({ a: b2t([x0, far, z0]), b: b2t([x0, far + 30, z0]), t0: -1, t1: -0.5, w: 0.45, i: 0.3 });
     }
   }
   return segs;
 }
 
-const LUMINOUS = new THREE.Color(0xfbfaf6), GRAPHITE = new THREE.Color(0x121110);
-/** the drawing's progress: brisk as it leaves the film, then slower and slower, so the space can be read forming */
-const drawProg = (t: number) => { const x = THREE.MathUtils.clamp((t - 0.15) / 12.6, 0, 1); return 1 - Math.pow(1 - x, 2.1); };
+const LUMINOUS = new THREE.Color(0xf6f3ec);
+/** the drawing's progress: the rest of the museum drawn out of the film's lines, brisk at first, then slowing */
+const drawProg = (t: number) => { const x = THREE.MathUtils.clamp((t - 0.6) / 8.0, 0, 1); return 1 - Math.pow(1 - x, 1.8); };
 function lineFrame(t: number) {
-  // the camera never stops: it leaves the film's last frame moving forward along the line, and rises to the atrium
-  const u = smooth(0.0, 15.6, t);
-  pose = along([C0, C1, stationPose(def.stations.hero)], u * u * (3 - 2 * u) * 0.4 + u * 0.6);
+  // the camera carries the film's forward glide on without a pause: moving from the first frame, it rises from the
+  // film's low viewpoint to eye height and settles, turning gently, on the atrium's first view
+  const s0 = THREE.MathUtils.clamp(t / 11.4, 0, 1);
+  const u = 1 - Math.pow(1 - s0, 2.2);
+  pose = along([C0, stationPose(def.stations.hero)], u);
   viewShift = 0;
-  // the film's frame stays, then gives way to the paper slowly and unevenly (a long dissolve under the lines)
-  const paper = smooth(0.9, 4.2, t);
+  // the film fades itself out beneath (screen-blended, so its light adds to the drawing's and never darkens it)
   const fv = $('film');
-  fv.style.opacity = String(1 - paper);
-  fv.style.filter = paper > 0.01 ? `blur(${(paper * 6).toFixed(2)}px) brightness(${(1 + paper * 0.6).toFixed(2)})` : '';
-  // the film's own forward glide carries on after its last frame: a slow push in, centred on its line, as it dissolves
-  const push = 1 + 0.07 * smooth(0.6, 4.4, t) + 0.012 * Math.min(1, t / 1.2);
-  fv.style.transform = `scale(${push.toFixed(4)})`;
-  fv.style.transformOrigin = `${(filmCfg.line.bottom[0] * 100).toFixed(1)}% ${(filmCfg.line.horizon * 100).toFixed(1)}%`;
-  if (t > 4.4) fv.hidden = true;
+  if (t > 1.6 && !fv.hidden) fv.hidden = true;
   if (lines) {
-    const prog = drawProg(t);
-    lines.mat.uniforms.uProg.value = prog;
-    // over the film's luminous line, as wide and as bright; then condensing to a technical pen's hairline in ink
-    lines.mat.uniforms.uWidth.value = (2.6 - 1.85 * smooth(0.5, 2.6, t)) * PR;
-    lines.mat.uniforms.uGlow.value = 1 - smooth(0.4, 2.2, t);
-    lines.mat.uniforms.uAlpha.value = 1 - smooth(15.0, 16.6, t);
-    (lines.mat.uniforms.uInk.value as THREE.Color).copy(LUMINOUS).lerp(GRAPHITE, smooth(0.9, 3.0, t));
-    pen(t, prog);
+    lines.mat.uniforms.uProg.value = drawProg(t);
+    // as wide and as luminous as the film's lines at first, then condensing to a fine, sharp architectural line
+    const px = H / 720;
+    lines.mat.uniforms.uWidth.value = (1.15 * px - (1.15 * px - 0.55) * smooth(1.0, 7.5, t)) * PR;
+    lines.mat.uniforms.uGlow.value = 0.85 - 0.7 * smooth(0.6, 6.0, t);
+    lines.mat.uniforms.uAlpha.value = smooth(0.0, 0.95, t) * (1 - smooth(9.4, 11.6, t));
+    (lines.mat.uniforms.uInk.value as THREE.Color).copy(LUMINOUS);
   }
-  // graphite shading, then restrained watercolour washes, then the photograph: architecture becomes an experience
-  comp.material.uniforms.uReveal.value = smooth(11.2, 13.4, t);
-  comp.material.uniforms.uWash.value = smooth(12.6, 14.4, t);
-  comp.material.uniforms.uColour.value = smooth(13.8, 16.4, t);
+  // geometry becomes architecture: daylight enters the drawn space, the brightest surfaces first, until the room is lit
+  comp.material.uniforms.uDark.value = 1;
+  comp.material.uniforms.uReveal.value = smooth(5.6, 11.2, t);
+  comp.material.uniforms.uWash.value = 1;
+  comp.material.uniforms.uColour.value = 1;
 }
 
-/** the drafting pen: its nib rides the head of the main stroke being drawn, lifts between strokes, leaves at the end */
-const penEl = $('pen');
-const penAt = new THREE.Vector2(-999, -999), penV = new THREE.Vector2();
-let penSegs: { a: THREE.Vector3; b: THREE.Vector3; t0: number; t1: number; w: number }[] = [];
-function pen(t: number, prog: number) {
-  if (!penEl || !lines) return;
-  // the stroke the hand is on: the heaviest one under way (the pen draws the primary lines; the fine ones follow)
-  let best: (typeof penSegs)[number] | undefined, bw = -1;
-  for (const s of penSegs) if (prog >= s.t0 && prog < s.t1 && s.w > bw && s.t0 >= 0) { best = s; bw = s.w; }
-  const show = 1 - smooth(13.0, 14.2, t);
-  const vis = smooth(1.4, 2.4, t) * show;
-  if (best) {
-    const k = (prog - best.t0) / (best.t1 - best.t0);
-    const p = best.a.clone().lerp(best.b, k).project(camera);
-    if (p.z < 1) {
-      const target = new THREE.Vector2((p.x * 0.5 + 0.5) * W, (0.5 - p.y * 0.5) * H);
-      if (penAt.x < -900) penAt.copy(target);
-      // a critically damped glide: exact on a stroke, a quick lifted move to the next
-      const d = target.clone().sub(penAt);
-      const lift = Math.min(1, d.length() / 60);
-      penV.lerp(d.multiplyScalar(lift > 0.5 ? 9 : 30), 0.5);
-      penAt.addScaledVector(penV, 1 / 60);
-      if (lift < 0.5) penAt.copy(target);
-      penEl.style.transform = `translate(${penAt.x.toFixed(1)}px, ${penAt.y.toFixed(1)}px)`;
-      penEl.classList.toggle('lifted', lift > 0.5);
+/** one frame of the scroll tour: the body eases along the route toward where the wheel asked it to be (quick to
+ *  start, slowing into each stop), the gaze follows the route and turns to each work as it is reached */
+function tourStep(dt: number) {
+  const now = performance.now();
+  const T = tour!;
+  // the stops are detents: once the wheel has rested, the walk settles on the nearest stop within reach
+  if (now - wheelT > 240 && tourHold === undefined) { const st = T.stopNear(tourT, 1.8); if (st) tourT += (st.stop.s - tourT) * (1 - Math.exp(-dt * 3.5)); }
+  // arrived at a stop: rest there until the visitor scrolls on
+  if (tourHold === undefined) { const st = T.stopNear(tourS, 0.12); if (st && Math.abs(tourT - st.stop.s) < 0.15) { tourHold = st.stop.s; tourHoldAcc = 0; } }
+  const diff = tourT - tourS;
+  const v = THREE.MathUtils.clamp(diff * 2.2, -3.2, 3.2);          // m/s, eased: no jolt at the start or the end
+  tourS += v * dt;
+  let p = T.at(tourS);
+  if (tourJoin) {                                                  // gliding from where the visitor stood onto the route
+    const k = Math.min(1, Math.abs(tourS - tourT) < 0.05 ? 1 : (walker.pos.distanceTo(new THREE.Vector3(p.x, walker.pos.y, p.y)) < 0.15 ? 1 : 0.12));
+    p = new THREE.Vector2(walker.pos.x + (p.x - walker.pos.x) * k, walker.pos.z + (p.y - walker.pos.z) * k);
+    if (k >= 1) tourJoin = undefined;
+  }
+  const back = diff < -0.05;
+  const near = T.stopNear(tourS, 3.2);
+  let yaw = T.heading(tourS, back), pitch = 0, vfov = walker.baseVfov;
+  if (near) {
+    const k = 1 - THREE.MathUtils.smoothstep(near.d, 0.4, 3.2);
+    yaw = yaw + wrapA(near.stop.face.yaw - yaw) * k;
+    pitch = (near.stop.face.pitch ?? 0) * k;
+    vfov = walker.baseVfov + ((near.stop.face.vfov ?? walker.baseVfov) - walker.baseVfov) * k;
+    // arrived before a work: it is in focus, as if chosen (its label shows; a click opens it)
+    if (near.d < 0.4 && near.stop.work && focusId !== near.stop.work && Math.abs(diff) < 0.6) {
+      const was = focusId ? pictures.items.get(focusId) : undefined; if (was) was.target = 0;
+      focusId = near.stop.work;
+      const it = pictures.items.get(focusId); if (it) it.target = 1;
+      focusReach = 12;
     }
   }
-  penEl.style.opacity = String(best ? vis : vis * 0.0);
+  walker.track(p.x, p.y, { yaw, pitch, vfov });
+}
+const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** the route's stops, in the order of a visit, each a place to stand before a work (or a view) and the way to face */
+function tourStops(): TourStop[] {
+  const out: TourStop[] = [];
+  const fr = (id: string) => def.frames.find((f) => f.id === id);
+  const atWork = (id: string) => {
+    const f = fr(id); if (!f) return;
+    const o = f.outer, fh = Math.abs(o[2][2] - o[1][2]), fw = b2t(o[0]).distanceTo(b2t(o[1]));
+    const st = walker.standFor(b2t(f.centre), b2t(f.normal).sub(b2t([0, 0, 0])), fw, fh, W / H < 1 ? (W / H) * 0.72 : W / H);
+    if (st) out.push({ id, x: st.x, z: st.z, face: { ...st.face, vfov: 56 }, work: id });
+  };
+  const view = (id: string, at: number[], look: number[], vfov = 56) => { const a = b2t([at[0], at[1], 1.65]), b = b2t(look); out.push({ id, x: a.x, z: a.z, face: { ...anglesOf(b.clone().sub(a)), vfov } }); };
+  const ids = (pre: string) => def.frames.filter((f) => f.id.startsWith(pre));
+  const by = (pre: string, key: (f: { centre: number[] }) => number) => ids(pre).sort((a, b) => key(a) - key(b)).map((f) => f.id);
+  // the atrium, then the Architecture hall: up its east wall, Javits at the end, down the west wall
+  view('atrium', [0, -12], [0, 17, 6.4]);
+  by('arch_e', (f) => f.centre[1]).forEach(atWork);
+  atWork('arch_end');
+  by('arch_w', (f) => -f.centre[1]).forEach(atWork);
+  // back through the atrium, turning west to the Art gallery: its paintings westward, the moss garden, the glass
+  view('atrium-w', [-4, 2.5], [-30, 2.5, 2.2]);
+  atWork('art_x1');
+  by('art_s', (f) => -f.centre[0]).forEach(atWork);
+  atWork('art_x2');
+  by('art_d', (f) => Math.atan2(f.centre[1] - 2.5, f.centre[0] + 68)).forEach(atWork);
+  view('garden', [-63.5, 2.5], [-70.5, 1.0, 2.4], 60);
+  view('courtyard', [-38, 3.6], [-38, 14, 2.6], 60);
+  // through the atrium east to Concepts: round its walls, then beneath the installation
+  view('atrium-e', [4, 2.5], [30, 2.5, 2.2]);
+  by('con_s', (f) => f.centre[0]).forEach(atWork);
+  by('con_e', (f) => f.centre[1]).forEach(atWork);
+  by('con_n', (f) => -f.centre[0]).forEach(atWork);
+  { const p = b2t([AIR.centre[0] - 8.5, AIR.centre[1] - 8.2, 1.65]), c = b2t(AIR.centre); out.push({ id: 'air', x: p.x, z: p.z, face: { ...anglesOf(c.clone().sub(p)), vfov: 62 }, work: AIR_ID }); }
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------------ frame loop
@@ -1195,16 +1262,17 @@ function frame() {
     lineT = frozenT ?? lineT + dt;
     // the pen finishes its last strokes while the atrium arrives: on a slow connection the drawing waits here, complete,
     // rather than revealing an empty room (on a normal one the room was ready long before)
-    if (!heroReady && frozenT === undefined && lineT > 10.9) lineT = 10.9;
+    if (!heroReady && frozenT === undefined && lineT > 5.5) lineT = 5.5;
     lineFrame(lineT);
     targetEV = EXPOSURE.pavilion;
     if (lineT >= LINE_DUR && frozenT === undefined) arrive();
   } else {
+    if (touring && tour) tourStep(dt);
     walker.update(dt);
     pose = { pos: walker.pos.clone(), target: walker.pos.clone().add(dirOf(walker.view.yaw, walker.view.pitch)), vfov: walker.view.vfov };
     // the room underfoot: the place, its sound, and the eye adapting to its light
     const r = world.roomAt(walker.pos.x, walker.pos.z);
-    if (r) { setPlace(placeOf(r)); targetEV = EXPOSURE[r] ?? targetEV; }
+    if (r) { setPlace(placeOf(r)); targetEV = EXPOSURE[r] ?? targetEV; world.focus(r); }
     // a work stays in focus while the visitor stays with it; walking on (or turning away) lets it go, label and all
     if (focusId && !walker.walking) {
       let away = false;
@@ -1361,14 +1429,13 @@ function playFilm() {
   const f = $('film'), v = $<HTMLVideoElement>('filmv');
   phase = 'film';
   $('gate').classList.add('gone');
-  f.hidden = false; f.style.opacity = '1';
-  // the film is silent: the score is its sound, started with its first frame (the click allows sound)
-  v.muted = true;
+  f.hidden = false; f.style.opacity = '1'; f.style.mixBlendMode = ''; f.style.transform = ''; f.style.filter = '';
+  // the film carries its own soundtrack (the owner's edit); the museum's music takes over from it at the hand-over
+  v.muted = !audio.on; v.volume = 1;
   const snd = $('filmsound');
   snd.hidden = !HUD;
   snd.onclick = () => audio.set(!audio.on);
   audio.set(audio.on);
-  v.addEventListener('playing', () => { if (audio.on) audio.startIntro(v.currentTime); }, { once: true });
   const skip = $('skip');
   skip.hidden = !HUD;
   let ended = false;
@@ -1380,32 +1447,38 @@ function playFilm() {
   };
   skip.onclick = () => end(true);
   v.onended = () => end(false);
-  // the drawing begins over the film's last moments (its line already in place, the film still moving beneath it),
-  // so there is no frame at which the film stops and the museum starts
-  const OVERLAP = 1.2;
-  const watch = setInterval(() => {
-    if (ended) { clearInterval(watch); return; }
-    if (v.duration && v.currentTime >= v.duration - OVERLAP) { clearInterval(watch); end(false); }
-  }, 40);
+  // the hand-over: at the film's last frame at full strength (before its fade), measured per frame
+  const at = filmCfg.handover ?? Math.max(0, (filmCfg.duration ?? 19.9) - 1.2);
+  const tick = () => {
+    if (ended) return;
+    if (v.currentTime >= at) { end(false); return; }
+    if ('requestVideoFrameCallback' in v) (v as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number }).requestVideoFrameCallback(tick);
+    else requestAnimationFrame(tick);
+  };
+  tick();
   v.currentTime = 0;
-  v.play().catch(() => end(true));
+  v.play().catch(() => { v.muted = true; v.play().catch(() => end(true)); });
   setTimeout(() => { if (v.currentTime === 0 && v.paused) end(true); }, 8000);
 }
 
 /** the film has ended on its line: the museum continues it (the atrium is loaded and on the GPU before this starts) */
 let heroReady = false;           // the atrium's geometry and light are on the GPU
 async function startLine() {
-  // the drawing begins on the film's last frame at once; only the reveal of the room waits for the room (below)
+  // the museum's wireframe takes over at the film's last full frame: the film keeps playing its fade beneath it,
+  // screen-blended, so its lines dim into the museum's and the picture never goes dark
   calibrateLine();
   phase = 'line';
   lineT = 0;
+  $('film').style.mixBlendMode = 'screen';
+  audio.handover();
   $('skip').hidden = !HUD;
   $('skip').onclick = () => { audio.skipIntro(); arrive(); revealQuick(); };
 }
 
 function revealQuick() {
-  comp.material.uniforms.uReveal.value = 0; comp.material.uniforms.uColour.value = 0;
-  tw(1.4, (t) => { comp.material.uniforms.uReveal.value = Math.min(1, t * 1.6); comp.material.uniforms.uColour.value = t; });
+  const u = comp.material.uniforms;
+  u.uDark.value = 1; u.uReveal.value = 0; u.uColour.value = 1; u.uWash.value = 1;
+  tw(1.8, (t) => { u.uReveal.value = t; });
 }
 
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); console.warn('[museum] WebGL context lost'); });
@@ -1429,7 +1502,13 @@ async function boot() {
   addEventListener('resize', resize);
 
   [def, content, exhibits] = await Promise.all(['world/world.json', 'projects.json', 'exhibits.json'].map(async (f) => (await fetch(BASE + f)).json()));
-  world = new World(BASE + 'world/', def as unknown as WorldDef, renderer, { small: small || phone, reflections: !phone, vegetation: true });   // phones: half-size light maps, no reflections
+  // no mirror pass (25 December 2026): the floors are matte-satin concrete now, and drawing the museum a second time
+  // every frame, into a full-size half-float target, cost more GPU time and memory than anything else on screen
+  world = new World(BASE + 'world/', def as unknown as WorldDef, renderer, { small: small || phone, reflections: false, vegetation: true });
+  Promise.all(['floor', 'wall'].map((n) => loadTexture(BASE + `world/detail/${n}.jpg`, true, true))).then(([f, w]) => {
+    for (const t of [f, w]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; }
+    WU.tDetF.value = f; WU.tDetW.value = w; WU.uDet.value = 1;
+  }).catch(() => undefined);
   walker = new Walker(world.grid);
   camera.layers.enable(2);
   sculpture = new Sculpture();
@@ -1440,9 +1519,8 @@ async function boot() {
   ]);
   if (def.signs) SIGN_AT = def.signs;
   if (def.line_cams) {
-    const c0 = def.line_cams.c0, c1 = def.line_cams.c1;
+    const c0 = def.line_cams.c0;
     C0 = P(c0.loc, c0.target, c0.vfov, 0);
-    C1 = P(c1.loc, c1.target, c1.vfov, 0);
   }
   pictures = new Pictures(def.frames, (id) => { const f = def.frames.find((q) => q.id === id)!; return [f.centre[0] + f.normal[0] * 3, f.centre[1] + f.normal[1] * 3, f.centre[2]]; });
   picScene.add(pictures.group);
@@ -1477,7 +1555,7 @@ async function boot() {
     labelEls.set(AIR_ID, el);
   }
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }) };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');
@@ -1511,14 +1589,15 @@ async function boot() {
   resize();
   requestAnimationFrame(frame);
   world.ready.then(() => loadWalls('architecture'));
+  world.ready.then(() => { const t = new Tour(world.grid); return t.build(tourStops()).then(() => { tour = t; }); }).catch((e) => console.warn('[museum] tour', e));
 
   if (frozenT !== undefined) {               // a still of the line sequence
     $('gate').classList.add('gone');
     calibrateLine();
     phase = 'line'; lineT = frozenT;
-    if (frozenT < 4.4) {
-      $('film').hidden = false;
-      const seek = () => { v.currentTime = Math.max(0, (filmCfg.duration ?? v.duration) - 0.04); };
+    if (frozenT < 1.6) {                     // the film's fade beneath, screen-blended, at the same moment
+      $('film').hidden = false; $('film').style.mixBlendMode = 'screen';
+      const seek = () => { v.currentTime = Math.min((filmCfg.handover ?? 18.7) + frozenT, (filmCfg.duration ?? v.duration) - 0.04); };
       if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true });
     }
     window.__museum = { ...window.__museum, state: 'ready' };

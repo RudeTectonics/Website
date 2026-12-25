@@ -544,8 +544,8 @@ PLAST = white_plaster("hall_plaster", 1.0)
 # ======================================================================================================================
 
 def light_polished_concrete(name="light_polished_concrete"):
-    """One floor throughout: very light, almost white polished concrete. A faint cloud of aggregate and trowel tone,
-    a soft satin reflection (roughness ~0.16, varying a little) under a thin clear coat."""
+    """One floor throughout (25 December 2026): white polished concrete with a matte-satin finish, as in a contemporary
+    museum rather than a showroom: a faint cloud of aggregate and trowel tone, roughness ~0.42, no clear coat."""
     m, nt, b = new_mat(name)
     d = os.path.join(TEX, "smooth_concrete_floor")
     co = world_coords(nt, 3.6)
@@ -556,9 +556,9 @@ def light_polished_concrete(name="light_polished_concrete"):
     link(nt, diff.outputs["Color"], hsv.inputs["Color"])
     # lift toward white but keep a quarter of the texture's variation
     lift = node(nt, "ShaderNodeMix", data_type="RGBA", blend_type="MIX")
-    lift.inputs[0].default_value = 0.82
+    lift.inputs[0].default_value = 0.8
     link(nt, hsv.outputs["Color"], lift.inputs[6])
-    lift.inputs[7].default_value = (0.87, 0.865, 0.85, 1)
+    lift.inputs[7].default_value = (0.895, 0.89, 0.875, 1)
     cloud = node(nt, "ShaderNodeTexNoise")
     cloud.inputs["Scale"].default_value = 0.35
     cloud.inputs["Detail"].default_value = 6
@@ -576,12 +576,11 @@ def light_polished_concrete(name="light_polished_concrete"):
     link(nt, gray.outputs[0], mul.inputs[7])
     link(nt, mul.outputs[2], b.inputs["Base Color"])
     rr = node(nt, "ShaderNodeMapRange")
-    rr.inputs["To Min"].default_value = 0.13
-    rr.inputs["To Max"].default_value = 0.22
+    rr.inputs["To Min"].default_value = 0.36
+    rr.inputs["To Max"].default_value = 0.48
     link(nt, cloud.outputs["Fac"], rr.inputs["Value"])
     link(nt, rr.outputs[0], b.inputs["Roughness"])
-    b.inputs["Coat Weight"].default_value = 0.18
-    b.inputs["Coat Roughness"].default_value = 0.06
+    b.inputs["Coat Weight"].default_value = 0.0
     nor = os.path.join(d, "nor.jpg")
     if os.path.exists(nor):
         nimg = img(nt, nor, co, False)
@@ -629,6 +628,7 @@ MASS_STONE = textured_stone("mass_stone", "cliff_side", 3.2, value=1.0, sat=0.15
 DARK_STONE = textured_stone("dark_basin_stone", "granite_tile", 1.2, value=0.28, sat=0.1, rough=(0.3, 0.5), bumpk=0.2)
 PAVER = textured_stone("pale_granite", "granite_tile", 1.6, value=1.15, sat=0.2, rough=(0.5, 0.8), bumpk=0.3)
 SOIL = textured_stone("garden_soil", "dry_ground_rocks", 2.0, value=0.55, sat=0.5, rough=(0.8, 1.0), bumpk=0.8)
+GRAVEL = textured_stone("raked_gravel", "dry_ground_rocks", 1.2, value=1.35, sat=0.12, rough=(0.85, 1.0), bumpk=0.6)
 LAWN = textured_stone("lawn", "sparse_grass", 3.0, value=0.8, sat=0.9, rough=(0.8, 1.0), bumpk=0.6)
 GRAVEL = gravel()
 MOSS = moss()
@@ -765,7 +765,7 @@ for xs in (-1, 1):
 AW, AY0, AY1 = 8.0, HY + T, 82.0            # half-width, south face (the atrium's north wall), end wall
 ASPR, ARISE, ACROWN = 7.0, 4.0, 0.6         # springing, rise, half-width of the crown slit
 AH = ASPR + ARISE
-box("floor_arch", -AW - T, AW + T, HY + T, AY1 + T, -0.3, 0.0, LIMESTONE)
+box("floor_arch", -AW - T, AW + T, HY + T, AY1 + T, -0.3, 0.0, FLOOR)
 box("arch_wall_w", -AW - T, -AW, AY0, AY1 + T, 0, ASPR + 0.4, IVORY)
 box("arch_wall_e", AW, AW + T, AY0, AY1 + T, 0, ASPR + 0.4, IVORY)
 box("arch_wall_n", -AW - T, AW + T, AY1, AY1 + T, 0, AH + 1.0, GRAPHITE_WALL)
@@ -894,24 +894,19 @@ box("gal_ceiling_b", GX1 - T, GX0, GY0, SL[0], GH, GH + 0.6, CONC)
 box("gal_slot_well", GX1 - T, GX0, SL[1], SL[1] + 0.15, GH + 0.6, GH + 1.8, CONC)
 plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 22.0))
 gap_strip("ggap_s", GX1, GX0, GY0, GY0 + g)
-# the glazing, floor to ceiling, slender black mullions
+# the glazing (25 December 2026): one continuous wall of glass, floor to ceiling, panes of 3.5 m between slender
+# fins; the frame is let into the floor and the ceiling (a fine shadow line, no sill), so the garden meets the floor
 gx = GX0
 k = 0
-DOOR_X = -31.5                                  # the bay facing the stepping stones
 while gx > GX1 + 0.1:
-    nx = max(GX1, gx - 3.0)
-    if abs((nx + gx) / 2 - DOOR_X) < 1.0:          # the door, slid open behind its neighbour
-        o = box(f"glazing_door", nx - 2.9, gx - 3.05, GY1 + 0.03, GY1 + 0.054, 0.0, GH - 0.1, GLASS)
-    else:
-        o = box(f"glazing_{k}", nx + 0.03, gx - 0.03, GY1 - 0.012, GY1 + 0.012, 0.0, GH, GLASS)
+    nx = max(GX1, gx - 3.5)
+    o = box(f"glazing_{k}", nx + 0.02, gx - 0.02, GY1 - 0.012, GY1 + 0.012, -0.02, GH, GLASS)
     GLASS_OBJ.append(o)
-    box(f"mullion_{k}", gx - 0.035, gx + 0.035, GY1 - 0.06, GY1 + 0.06, 0.0, GH, MULLION)
+    box(f"mullion_{k}", gx - 0.022, gx + 0.022, GY1 - 0.09, GY1 + 0.05, 0.0, GH, MULLION)
     gx = nx
     k += 1
-box("glazing_head", GX1, GX0, GY1 - 0.07, GY1 + 0.07, GH - 0.08, GH, MULLION)
-box("glazing_sill", GX1, DOOR_X - 1.5, GY1 - 0.07, GY1 + 0.07, 0.0, 0.03, MULLION)
-box("glazing_sill_e", DOOR_X + 1.5, GX0, GY1 - 0.07, GY1 + 0.07, 0.0, 0.03, MULLION)
-box("door_threshold", DOOR_X - 1.47, DOOR_X + 1.47, GY1 - 0.07, GY1 + 0.07, -0.02, 0.005, PAVER)
+box("glazing_head", GX1, GX0, GY1 - 0.05, GY1 + 0.05, GH - 0.03, GH, MULLION)
+box("glazing_floor_channel", GX1, GX0, GY1 - 0.03, GY1 + 0.03, -0.012, 0.002, MULLION)
 # the courtyard canopy, with its rectangular openings to the sky
 OPENINGS = [(-18.5, -26.5, 8.6, 15.4), (-30.5, -35.5, 9.4, 14.6), (-39.5, -47.5, 8.2, 15.8), (-50.5, -54.5, 9.6, 14.2)]
 CX_A, CX_B = GX1 + 2.0, GX0
@@ -937,7 +932,8 @@ md = carpet.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.
 carpet.data.materials.append(MOSS)
 for p in carpet.data.polygons:
     p.use_smooth = True
-box("court_path", GX1 + 2.0, GX0, GY1 + 0.1, GY1 + 1.5, 0.0, 0.08, PAVER)
+# along the glass, a bed of pale raked gravel instead of a path: the courtyard is a garden to be seen from the gallery
+box("court_gravel", GX1 + 2.0, GX0, GY1 + 0.06, GY1 + 1.5, -0.02, 0.03, GRAVEL)
 POOLS = [(-17.0, -31.0, 9.0, 12.6), (-37.0, -53.0, 11.2, 15.4)]
 for i, (x0, x1, y0, y1) in enumerate(POOLS):
     for nm, (a0, a1, b0, b1) in {"s": (x1 - 0.3, x0 + 0.3, y0 - 0.3, y0), "n": (x1 - 0.3, x0 + 0.3, y1, y1 + 0.3),
@@ -957,10 +953,6 @@ for i, (cx, cy, rx, ry) in enumerate(MOSS_BEDS):
     o.data.materials.append(MOSS)
     for p in o.data.polygons:
         p.use_smooth = True
-# stepping stones across the garden between the pools
-for k, (sx_, sy_) in enumerate(((-32.2, 8.4), (-33.1, 9.6), (-34.3, 10.7), (-35.0, 12.0), (-35.6, 13.4), (-36.6, 14.6),
-                                (-37.1, 15.9), (-37.4, 17.2), (-37.2, 18.6), (-36.6, 19.9))):
-    obox(f"step_{k}", sx_, sy_, 0.05, 0.84, 0.64, 0.1, random.uniform(-0.25, 0.25), PAVER)
 
 # ---------------------------------------------------------------- the drum with its oculus
 DA = math.asin(2.45 / DR)                    # half-angle of the opening, seen from the drum's centre
@@ -1342,14 +1334,14 @@ link(wn, ramp.outputs["Color"], bg.inputs["Color"])
 SKY_STRENGTH = 1.35
 bg.inputs["Strength"].default_value = SKY_STRENGTH
 
-el_s = math.radians(55.0)
-hz = Vector((-0.447, 0.894, 0.0)).normalized()
+el_s = math.radians(24.0)                     # 25 December 2026: low, warm, late-afternoon light from beyond the garden
+hz = Vector((0.42, -0.91, 0.0)).normalized()  # (was 55 degrees from the south-east: no sun ever reached the gallery)
 sun_d = Vector((hz.x * math.cos(el_s), hz.y * math.cos(el_s), -math.sin(el_s))).normalized()
 bpy.ops.object.light_add(type="SUN")
 sun = bpy.context.object
-sun.data.energy = 7.0
-sun.data.angle = math.radians(0.55)
-sun.data.color = (1.0, 0.95, 0.87)
+sun.data.energy = 6.2
+sun.data.angle = math.radians(0.75)              # a little softer at the edges
+sun.data.color = (1.0, 0.9, 0.77)
 sun.rotation_euler = sun_d.to_track_quat("-Z", "Y").to_euler()
 sc.view_settings.view_transform = "AgX"
 sc.view_settings.look = "AgX - Medium High Contrast"
