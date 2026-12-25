@@ -57,7 +57,8 @@ interface Content {
   contact: { title: string; body: string }; art: WingItem[]; vision: WingItem[];
 }
 
-interface Reserved { name: string; location: string; type?: string }
+interface Photo { src: string; author: string; licence: string; licence_url: string; file_page: string; date?: string; shows?: string; adapted?: string }
+interface Reserved { name: string; location: string; type?: string; photo?: Photo }
 interface ArtItem { id: string; src: string; thumb: string; aspect: number; title: string; artist: string; date: string; medium: string; credit: string; url?: string; placeholder?: boolean; dimensions?: string; description?: string }
 interface HouseItem { id: string; src: string; aspect: number; title: string; type: string; note: string; placeholder?: boolean; location?: string; area?: string; phase?: string; status?: string; description?: string }
 /** exhibits.json: what hangs where. Slots are the frames rendered into the museum; any of them can take another work. */
@@ -177,6 +178,9 @@ function loadWalls(room: string): Promise<void> {
     if (!fd || fd.room !== room) continue;
     // each work loads on its own: one that fails leaves its frame empty and nothing else
     if (it.kind === 'project') jobs.push(wallStudy(it.p).then((s) => { if (s) hang(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); }));
+    // a listed project: an openly licensed photograph of the completed building where one exists, otherwise a card
+    // that says plainly that its image is still to come
+    else if (it.kind === 'reserved' && it.r.photo) jobs.push(loadTexture(BASE + it.r.photo.src, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
     else if (it.kind === 'reserved') hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
     else if (it.kind === 'art') jobs.push(loadTexture(BASE + it.a.thumb, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
     else jobs.push(loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
@@ -650,7 +654,7 @@ function titleCard(name: string, location: string, aspect: number) {
   g.fillStyle = '#6d6a65';
   const sp = (s: string) => s.toUpperCase().split('').join(' ');
   g.fillText(sp(location), w / 2, y0 + rows.length * size * 1.24 + size * 0.2);
-  g.fillText(sp('Drawings to follow'), w / 2, h - size * 0.9);
+  g.fillText(sp('Image pending'), w / 2, h - size * 0.9);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
   (t as unknown as { image: { width: number; height: number } }).image = c;
@@ -760,12 +764,20 @@ function fillInfo(item: Item) {
       <p class="i-src">Facts: the owner's portfolio and project list. Photographs: the owner's portfolio.</p>`;
     for (const b of infoBody.querySelectorAll<HTMLButtonElement>('[data-img]')) b.onclick = () => showImage(Number(b.dataset.img));
   } else if (item.kind === 'reserved') {
-    const r = item.r;
-    infoBody.innerHTML = `
-      <p class="i-kicker">Architecture · in preparation</p>
+    const r = item.r, ph = r.photo;
+    infoBody.innerHTML = ph ? `
+      <p class="i-kicker">Architecture · the completed building</p>
       <h2 id="info-title">${esc(r.name)}</h2>
       <p class="i-meta">${esc(r.location)}${r.type ? `<br />${esc(r.type)}` : ''}</p>
-      <p>The drawings, photographs and description of this project are being prepared and will hang here.</p>
+      <figure class="i-photo"><img src="${esc(BASE + ph.src)}" alt="${esc(ph.shows ?? r.name)}" loading="lazy" />
+        <figcaption>${esc(ph.shows ?? '')}</figcaption></figure>
+      <p class="i-note">A photograph of the completed building by ${esc(ph.author)}${ph.date ? `, ${esc(ph.date)}` : ''}, not the architect's own image${ph.adapted ? ` (${esc(ph.adapted)})` : ''}. The architect's drawings and an account of their role are being prepared.</p>
+      <p class="i-credits">Photograph: ${esc(ph.author)} · <a href="${esc(ph.licence_url)}" target="_blank" rel="noopener">${esc(ph.licence)}</a> · <a href="${esc(ph.file_page)}" target="_blank" rel="noopener">Wikimedia Commons</a></p>
+      <p class="i-src">Project name and location: the owner's project list.</p>` : `
+      <p class="i-kicker">Architecture · image pending</p>
+      <h2 id="info-title">${esc(r.name)}</h2>
+      <p class="i-meta">${esc(r.location)}${r.type ? `<br />${esc(r.type)}` : ''}</p>
+      <p>No image of this project is available yet: the architect's portfolio has none, and no openly licensed photograph that clearly shows it was found. Its drawings or photographs will hang here.</p>
       <p class="i-src">Project name and location: the owner's project list.</p>`;
   } else if (item.kind === 'art') {
     const a = item.a;
@@ -1540,7 +1552,8 @@ async function boot() {
     const it = itemAt.get(f.id);
     const more = '<span class="l-more">Select to open</span>';
     el.innerHTML = !it ? (f.id.startsWith('arch_') ? '<span class="l-kick">Architecture</span><b>Reserved</b>For a future project' : '') : it.kind === 'project' ? `<span class="l-kick">Architecture</span><b>${esc(it.p.short)}</b>${esc(it.p.location)}<br />${esc(it.p.type)}${more}`
-      : it.kind === 'reserved' ? `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<br />In preparation`
+      : it.kind === 'reserved' ? (it.r.photo ? `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<span class="l-desc">Photograph of the completed building: ${esc(it.r.photo.author)}, ${esc(it.r.photo.licence)}, Wikimedia Commons</span>${more}`
+        : `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<br />Image pending`)
         : it.kind === 'art' ? (it.a.placeholder ? `<b>${esc(it.a.title)}</b>${esc(it.a.artist)}, ${esc(it.a.date)}<br />Placeholder · The Met, CC0`
           : `<span class="l-kick">Art</span><b>${esc(it.a.title || 'Untitled')}</b>${[it.a.medium, it.a.dimensions ?? ""].filter(Boolean).map(esc).join(' · ')}${it.a.description ? `<span class="l-desc">${esc(it.a.description)}</span>` : ''}${more}`)
           : `<span class="l-kick">Concept Design</span><b>${esc(it.h.title)}</b>${esc(it.h.location ?? '')}${it.h.area ? `<br />${esc(it.h.area)} · ${esc(it.h.type)}` : ''}${it.h.description ? `<span class="l-desc">${esc(it.h.description)}</span>` : ''}<span class="l-more">Conceptual design study · select to open</span>`;

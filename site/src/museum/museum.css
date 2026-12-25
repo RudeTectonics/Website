@@ -240,3 +240,8 @@ body.arrived
   .label .l-desc { display: none; }
   .label { width: min(268px, calc(100vw - 32px)); }
 }
+
+/* a third-party photograph in a project's record, with its credit */
+#info .i-photo { margin: 1.1em 0 0.6em; }
+#info .i-photo img { display: block; width: 100%; height: auto; border-radius: 1px; }
+#info .i-photo figcaption { font-size: 12px; line-height: 1.5; color: var(--ink-3); margin-top: 0.5em; }

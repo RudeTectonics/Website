@@ -34,7 +34,17 @@
    "reserved": {
     "name": "Las Vegas Convention Center – West Hall Expansion",
     "location": "Las Vegas, NV",
-    "type": "Convention center"
+    "type": "Convention center",
+    "photo": {
+     "src": "photos/lvcc-west-hall.jpg",
+     "author": "Antony-22",
+     "licence": "CC BY-SA 4.0",
+     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+     "file_page": "https://commons.wikimedia.org/wiki/File:Las_Vegas_Convention_Center_2025b.jpg",
+     "date": "23 October 2025",
+     "shows": "The West Hall at night, its long glass front and signage seen from across the site (cropped from the original).",
+     "adapted": "cropped"
+    }
    },
    "portfolio_id": "lvcc-west-hall"
   },
@@ -43,7 +53,16 @@
    "reserved": {
     "name": "Charleston Coliseum & Convention Center",
     "location": "Charleston, WV",
-    "type": "Coliseum and convention center"
+    "type": "Coliseum and convention center",
+    "photo": {
+     "src": "photos/charleston-coliseum.jpg",
+     "author": "Armyvet92",
+     "licence": "CC BY-SA 4.0",
+     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+     "file_page": "https://commons.wikimedia.org/wiki/File:CharlestonColiseumConvention.jpg",
+     "date": "2025",
+     "shows": "The coliseum in its renovated faceted metal cladding, its stepped plaza and a glazed lobby, from above."
+    }
    },
    "portfolio_id": "charleston-coliseum"
   },
@@ -97,7 +116,16 @@
    "reserved": {
     "name": "Marriott Marquis Washington, DC",
     "location": "Washington, DC",
-    "type": "Hotel"
+    "type": "Hotel",
+    "photo": {
+     "src": "photos/marriott-marquis-dc.jpg",
+     "author": "APK",
+     "licence": "CC BY 4.0",
+     "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+     "file_page": "https://commons.wikimedia.org/wiki/File:Washington_Marriott_Marquis.jpg",
+     "date": "8 November 2023",
+     "shows": "The hotel's corner at 9th Street and Massachusetts Avenue NW: the restored American Federation of Labor Building between the glass towers."
+    }
    },
    "portfolio_id": "marriott-marquis-dc"
   },
@@ -272,5 +300,6 @@
     "item": "house_12"
    }
   ]
- }
+ },
+ "_note_photos": "25 December 2026: where the owner's portfolio has no image of a listed project, an openly licensed photograph of the completed building from Wikimedia Commons hangs in its frame, credited on its label and in its record as a third-party photograph, never as the architect's own. Projects without an authentic, openly licensed image show 'Image pending'. See photos/CREDITS.md."
 }
