@@ -35,43 +35,76 @@
     "name": "Las Vegas Convention Center – West Hall Expansion",
     "location": "Las Vegas, NV",
     "type": "Convention center",
-    "photo": {
-     "src": "photos/lvcc-west-hall.jpg",
-     "author": "Antony-22",
-     "licence": "CC BY-SA 4.0",
-     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-     "file_page": "https://commons.wikimedia.org/wiki/File:Las_Vegas_Convention_Center_2025b.jpg",
-     "date": "23 October 2025",
-     "shows": "The West Hall at night, its long glass front and signage seen from across the site (cropped from the original).",
-     "adapted": "cropped"
-    }
+    "images": [
+     {
+      "src": "private/projects/lvcc/01.jpg",
+      "caption": "The West Hall at dusk",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/lvcc/02.jpg",
+      "caption": "The lobby and its glass wall",
+      "kind": "photo",
+      "aspect": 1.169
+     },
+     {
+      "src": "private/projects/lvcc/03.jpg",
+      "caption": "The West Hall at night",
+      "kind": "photo",
+      "aspect": 1.657
+     },
+     {
+      "src": "private/projects/lvcc/04.jpg",
+      "caption": "The west end at night",
+      "kind": "photo",
+      "aspect": 1.367
+     }
+    ]
    },
    "portfolio_id": "lvcc-west-hall"
   },
   {
    "slot": "arch_e4",
    "reserved": {
-    "name": "Charleston Coliseum & Convention Center",
-    "location": "Charleston, WV",
-    "type": "Coliseum and convention center",
-    "photo": {
-     "src": "photos/charleston-coliseum.jpg",
-     "author": "Armyvet92",
-     "licence": "CC BY-SA 4.0",
-     "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-     "file_page": "https://commons.wikimedia.org/wiki/File:CharlestonColiseumConvention.jpg",
-     "date": "2025",
-     "shows": "The coliseum in its renovated faceted metal cladding, its stepped plaza and a glazed lobby, from above."
-    }
+    "name": "Tysons Galleria – Anchor Store Redevelopment",
+    "location": "McLean, VA",
+    "type": "Retail redevelopment"
    },
-   "portfolio_id": "charleston-coliseum"
+   "portfolio_id": "tysons-galleria"
   },
   {
    "slot": "arch_w5",
    "reserved": {
     "name": "Charlotte Convention Center Expansion",
     "location": "Charlotte, NC",
-    "type": "Convention center"
+    "type": "Convention center",
+    "images": [
+     {
+      "src": "private/projects/charlotte/01.jpg",
+      "caption": "The expansion against the skyline at dusk",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/charlotte/02.jpg",
+      "caption": "The street facade",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/charlotte/03.jpg",
+      "caption": "The pedestrian bridge at dusk",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/charlotte/04.jpg",
+      "caption": "The concourse",
+      "kind": "photo",
+      "aspect": 0.667
+     }
+    ]
    },
    "portfolio_id": "charlotte-cc"
   },
@@ -80,7 +113,51 @@
    "reserved": {
     "name": "Governors Lake Arena, Practice Facility and Mixed-Use District",
     "location": "Peachtree Corners, GA",
-    "type": "Arena and mixed-use district"
+    "type": "Arena and mixed-use district",
+    "images": [
+     {
+      "src": "private/projects/governors-lake/01.jpg",
+      "caption": "Rendering: the district from above the lake",
+      "kind": "photo",
+      "aspect": 1.775
+     },
+     {
+      "src": "private/projects/governors-lake/02.jpg",
+      "caption": "Rendering: aerial view",
+      "kind": "photo",
+      "aspect": 1.775
+     },
+     {
+      "src": "private/projects/governors-lake/03.jpg",
+      "caption": "Rendering: the arena from the lakeside steps",
+      "kind": "photo",
+      "aspect": 1.775
+     },
+     {
+      "src": "private/projects/governors-lake/04.jpg",
+      "caption": "Rendering: the arena plaza at dusk",
+      "kind": "photo",
+      "aspect": 1.775
+     },
+     {
+      "src": "private/projects/governors-lake/05.jpg",
+      "caption": "Rendering: the approach to the arena",
+      "kind": "photo",
+      "aspect": 1.775
+     },
+     {
+      "src": "private/projects/governors-lake/06.jpg",
+      "caption": "Rendering: inside the arena",
+      "kind": "photo",
+      "aspect": 1.775
+     },
+     {
+      "src": "private/projects/governors-lake/07.jpg",
+      "caption": "Arena seating model",
+      "kind": "drawing",
+      "aspect": 1.617
+     }
+    ]
    },
    "portfolio_id": "governors-lake"
   },
@@ -98,18 +175,82 @@
    "reserved": {
     "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
     "location": "Marietta, GA",
-    "type": "Sports training facility"
+    "type": "Sports training facility",
+    "images": [
+     {
+      "src": "private/projects/atlanta-united/01.jpg",
+      "caption": "The training ground building",
+      "kind": "photo",
+      "aspect": 1.881
+     },
+     {
+      "src": "private/projects/atlanta-united/02.jpg",
+      "caption": "The building beside the pitches at dusk",
+      "kind": "photo",
+      "aspect": 1.208
+     },
+     {
+      "src": "private/projects/atlanta-united/03.jpg",
+      "caption": "The performance gym",
+      "kind": "photo",
+      "aspect": 1.165
+     },
+     {
+      "src": "private/projects/atlanta-united/04.jpg",
+      "caption": "The double-height lounge",
+      "kind": "photo",
+      "aspect": 0.925
+     }
+    ]
    },
    "portfolio_id": "atlanta-united-training"
   },
   {
    "slot": "arch_w7",
    "reserved": {
-    "name": "Tysons Galleria – Anchor Store Redevelopment",
-    "location": "McLean, VA",
-    "type": "Retail redevelopment"
+    "name": "Charleston Coliseum & Convention Center",
+    "location": "Charleston, WV",
+    "type": "Coliseum and convention center",
+    "images": [
+     {
+      "src": "private/projects/charleston/01.jpg",
+      "caption": "From the river at dusk",
+      "kind": "photo",
+      "aspect": 1.499
+     },
+     {
+      "src": "private/projects/charleston/02.jpg",
+      "caption": "Across the river at night",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/charleston/03.jpg",
+      "caption": "The glass entrance pavilion at night",
+      "kind": "photo",
+      "aspect": 1.499
+     },
+     {
+      "src": "private/projects/charleston/04.jpg",
+      "caption": "The entrance court",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/charleston/05.jpg",
+      "caption": "The riverfront",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/charleston/06.jpg",
+      "caption": "The lobby",
+      "kind": "photo",
+      "aspect": 1.5
+     }
+    ]
    },
-   "portfolio_id": "tysons-galleria"
+   "portfolio_id": "charleston-coliseum"
   },
   {
    "slot": "arch_e7",
@@ -134,7 +275,27 @@
    "reserved": {
     "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
     "location": "Washington, DC",
-    "type": "Hotel and residential"
+    "type": "Hotel and residential",
+    "images": [
+     {
+      "src": "private/projects/courtyard-dc/01.jpg",
+      "caption": "The corner at dusk",
+      "kind": "photo",
+      "aspect": 1.236
+     },
+     {
+      "src": "private/projects/courtyard-dc/02.jpg",
+      "caption": "The entrance and its screened facade",
+      "kind": "photo",
+      "aspect": 1.497
+     },
+     {
+      "src": "private/projects/courtyard-dc/03.jpg",
+      "caption": "The street front with the historic building",
+      "kind": "photo",
+      "aspect": 1.5
+     }
+    ]
    },
    "portfolio_id": "courtyard-residence-inn-dc"
   },
@@ -143,7 +304,21 @@
    "reserved": {
     "name": "Benton Convention Center – Renovation and Expansion",
     "location": "Winston-Salem, NC",
-    "type": "Convention center (renovation and expansion)"
+    "type": "Convention center (renovation and expansion)",
+    "images": [
+     {
+      "src": "private/projects/benton/01.jpg",
+      "caption": "The street facade at night",
+      "kind": "photo",
+      "aspect": 2.013
+     },
+     {
+      "src": "private/projects/benton/02.jpg",
+      "caption": "The corner at dusk",
+      "kind": "photo",
+      "aspect": 1.497
+     }
+    ]
    },
    "portfolio_id": "benton-cc"
   },
@@ -161,22 +336,79 @@
    "reserved": {
     "name": "1200 Peachtree Street – Promenade Central",
     "location": "Atlanta, GA",
-    "type": "Commercial (renovation)"
+    "type": "Commercial (renovation)",
+    "images": [
+     {
+      "src": "private/projects/1200-peachtree/01.jpg",
+      "caption": "The promenade at dusk",
+      "kind": "photo",
+      "aspect": 1.446
+     },
+     {
+      "src": "private/projects/1200-peachtree/02.jpg",
+      "caption": "The promenade and its garden",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/1200-peachtree/03.jpg",
+      "caption": "Under the canopy",
+      "kind": "photo",
+      "aspect": 1.5
+     },
+     {
+      "src": "private/projects/1200-peachtree/04.jpg",
+      "caption": "The lobby",
+      "kind": "photo",
+      "aspect": 1.5
+     }
+    ]
    },
    "portfolio_id": "1200-peachtree"
   },
   {
    "slot": "arch_w10",
    "reserved": {
+    "name": "Savannah Convention Center",
+    "location": "Savannah, GA",
+    "type": "Convention center",
+    "images": [
+     {
+      "src": "private/projects/savannah/01.jpg",
+      "caption": "From above at dusk, the river beyond",
+      "kind": "photo",
+      "aspect": 1.336
+     },
+     {
+      "src": "private/projects/savannah/02.jpg",
+      "caption": "The main facade",
+      "kind": "photo",
+      "aspect": 1.336
+     },
+     {
+      "src": "private/projects/savannah/03.jpg",
+      "caption": "The large hall under its ceiling fins",
+      "kind": "photo",
+      "aspect": 1.333
+     },
+     {
+      "src": "private/projects/savannah/04.jpg",
+      "caption": "A hall set for an event",
+      "kind": "photo",
+      "aspect": 1.333
+     }
+    ]
+   },
+   "portfolio_id": "savannah-cc"
+  },
+  {
+   "slot": "arch_e10",
+   "reserved": {
     "name": "Penn Street Withdrawal and Recovery Center",
     "location": "Location not stated",
     "type": "Healthcare – residential withdrawal"
    },
    "portfolio_id": "penn-street-recovery"
-  },
-  {
-   "slot": "arch_e10",
-   "_note": "free for a future project"
   }
  ],
  "art": {
@@ -301,5 +533,6 @@
    }
   ]
  },
- "_note_photos": "25 December 2026: where the owner's portfolio has no image of a listed project, an openly licensed photograph of the completed building from Wikimedia Commons hangs in its frame, credited on its label and in its record as a third-party photograph, never as the architect's own. Projects without an authentic, openly licensed image show 'Image pending'. See photos/CREDITS.md."
+ "_note_photos": "Where the owner has no image of a listed project, an openly licensed photograph of the completed building from Wikimedia Commons hangs in its frame, credited as a third-party photograph, never as the architect's own: today only the Marriott Marquis, Washington, DC. Projects with no image at all show 'Image pending'.",
+ "_note_images": "26 December 2026: the owner's own project images (from their project folders) hang on the listed projects that had none, and are added to the further images of Javits, Zhumadian, Longgang and Amador; they live in museum/private/projects/ (git-ignored, private preview only). Renderings are captioned as renderings. Their owner-supplied images replace the Wikimedia Commons photographs of Las Vegas and Charleston."
 }

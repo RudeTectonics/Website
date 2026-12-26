@@ -44,7 +44,7 @@ window.__museum = { state: 'loading' };
 
 // ------------------------------------------------------------------------------------------------ content
 
-interface More { src: string; caption: string; kind: 'photo' | 'drawing' }
+interface More { src: string; caption: string; kind: 'photo' | 'drawing'; aspect?: number }
 interface Project {
   id: string; wing: string; frame: string; name: string; short: string; location: string; type: string; status: string;
   facts: [string, string][]; concept: string; description: string; role: string[]; credits: string;
@@ -58,7 +58,9 @@ interface Content {
 }
 
 interface Photo { src: string; author: string; licence: string; licence_url: string; file_page: string; date?: string; shows?: string; adapted?: string }
-interface Reserved { name: string; location: string; type?: string; photo?: Photo }
+/** a listed project: its name and place, with the owner's own images where they have been supplied (images), or else an
+ *  openly licensed photograph of the completed building (photo), or neither (a card that says its image is to come) */
+interface Reserved { name: string; location: string; type?: string; photo?: Photo; images?: More[] }
 interface ArtItem { id: string; src: string; thumb: string; aspect: number; title: string; artist: string; date: string; medium: string; credit: string; url?: string; placeholder?: boolean; dimensions?: string; description?: string }
 interface HouseItem { id: string; src: string; aspect: number; title: string; type: string; note: string; placeholder?: boolean; location?: string; area?: string; phase?: string; status?: string; description?: string }
 /** exhibits.json: what hangs where. Slots are the frames rendered into the museum; any of them can take another work. */
@@ -180,7 +182,8 @@ function loadWalls(room: string): Promise<void> {
     if (it.kind === 'project') jobs.push(wallStudy(it.p).then((s) => { if (s) hang(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); }));
     // a listed project: an openly licensed photograph of the completed building where one exists, otherwise a card
     // that says plainly that its image is still to come
-    else if (it.kind === 'reserved' && it.r.photo) jobs.push(photoCard(it.r.photo, fd.w / fd.h).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
+    else if (it.kind === 'reserved' && it.r.images?.length) jobs.push(photoCard(wallImage(it.r, fd.w / fd.h), undefined, fd.w / fd.h, true).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
+    else if (it.kind === 'reserved' && it.r.photo) jobs.push(photoCard(it.r.photo.src, `Photograph: ${it.r.photo.author}, ${it.r.photo.licence}, Wikimedia Commons`, fd.w / fd.h).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
     else if (it.kind === 'reserved') hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
     else if (it.kind === 'art') jobs.push(loadTexture(BASE + it.a.thumb, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
     else jobs.push(loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
@@ -637,22 +640,36 @@ const ARCH_SLOTS: string[] = [];             // slots holding a project, in walk
 /** a sheet of paper with a project's name set on it, for a frame whose drawing is still to come */
 /** a photograph of a completed building, mounted on the frame's paper at its own proportions, centred, with its credit
  *  set small beneath it as a museum credits a lent photograph */
-async function photoCard(ph: Photo, aspect: number) {
-  const r = await fetch(BASE + ph.src);
-  if (!r.ok) throw new Error(ph.src);
+/** of a project's own images, the one that best fills a frame of this shape goes on the wall (and opens first): the
+ *  first, unless another fits the frame clearly better */
+function wallImage(r: Reserved, aspect: number) {
+  const ims = r.images!, loss = (a = aspect) => 1 - Math.min(a / aspect, aspect / a);
+  let k = 0;
+  ims.forEach((m, i) => { if (loss(m.aspect) < loss(ims[k].aspect) - 0.15) k = i; });
+  if (k) ims.unshift(...ims.splice(k, 1));
+  return ims[0].src;
+}
+async function photoCard(src: string, credit: string | undefined, aspect: number, fill = false) {
+  const r = await fetch(BASE + src);
+  if (!r.ok) throw new Error(src);
   const bm = await createImageBitmap(await r.blob());
   const long = 1600, w = aspect >= 1 ? long : Math.round(long * aspect), h = aspect >= 1 ? Math.round(long / aspect) : long;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d')!;
   g.fillStyle = '#f2f0ec'; g.fillRect(0, 0, w, h);
-  const mx = w * 0.07, capH = Math.min(w, h) * 0.07;
+  const mx = fill ? Math.min(w, h) * 0.055 : w * 0.07, capH = credit ? Math.min(w, h) * 0.07 : 0;
   const s = Math.min((w - 2 * mx) / bm.width, (h - 2 * mx - capH) / bm.height);
   const iw = bm.width * s, ih = bm.height * s, ix = (w - iw) / 2, iy = (h - capH - ih) / 2;
-  g.drawImage(bm, ix, iy, iw, ih);
+  if (fill) {
+    // the owner's own photograph fills the paper inside a narrow margin, cropped about its centre as a print is
+    const aw = w - 2 * mx, ah = h - 2 * mx, k = Math.max(aw / bm.width, ah / bm.height);
+    const sw = aw / k, sh = ah / k;
+    g.drawImage(bm, (bm.width - sw) / 2, (bm.height - sh) / 2, sw, sh, mx, mx, aw, ah);
+  } else g.drawImage(bm, ix, iy, iw, ih);
   bm.close();
   g.fillStyle = '#7a766f'; g.textAlign = 'center';
   g.font = `300 ${Math.max(11, Math.min(w, h) * 0.017)}px Jost, sans-serif`;
-  g.fillText(`Photograph: ${ph.author}, ${ph.licence}, Wikimedia Commons`, w / 2, iy + ih + capH * 0.62);
+  if (credit) g.fillText(credit, w / 2, iy + ih + capH * 0.62);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
   return t;
@@ -751,7 +768,7 @@ async function openItemInner(id: string) {
     // a work without a study: the image itself (or the title card) comes forward, then its text
     const it = pictures.items.get(id)!;
     let tex = it.mat.uniforms.map.value as THREE.Texture | null;
-    const src = item.kind === 'art' ? item.a.src : item.kind === 'house' ? item.h.src : undefined;
+    const src = item.kind === 'art' ? item.a.src : item.kind === 'house' ? item.h.src : item.kind === 'reserved' && item.r.images?.length ? item.r.images[0].src : undefined;
     if (src) { const full = await loadTexture(BASE + src).catch(() => undefined); if (full) { tex = full; project.flat = full; } }
     const im = tex?.image as { width: number; height: number } | undefined;
     const aspect = im ? im.width / im.height : r0.w / r0.h;
@@ -773,7 +790,7 @@ function fillInfo(item: Item) {
     const p = item.p;
     const i = ARCH_SLOTS.indexOf(p.frame);
     const thumbs = [{ src: p.photo, caption: p.photo_caption, kind: 'photo' as const }, ...p.more]
-      .map((m, k) => `<button class="i-thumb${k === 0 ? ' on' : ''}" data-img="${k}" aria-label="${esc(m.caption)}"><img src="${BASE + m.src}" alt="" loading="lazy" /></button>`).join('');
+      .map((m, k) => `<button class="i-thumb${k === 0 ? ' on' : ''}" data-img="${k}" aria-label="${esc(m.caption)}"><img src="${BASE + (m.src.startsWith('private/projects/') ? m.src.replace(/\.jpg$/, '_t.jpg') : m.src)}" alt="" loading="lazy" /></button>`).join('');
     infoBody.innerHTML = `
       <p class="i-kicker">Architecture · ${i + 1} / ${ARCH_SLOTS.length}</p>
       <h2 id="info-title">${esc(p.name)}</h2>
@@ -784,7 +801,19 @@ function fillInfo(item: Item) {
       ${p.credits ? `<p class="i-credits">${esc(p.credits)}</p>` : ''}
       <h3>Images and drawings</h3><div class="i-thumbs">${thumbs}</div>
       <p class="i-cap" id="i-cap">${esc(p.photo_caption)}</p>
-      <p class="i-src">Facts: the owner's portfolio and project list. Photographs: the owner's portfolio.</p>`;
+      <p class="i-src">Facts: the owner's portfolio and project list. Images: the owner's portfolio and project files.</p>`;
+    for (const b of infoBody.querySelectorAll<HTMLButtonElement>('[data-img]')) b.onclick = () => showImage(Number(b.dataset.img));
+  } else if (item.kind === 'reserved' && item.r.images?.length) {
+    const r = item.r, ims = r.images!;
+    const thumbs = ims.map((m, k) => `<button class="i-thumb${k === 0 ? ' on' : ''}" data-img="${k}" aria-label="${esc(m.caption)}"><img src="${BASE + m.src.replace(/\.jpg$/, '_t.jpg')}" alt="" loading="lazy" /></button>`).join('');
+    infoBody.innerHTML = `
+      <p class="i-kicker">Architecture</p>
+      <h2 id="info-title">${esc(r.name)}</h2>
+      <p class="i-meta">${esc(r.location)}${r.type ? `<br />${esc(r.type)}` : ''}</p>
+      <h3>Images</h3>${ims.length > 1 ? `<div class="i-thumbs">${thumbs}</div>` : ''}
+      <p class="i-cap" id="i-cap">${esc(ims[0].caption)}</p>
+      <p class="i-note">The architect's drawings and an account of their role on this project are still to be added.</p>
+      <p class="i-src">Project name and location: the owner's project list. Images: the owner's project files.</p>`;
     for (const b of infoBody.querySelectorAll<HTMLButtonElement>('[data-img]')) b.onclick = () => showImage(Number(b.dataset.img));
   } else if (item.kind === 'reserved') {
     const r = item.r, ph = r.photo;
@@ -832,17 +861,18 @@ function fillInfo(item: Item) {
 
 // stage F: the further images and drawings of a project
 async function showImage(k: number) {
-  if (!project || busy || project.item.kind !== 'project') return;
-  const p = project.item.p;
-  const all = [{ src: p.photo, caption: p.photo_caption, kind: 'photo' as const }, ...p.more];
+  if (!project || busy) return;
+  const it = project.item, hasStudy = it.kind === 'project';
+  const all: More[] = it.kind === 'project' ? [{ src: it.p.photo, caption: it.p.photo_caption, kind: 'photo' }, ...it.p.more] : it.kind === 'reserved' && it.r.images ? it.r.images : [];
+  if (all.length < 2) return;
   k = (k + all.length) % all.length;
   if (k === project.img) return;
   busy = true;
   for (const b of infoBody.querySelectorAll<HTMLElement>('[data-img]')) b.classList.toggle('on', Number(b.dataset.img) === k);
   $('i-cap').textContent = all[k].caption;
-  await tw(0.3, (t) => { viewer.flat = project!.img === 0 ? 0 : 1 - t; viewerMat.uniforms.uShade.value = 0; if (project!.img === 0) viewerAlpha = 1 - t; });
+  await tw(0.3, (t) => { viewer.flat = hasStudy && project!.img === 0 ? 0 : 1 - t; viewerMat.uniforms.uShade.value = 0; if (hasStudy && project!.img === 0) viewerAlpha = 1 - t; });
   project.img = k;
-  if (k === 0) {
+  if (k === 0 && hasStudy) {
     viewer.rect = fit(project.s ? project.s.aspect : 1, true);
     await tw(0.4, (t) => { viewerAlpha = t; });
   } else {
@@ -884,7 +914,7 @@ async function closeProjectInner() {
   viewer.on = false; viewer.flat = 0; viewerAlpha = 1;
   disposeStudy(project.s);
   for (const k of ['tSketch', 'tLines', 'tTone', 'tPhoto']) viewerMat.uniforms[k].value = null;
-  if (project.flat && project.item.kind !== 'project') project.flat.dispose();
+  project.flat?.dispose();          // the full-size image or the last of the further images
   project = undefined;
   document.body.classList.remove('in-project');
   busy = false;
@@ -1573,7 +1603,7 @@ async function boot() {
     const it = itemAt.get(f.id);
     const more = '<span class="l-more">Select to open</span>';
     el.innerHTML = !it ? (f.id.startsWith('arch_') ? '<span class="l-kick">Architecture</span><b>Reserved</b>For a future project' : '') : it.kind === 'project' ? `<span class="l-kick">Architecture</span><b>${esc(it.p.short)}</b>${esc(it.p.location)}<br />${esc(it.p.type)}${more}`
-      : it.kind === 'reserved' ? (it.r.photo ? `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<span class="l-desc">Photograph of the completed building: ${esc(it.r.photo.author)}, ${esc(it.r.photo.licence)}, Wikimedia Commons</span>${more}`
+      : it.kind === 'reserved' ? (it.r.images?.length ? `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}${it.r.type ? `<br />${esc(it.r.type)}` : ''}${more}` : it.r.photo ? `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<span class="l-desc">Photograph of the completed building: ${esc(it.r.photo.author)}, ${esc(it.r.photo.licence)}, Wikimedia Commons</span>${more}`
         : `<span class="l-kick">Architecture</span><b>${esc(it.r.name)}</b>${esc(it.r.location)}<br />Image pending`)
         : it.kind === 'art' ? (it.a.placeholder ? `<b>${esc(it.a.title)}</b>${esc(it.a.artist)}, ${esc(it.a.date)}<br />Placeholder · The Met, CC0`
           : `<span class="l-kick">Art</span><b>${esc(it.a.title || 'Untitled')}</b>${[it.a.medium, it.a.dimensions ?? ""].filter(Boolean).map(esc).join(' · ')}${it.a.description ? `<span class="l-desc">${esc(it.a.description)}</span>` : ''}${more}`)

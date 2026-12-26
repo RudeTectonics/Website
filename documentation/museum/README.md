@@ -3,6 +3,45 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 26 December 2026 (v6.2): the owner's project images
+
+- **Source:** the owner's project folders (`Test.zip`, 15 folders, 98 images).
+  - The images are processed to `site/public/museum/private/projects/<key>/NN.jpg` (2048 px) and `NN_t.jpg` (480 px
+    thumbnails).
+  - That folder is git-ignored: private preview only, never committed.
+  - The processing script is kept with the session notes, not in the repository.
+- **Folder → exhibit:**
+  - Las Vegas Convention Center → West Hall Expansion.
+  - Charleston Convention Center → Charleston Coliseum & Convention Center.
+  - Charlotte Convention Center → Charlotte Convention Center Expansion.
+  - Governors Lake Arena (renderings).
+  - Atlanta United Training Facility → Children's Healthcare of Atlanta Training Ground.
+  - Courtyard Columbia Place → Courtyard & Residence Inn Washington Downtown / Convention Center (matched by name and
+    city).
+  - MC Benton Convention Center → Benton Convention Center.
+  - 1200 Peachtree.
+  - Savannah Convention Center: new, in the former free frame.
+- **Added to the further images of projects already shown:**
+  - Jacob Javits Convention Center.
+  - Zhumadian (renderings, plus two photographs of the completed center).
+  - "11" → Longgang International Arts Center (competition renderings; the same timber forms as its portfolio
+    plates).
+  - Panama Amador (renderings).
+- **Not exhibits:** "Interior Museum Inspiration" and "Sketch Handrawn Insipiration" are reference images by others.
+  They are not hung.
+- **On the wall:** each listed project hangs the one of its images that best fills its frame, cropped about its centre
+  within a narrow margin.
+  - Charleston and Savannah, which have only landscape images, moved to wide frames.
+  - Tysons and Penn Street, both still without images, moved to the tall frames.
+- **The record:** all of a project's images open in its record, with thumbnails, captions and arrow keys.
+  - Renderings are captioned as renderings.
+  - Captions describe only what each image shows.
+  - Wording: "Images: the owner's project files" (no claim of who took the photographs); the architect's role is
+    still to be added.
+- **Wikimedia Commons:** the Commons photographs of Las Vegas and Charleston were replaced by the owner's images. The
+  Marriott Marquis keeps its credited Commons photograph.
+- **Still without an image:** St. Anthony Athletic Complex, Tysons Galleria, Foothill Recovery and Penn Street.
+
 ## 26 December 2026 (v6.1): pristine white, daylight in every room
 
 - **Walls and ceilings:** one smooth matte white throughout (`MUSEUM_WHITE` in `museum4.py`, albedo about 0.88 with a
