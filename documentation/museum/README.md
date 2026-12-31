@@ -98,6 +98,25 @@ Each room has its own light; the walls stay one pristine matte white and the flo
   Poly Haven CC0 models). Leaves let the sun through, each plant differs a little in tone, foliage darkens toward
   the ground, far planting takes a trace of the air.
 
+### Tests (Chromium with a software GPU, against a static production build; scripts in the session scratchpad)
+- **Stability and memory** (`mem.js`: every room, four Architecture works with their images, two artworks, the
+  installation with its scroll orbit, Exhibition Mode on and off, a house; two rounds): no lost context and no
+  errors (two three.js deprecation notices). A separate run with a sentinel value on the page (rooms, a work closed
+  with the browser's Back, the installation, Exhibition Mode) confirmed the page never reloaded. Texture memory, lighter tier: 368 MB at arrival, 227–330 MB in the galleries, peak 444 MB;
+  the second round returns to the first round's figures (no leak). Desktop tier at arrival: 462 MB (was 647).
+- **The stalled walk**: reproduced on Javits (froze about 10 m short, the work never opened); after the fix the walk
+  arrived and the work opened every time (a direct run and both rounds of the stability run).
+- **Back**: while a work is open, Back closes it and the visitor stays in the gallery; after closing, Back leaves the
+  museum for the previous page, as a browser's Back does (it no longer walks the visitor to another room).
+- **Works** (`works2.js`): the four antechamber drawings and a Concepts house: label on hover, walk, centred, open,
+  close; no errors.
+- **Installation orbit** (`orbit.js`): 40 scroll steps from the entrance: a full circle at 4.8 m facing the
+  sculpture (looking up about 20°), then out through the entrance into the gallery; no errors.
+- **Opening**: frames at 0.3–8.6 s after the hand-over: the line drawing grows and resolves into the lit atrium.
+- **Wheel** on desktop and an iPhone 13 profile: the lighting control works in both modes; no errors.
+- **Not measured here**: real frame rates and real GPU memory limits (the software renderer runs at 3–10 fps); a
+  check on a real phone and a mid-range laptop is still worth doing before launch.
+
 ## 26 December 2026 (v6.2): the owner's project images
 
 - **Source:** the owner's project folders (`Test.zip`, 15 folders, 98 images).
