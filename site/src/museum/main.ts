@@ -1361,7 +1361,7 @@ $('sound').onclick = () => audio.set(!audio.on);
 type Phase = 'gate' | 'film' | 'line' | 'museum';
 let phase: Phase = 'gate';
 let lineT = -1;                  // seconds into the line sequence
-const LINE_DUR = 9.6;            // from the film's hand-over to the first free step in the atrium (was 12.4: faster, 31 December 2026)
+const LINE_DUR = 6.4;            // from the film's hand-over to the first free step in the atrium (2 January 2027: 9.6 before, 12.4 before that)
 const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
 
 /** The opening film (film3/film.json) ends on one luminous line drawn up the paper toward the vanishing point. The
@@ -1423,9 +1423,14 @@ function lineSegments() {
   // edges run out from the axis, the walls rise, the ceiling closes over, then the openings, roof apertures, glazing and
   // the frames' proportions, each line drawn in well under a second at its own moment (nearest first, with a little
   // irregularity, as a hand works), overshooting its corner as it finishes and settling back (see LINE_VS)
-  const START: Record<string, [number, number]> = { floor: [0.05, 1.3], walls: [0.5, 2.3], ceiling: [1.2, 3.1], openings: [2.0, 3.9],
-    apertures: [2.6, 4.5], glazing: [3.1, 4.9], proportions: [3.5, 5.4] };
+  // (2 January 2027) faster, and from several places at once: the drawing spreads as connected wavefronts from the
+  // film's own lines (the axis before the eye), the three portals and the far end of the hall; primary geometry
+  // first, construction lines rushing out past the corners and vanishing, then the complete wireframe for a moment
+  const START: Record<string, [number, number]> = { floor: [0.0, 0.75], walls: [0.2, 1.3], ceiling: [0.6, 1.8], openings: [0.9, 2.1],
+    apertures: [1.2, 2.4], glazing: [1.5, 2.6], proportions: [1.7, 2.9] };
   const eye = b2t([0, -16.2, 1.25]);
+  const seeds = [eye, b2t([0, 17, 0]), b2t([-14, 3, 0]), b2t([14, 3, 0]), b2t([0, 82, 0]), b2t([-37, 1, 0]), b2t([33, 3, 0])];
+  const reach = (p: THREE.Vector3) => { let best = Infinity, at = seeds[0]; for (const q of seeds) { const d = p.distanceTo(q); if (d < best) { best = d; at = q; } } return { d: best, at }; };
   const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   let n = 0;
   for (const l of def.lines) {
@@ -1437,13 +1442,21 @@ function lineSegments() {
     if (g === 'grid') { segs.push({ a: b2t([x0, ly0, z0]), b: b2t([x1, ly1, z1]), t0: -1, t1: -0.5, w: W8.grid, i: I8.grid }); continue; }
     const [s0, s1] = START[g] ?? [3.0, 5.0];
     const a = b2t([x0, ly0, z0]), b = b2t([x1, ly1, z1]);
-    // nearest first: the distance from the opening viewpoint sets the moment within the group's span
-    const d = THREE.MathUtils.clamp(a.clone().add(b).multiplyScalar(0.5).distanceTo(eye) / 70, 0, 1);
-    const t0 = s0 + (s1 - s0) * (0.75 * d + 0.25 * hash(++n));
+    // the moment within the group's span: how far the line lies from the nearest seed of the drawing, a little irregular
+    const r = reach(a.clone().add(b).multiplyScalar(0.5));
+    const d = THREE.MathUtils.clamp(r.d / 34, 0, 1);
+    const t0 = s0 + (s1 - s0) * (0.72 * d + 0.28 * hash(++n));
     const len = Math.min(1, a.distanceTo(b) / 18);
-    // a vertical rises from the floor; a horizontal runs out from its end nearer the axis
-    const flip = Math.abs(a.y - b.y) > 0.5 ? a.y > b.y : Math.abs(a.x) > Math.abs(b.x);
-    segs.push({ a: flip ? b : a, b: flip ? a : b, t0, t1: t0 + 0.35 + 0.5 * len, w: W8[g] ?? 1, i: I8[g] ?? 1 });
+    // a vertical rises from the floor; a horizontal runs out from its end nearer the wavefront's seed
+    const flip = Math.abs(a.y - b.y) > 0.5 ? a.y > b.y : a.distanceTo(r.at) > b.distanceTo(r.at);
+    const A0 = flip ? b : a, B0 = flip ? a : b;
+    const t1 = t0 + 0.22 + 0.3 * len;
+    segs.push({ a: A0, b: B0, t0, t1, w: W8[g] ?? 1, i: I8[g] ?? 1 });
+    // construction lines: a fine ray runs on past the corner along the line, out across the space, and is gone
+    if ((g === 'walls' || g === 'ceiling' || g === 'openings' || g === 'floor') && A0.distanceTo(B0) > 2 && hash(n + 0.5) < 0.42) {
+      const dir = B0.clone().sub(A0).normalize();
+      segs.push({ a: B0.clone(), b: B0.clone().add(dir.multiplyScalar(5 + 16 * hash(n + 0.7))), t0: t1 - 0.05, t1: t1 + 0.3, w: 0.38, i: -0.5 });
+    }
     if ((g === 'floor' || g === 'ceiling') && Math.abs(x1 - x0) < 1e-3 && Math.abs(z1 - z0) < 1e-3 && Math.abs(ly1 - ly0) > 1) {
       const far = Math.max(ly0, ly1);
       segs.push({ a: b2t([x0, far, z0]), b: b2t([x0, far + 30, z0]), t0: t0 + 0.3, t1: t0 + 1.2, w: 0.45, i: 0.3 });
@@ -1458,7 +1471,7 @@ const drawProg = (t: number) => t;
 function lineFrame(t: number) {
   // the camera carries the film's forward glide on without a pause: moving from the first frame, it rises from the
   // film's low viewpoint to eye height and settles, turning gently, on the atrium's first view
-  const s0 = THREE.MathUtils.clamp(t / 8.8, 0, 1);
+  const s0 = THREE.MathUtils.clamp(t / 6.1, 0, 1);
   const u = 1 - Math.pow(1 - s0, 2.2);
   pose = along([C0, stationPose(def.stations.hero)], u);
   viewShift = 0;
@@ -1469,14 +1482,16 @@ function lineFrame(t: number) {
     lines.mat.uniforms.uProg.value = drawProg(t);
     // a little of the film's light at first, condensing at once to a fine drafting line (31 December 2026: finer)
     const px = H / 720;
-    lines.mat.uniforms.uWidth.value = (0.85 * px - (0.85 * px - 0.42) * smooth(0.4, 3.2, t)) * PR;
-    lines.mat.uniforms.uGlow.value = 0.6 * (1 - smooth(0.3, 3.0, t));
-    lines.mat.uniforms.uAlpha.value = smooth(0.0, 0.8, t) * (1 - smooth(7.2, 8.9, t));
+    // (2 January 2027) the film's light condenses within the first second into an extremely fine, sharp line
+    lines.mat.uniforms.uWidth.value = (0.8 * px - (0.8 * px - 0.4) * smooth(0.15, 1.3, t)) * PR;
+    lines.mat.uniforms.uGlow.value = 0.5 * (1 - smooth(0.1, 1.1, t));
+    lines.mat.uniforms.uAlpha.value = smooth(0.0, 0.5, t) * (1 - smooth(4.7, 6.0, t));
     (lines.mat.uniforms.uInk.value as THREE.Color).copy(LUMINOUS);
   }
   // geometry becomes architecture: daylight enters the drawn space, the brightest surfaces first, until the room is lit
   comp.material.uniforms.uDark.value = 1;
-  comp.material.uniforms.uReveal.value = smooth(3.6, 8.6, t);
+  // the complete wireframe holds a moment (about 2.9 to 3.2 s), then materials, surfaces, shadows and light emerge
+  comp.material.uniforms.uReveal.value = smooth(3.15, 5.7, t);
   comp.material.uniforms.uWash.value = 1;
   comp.material.uniforms.uColour.value = 1;
 }
@@ -1620,7 +1635,7 @@ function frame() {
     lineT = frozenT ?? lineT + dt;
     // the pen finishes its last strokes while the atrium arrives: on a slow connection the drawing waits here, complete,
     // rather than revealing an empty room (on a normal one the room was ready long before)
-    if (!heroReady && frozenT === undefined && lineT > 3.4) lineT = 3.4;     // held before the light comes
+    if (!heroReady && frozenT === undefined && lineT > 3.1) lineT = 3.1;     // held, as the complete wireframe, before the light comes
     lineFrame(lineT);
     targetEV = EXPOSURE.pavilion;
     if (lineT >= LINE_DUR && frozenT === undefined) arrive();

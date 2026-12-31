@@ -261,9 +261,11 @@ const LINE_VS = /* glsl */`
 attribute vec3 aA; attribute vec3 aB; attribute vec4 aP;   // aP: side, end (0|1), t0, t1
 attribute float aW; attribute float aI;
 uniform float uProg, uWidth, uNear, uGlow; uniform vec2 uRes;
-varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ; varying float vCov;
 void main(){
+  // (2 January 2027) each line is drawn quickly from rest and slows into its end: a sure, fast hand
   float k = clamp((uProg - aP.z) / max(1e-4, aP.w - aP.z), 0.0, 1.0);
+  k = 1.0 - pow(1.0 - k, 2.2);
   vec3 B = mix(aA, aB, k);
   vec4 a = modelViewMatrix * vec4(aA, 1.0), b = modelViewMatrix * vec4(B, 1.0);
   // clip the segment to the near plane in view space
@@ -279,22 +281,29 @@ void main(){
   vec2 side = vec2(-un.y, un.x);
   // a draughtsman's overshoot: a line runs on past its corner as it finishes, then settles to a slight crossing
   float done = uProg - aP.w;
-  float over = k > 0.999 ? (2.0 + 4.0 * aW * aI) + 14.0 * aW * (1.0 - smoothstep(0.0, 0.7, done)) * step(-0.5, aP.z) : 0.0;
+  float over = k > 0.999 ? (2.0 + 4.0 * aW * abs(aI)) + 14.0 * aW * (1.0 - smoothstep(0.0, 0.7, done)) * step(-0.5, aP.z) : 0.0;
   bool atEnd = aP.y > 0.5;
   vec4 cc = atEnd ? cb : ca;
   vec2 sp = atEnd ? sb + un * over : sa - un * over;
   // while the line still carries the film's light it is drawn wider, a crisp core inside a soft halo
-  sp += side * (aP.x * uWidth * aW * (1.0 + 4.0 * uGlow));
+  // (2 January 2027) a hairline under a pixel would miss pixel centres and break into dots: its ribbon is kept at least
+  // ~1.2 px wide and its ink thinned by the same ratio, so it reads as fine as it is, and continuous
+  float hw = uWidth * aW * (1.0 + 4.0 * uGlow);
+  float hwg = max(hw, 0.6);
+  vCov = hw / hwg;
+  sp += side * (aP.x * hwg);
   gl_Position = vec4(sp / (uRes * 0.5) * cc.w, cc.z, cc.w);
   // the ribbon's across and along coordinates are screen-space quantities: carried as value * w with w alongside, so
   // the fragment can undo the perspective-correct interpolation (a line from beside the eye to the far end of the hall
   // spans a depth ratio of hundreds, and would otherwise read as all edge, and vanish)
   vQ = cc.w;
-  vSide = aP.x * cc.w; vAlong = (atEnd ? len + over : -over) * cc.w; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0); vI = aI;
+  // construction lines (a negative intensity): drawn out across the space, then gone again within a second
+  float transient = aI < 0.0 ? 1.0 - smoothstep(0.15, 0.9, done) : 1.0;
+  vSide = aP.x * cc.w; vAlong = (atEnd ? len + over : -over) * cc.w; vLen = len; vW = aW * (k > 0.0 ? 1.0 : 0.0) * step(0.001, transient); vI = abs(aI) * transient;
 }`;
 const LINE_FS = /* glsl */`
 uniform float uAlpha; uniform vec3 uInk; uniform float uGlow;
-varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ;
+varying float vSide; varying float vAlong; varying float vLen; varying float vW; varying float vI; varying float vQ; varying float vCov;
 void main(){
   if (vW <= 0.0) discard;
   float side = vSide / vQ, along = vAlong / vQ;
@@ -306,7 +315,7 @@ void main(){
   float edge = 1.0 - smoothstep(cw * 0.5, cw, d);
   float pool = 1.0 + 0.25 * (1.0 - smoothstep(0.0, 3.0, abs(along)));
   float glow = uGlow * exp(-d * 4.0) * 0.55;
-  gl_FragColor = vec4(uInk, clamp(edge * pool * vI * uAlpha + glow, 0.0, 1.0));
+  gl_FragColor = vec4(uInk, clamp(edge * pool * vI * uAlpha * vCov + glow, 0.0, 1.0));
 }`;
 
 export class Lines {
