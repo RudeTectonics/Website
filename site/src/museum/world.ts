@@ -70,7 +70,7 @@ export const U = {
   tDetF: { value: null as THREE.Texture | null },
   tDetW: { value: null as THREE.Texture | null },
   uDet: { value: 0.0 },
-  // Exhibition Mode (31 December 2026): 0 daylight .. 1 the museum at night under its own lights. Every lit surface
+  // The Dark (31 December 2026; was Exhibition Mode): 0 daylight .. 1 the museum at night under its own lights. Every lit surface
   // blends its daylight bake (kept at uDayK) with its exhibition bake; sky, glass, water and the plants follow
   uMix: { value: 0.0 },
   uDayK: { value: 0.05 },
@@ -87,15 +87,30 @@ function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number, b
 uniform sampler2D lm, lmx; uniform float uLogMax, uR0, uFloor, uMix, uDayK; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
 uniform vec2 uRes; uniform vec3 uCam; uniform sampler2D tDetF, tDetW; uniform float uDet;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+// (1 January 2027) the light maps are sampled with a cubic B-spline (four bilinear reads): bilinear sampling showed the
+// texels as soft blocks up close ("pixelated walls"). The screen-space dither that used to be added here is gone: it
+// stayed fixed on the screen while the walls moved beneath it, so the grain swam as the visitor walked; the bake already
+// dithers the maps when it encodes them
+vec4 cubicW(float v){ vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v; vec4 s = n * n * n; float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
+  return vec4(x, y, z, 6.0 - x - y - z) * (1.0 / 6.0); }
+vec3 bicubic(sampler2D t, vec2 uv){
+  vec2 ts = vec2(textureSize(t, 0)), its = 1.0 / ts;
+  uv = uv * ts - 0.5;
+  vec2 f = fract(uv); uv -= f;
+  vec4 xc = cubicW(f.x), yc = cubicW(f.y);
+  vec4 c = uv.xxyy + vec2(-0.5, 1.5).xyxy;
+  vec4 sm = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
+  vec4 o = (c + vec4(xc.yw, yc.yw) / sm) * its.xxyy;
+  vec3 s0 = texture2D(t, o.xz).rgb, s1 = texture2D(t, o.yz).rgb, s2 = texture2D(t, o.xw).rgb, s3 = texture2D(t, o.yw).rgb;
+  float sx = sm.x / (sm.x + sm.y), sy = sm.z / (sm.z + sm.w);
+  return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy);
+}
 void main(){
   if (uMirror > 0.5 && vW.y < -0.02) discard;
-  vec3 v = texture2D(lm, vUv).rgb;
-  // half a code of noise before decoding: the 8-bit log encoding steps by several per cent in dark areas, and the
-  // dither turns those contours into grain finer than the eye resolves
-  v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  vec3 v = bicubic(lm, vUv);
   vec3 r = uR0 * (exp2(max(v, 0.0) * uLogMax) - 1.0);
   if (uMix > 0.0) {
-    vec3 x = texture2D(lmx, vUv).rgb;
+    vec3 x = bicubic(lmx, vUv);
     r = r * mix(1.0, uDayK, uMix) + uR0 * (exp2(max(x, 0.0) * uLogMax) - 1.0) * uMix;
   }
   float dist = length(uCam - vW);
@@ -105,12 +120,14 @@ void main(){
     // broad cloud of tone, and at grazing angles only the faintest sheen of the room's light (no mirror)
     // (26 December 2026) white, with a very light gloss that shows the light falling on it but reflects nothing:
     // the floor's own grain kept faint, and a soft lift of its baked light toward the eye at low angles
-    float f1 = texture2D(tDetF, vW.xz / 1.7).r, f2 = texture2D(tDetF, vW.xz / 7.9 + 0.37).r;
+    // (1 January 2027) matte-to-satin: the grazing lift is almost gone (it read as a sheen), and the concrete carries a
+    // fine grain and a broad, soft variation of tone at its real scale (no visible repeat)
+    float f1 = texture2D(tDetF, vW.xz / 1.7).r, f2 = texture2D(tDetF, vW.xz / 7.9 + 0.37).r, f3 = texture2D(tDetF, vW.xz / 31.0 + 0.71).r;
     float dF = (f1 - 0.5) * 0.4 + (f2 - 0.5) * 0.6;
-    r *= 1.0 + dF * 0.07 * near;
+    r *= (1.0 + dF * 0.06 * near) * (1.0 + (f3 - 0.5) * 0.05);
     vec3 V = normalize(uCam - vW);
-    float F = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
-    r *= 1.0 + F * 0.35;
+    float F = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
+    r *= 1.0 + F * 0.06;
   } else if (near > 0.0 && false) {
     // walls and ceilings: a soft grain, projected along the surface's own axis
     vec3 n = abs(normalize(vN));
@@ -165,7 +182,7 @@ void main(){
   // the garden wall, the sky reads as sky rather than as a white void); displayed a little below its baking strength
   vec3 c = t < 0.555 ? mix(cH, cM, smoothstep(0.5, 0.555, t)) : mix(cM, cZ, smoothstep(0.555, 0.86, t));
   vec3 r = c * uStrength * 0.72 + vec3(1.0, 0.95, 0.87) * (pow(max(dot(d, sunDir), 0.0), 900.0) * 60.0 + pow(max(dot(d, sunDir), 0.0), 18.0) * 0.35);
-  // Exhibition Mode: the sky goes to a deep blue night, a little lighter at the horizon
+  // The Dark: the sky goes to a deep blue night, a little lighter at the horizon
   vec3 night = mix(vec3(0.010, 0.014, 0.024), vec3(0.004, 0.006, 0.014), smoothstep(0.5, 0.8, t));
   r = mix(r, night, uMix);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
@@ -463,7 +480,7 @@ export class World {
   private mats = new Map<string, THREE.ShaderMaterial[]>();
   private focusName?: string;
   private focusJob = 0;
-  // Exhibition Mode's light maps: loaded when the mode is chosen (the room the visitor is in first, at the larger size),
+  // The Dark's light maps: loaded when the mode is chosen (the room the visitor is in first, at the larger size),
   // freed when daylight returns; never on the GPU otherwise
   private xSmall = new Map<string, THREE.Texture>();
   private xFull = new Map<string, THREE.Texture>();
@@ -523,7 +540,7 @@ export class World {
     }
     if (!this.xFull.has(name)) this.loadX(name, true);
   }
-  /** Exhibition Mode chosen (or left): resolves when the room the visitor is in has its exhibition light */
+  /** The Dark chosen (or left): resolves when the room the visitor is in has its exhibition light */
   exhibition(on: boolean): Promise<void> {
     this.xOn = on;
     if (!on) return Promise.resolve();
@@ -539,7 +556,7 @@ export class World {
     this.xFull.clear(); this.xSmall.clear();
     for (const name of this.mats.keys()) this.setX(name, this.black);
   }
-  /** the fade between the two lights, 0 daylight .. 1 Exhibition Mode */
+  /** the fade between the two lights, 0 The Light .. 1 The Dark */
   setMix(m: number) {
     U.uMix.value = m;
     if (this.vSun) this.vSun.intensity = 7.0 * (1 - 0.97 * m);
@@ -643,7 +660,7 @@ export class World {
     const hemi = new THREE.HemisphereLight(new THREE.Color(0.74, 0.8, 0.92), new THREE.Color(0.32, 0.31, 0.26), 3.2);
     this.scene.add(sun, sun.target, hemi);
     this.vSun = sun; this.vHemi = hemi;
-    // Exhibition Mode: a warm uplight at the foot of each courtyard tree (as baked on the ground around them)
+    // The Dark: a warm uplight at the foot of each courtyard tree (as baked on the ground around them)
     for (const it of this.def.veg.instances) {
       if (!/^island_tree/.test(it.a) || it.m[7] > 17.5 || it.m[7] < 7) continue;
       const l = new THREE.PointLight(new THREE.Color(1.0, 0.8, 0.58), 0, 11, 2);

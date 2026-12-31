@@ -88,15 +88,15 @@ const PR_MAX = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, phone ? 1.
 // adaptive resolution (31 December 2026): a device that cannot hold a steady frame rate draws fewer pixels until it can
 // (never below 0.75 of a CSS pixel, or 1.0 on desktop), and regains them when it has room; a fixed ?pr= is left alone
 let PR = PR_MAX;
-const PR_MIN = Q.get('pr') ? PR_MAX : Math.min(PR_MAX, phone ? 0.75 : 1.0);
+const PR_MIN = Q.get('pr') ? PR_MAX : Math.min(PR_MAX, phone ? 0.85 : 1.0);
 const perf = { acc: 0, n: 0, slow: 0, fast: 0 };
 function adaptResolution(dt: number) {
   if (phase !== 'museum' || document.hidden) return;
   perf.acc += dt; perf.n++;
   if (perf.acc < 1) return;
   const fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
-  if (fps < 38) { perf.slow++; perf.fast = 0; } else if (fps > 56) { perf.fast++; perf.slow = 0; } else { perf.slow = perf.fast = 0; }
-  const next = perf.slow >= 3 ? Math.max(PR_MIN, PR * 0.85) : perf.fast >= 6 ? Math.min(PR_MAX, PR * 1.1) : PR;
+  if (fps < 30) { perf.slow++; perf.fast = 0; } else if (fps > 55) { perf.fast++; perf.slow = 0; } else { perf.slow = perf.fast = 0; }
+  const next = perf.slow >= 4 ? Math.max(PR_MIN, PR * 0.85) : perf.fast >= 6 ? Math.min(PR_MAX, PR * 1.1) : PR;
   if (Math.abs(next - PR) > 0.01) { PR = next; perf.slow = perf.fast = 0; resize(); }
 }
 
@@ -235,7 +235,7 @@ type Room = 'pavilion' | 'architecture' | 'art' | 'vision' | 'installation';
 const placeOf = (r: string): Room => (r === 'gallery' || r === 'court' ? 'art' : r === 'drum' ? 'installation' : (r || 'pavilion') as Room);
 let here0: Room = 'pavilion';            // the place the visitor is in
 const EXPOSURE: Record<string, number> = { pavilion: 0.72, architecture: 0.8, gallery: 0.45, court: 0.35, drum: 0.6, vision: 0.62, exterior: 0.4 };
-// Exhibition Mode: the eye adapts to the night museum (the works under their spots, the architecture receding)
+// The Dark: the eye adapts to the night museum (the works under their spots, the architecture receding)
 const EXPOSURE_X: Record<string, number> = { pavilion: -0.65, architecture: -0.25, gallery: 0.15, court: 0.5, drum: 0.9, vision: -0.25, exterior: 0.5 };
 let lightMode = 0, lightMix = 0, lightReady = true, xHeld = false;
 let exposureEV = 0.8;
@@ -287,14 +287,14 @@ function travel(r: Room | string) {
   walker.baseVfov = 56;
   if (!walker.goTo(p.x, p.z, { face: { ...p.face, pitch: 0, vfov: 56 } })) walker.viewT.yaw = p.face.yaw;
 }
-/** Daylight (0) or Exhibition Mode (1): the place, the view and any open work stay as they are; the light fades */
+/** The Light (0) or The Dark (1): the place, the view and any open work stay as they are; the light fades */
 function setLightMode(m: number, instant = false) {
   const b = $('light');
   if (!world?.hasExhibition) { b.hidden = true; return; }
   lightMode = m;
   b.setAttribute('aria-pressed', String(m === 1));
-  (b.querySelector('.l-word') as HTMLElement).textContent = m ? 'Exhibition' : 'Daylight';
-  b.setAttribute('aria-label', m ? 'Lighting: Exhibition Mode. Switch to Daylight' : 'Lighting: Daylight. Switch to Exhibition Mode');
+  (b.querySelector('.l-word') as HTMLElement).textContent = m ? 'The Dark' : 'The Light';
+  b.setAttribute('aria-label', m ? 'Lighting: The Dark. Switch to The Light' : 'Lighting: The Light. Switch to The Dark');
   document.body.dataset.light = m ? 'exhibition' : 'day';
   if (m) {
     xHeld = true;
@@ -304,12 +304,49 @@ function setLightMode(m: number, instant = false) {
   } else { world.exhibition(false); lightReady = true; b.removeAttribute('aria-busy'); }
   sculpture?.setMode?.(m);
 }
+// (1 January 2027) a gallery chosen on the wheel, or a work far away: the view fades, the visitor is placed at a composed
+// view of it, and the view returns, in about a second, the sound continuous and the controls free at once. Walking
+// there is still possible: scroll along the route, or click the floor
+const fadeEl = document.createElement('div');
+fadeEl.id = 'fade';
+document.body.appendChild(fadeEl);
+let jumping = false;
+const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+const GROUP: Record<string, string> = { pavilion: 'pavilion', architecture: 'architecture', art: 'gallery', vision: 'vision', installation: 'drum' };
+async function fadeJump(x: number, z: number, face: { yaw: number; pitch: number; vfov?: number }) {
+  if (jumping) return;
+  jumping = true;
+  leaveTour();
+  walker.stop();
+  fadeEl.style.background = lightMix > 0.5 ? '#0b0b0c' : '#f1eee8';
+  fadeEl.classList.add('on');
+  world.focus(world.roomAt(x, z) || 'pavilion');             // the destination's full light map starts loading now
+  await sleep(360);
+  walker.place(x, z, { yaw: face.yaw, pitch: face.pitch, vfov: face.vfov ?? 56 });
+  walker.baseVfov = 56;
+  const r = world.roomAt(x, z);
+  if (r) { exposureEV = targetEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; setPlace(placeOf(r)); }
+  await sleep(140);                                              // a few frames drawn in the new place before it shows
+  fadeEl.classList.remove('on');
+  jumping = false;
+}
+function jumpTo(r: Room | string) {
+  const room = (r === 'concepts' ? 'vision' : r) as Room;
+  const go = () => {
+    focusId = undefined;
+    const p = placePose(room);
+    for (const rr of roomsFor(room)) loadWalls(rr);
+    world.focus(GROUP[room] ?? 'pavilion');
+    return fadeJump(p.x, p.z, { ...p.face, pitch: 0, vfov: 56 });
+  };
+  if (project) closeProject().then(go); else go();
+}
 const roomsFor = (r: Room) => (r === 'architecture' ? ['architecture'] : r === 'art' || r === 'installation' ? ['art'] : r === 'vision' ? ['vision'] : []);
 
 // ------------------------------------------------------------------------------------------------ interface
 
 const compass = $('compass'), here = compass.querySelector('.c-here') as HTMLElement;
-const NAMES: Record<string, string> = { pavilion: 'Atrium', architecture: 'Architecture', art: 'Art', vision: 'Concepts', installation: 'Synaptic Convergence' };
+const NAMES: Record<string, string> = { pavilion: 'Atrium', architecture: 'Architecture', art: 'Art', vision: 'Concepts', installation: 'The Architecture of Air' };
 function setPlace(r: Room) {
   if (r === here0 && compass.dataset.at === r) return;
   here0 = r;
@@ -438,7 +475,10 @@ let wheelT = 0;
 let tour: Tour | undefined, touring = false, tourS = 0, tourT = 0;
 let tourHold: number | undefined, tourHoldAcc = 0;          // the stop the body rests at, and the scroll since arriving
 let tourJoin: THREE.Vector3 | undefined;
-function leaveTour() { if (touring) { touring = false; walker.tracking = false; tourJoin = undefined; tourHold = undefined; } }
+function leaveTour() { if (touring) { touring = false; walker.tracking = false; tourJoin = undefined; tourHold = undefined; } lookOff.yaw = lookOff.pitch = 0; }
+// (1 January 2027) the visitor's own look while on the scroll route: added to the route's gaze, so dragging turns the view
+// anywhere on screen at any time (the route used to take the gaze back every frame, so a drag did nothing after a scroll)
+const lookOff = { yaw: 0, pitch: 0 };
 addEventListener('wheel', (e) => {
   if (sheetOpen || phase !== 'museum') return;
   if (project && (e.target as Element | null)?.closest?.('#info')) return;      // let the text scroll
@@ -465,10 +505,10 @@ function routeScroll(dy: number) {
   // scroll still stops at every work
   if (tourHold !== undefined) {
     tourHoldAcc += step;
-    if (Math.abs(tourHoldAcc) < 150) return;
+    if (Math.abs(tourHoldAcc) < 100) return;
     tourHold = undefined;
   }
-  tourT += step * 0.0125;                                       // a wheel notch (100) is about 1.25 m of the route
+  tourT += step * 0.02;                                         // a wheel notch (100) is about 2 m of the route (was 1.25)
   // never run more than a few metres ahead of the body, and never past the next stop in the direction of travel
   tourT = THREE.MathUtils.clamp(tourT, tourS - 6, tourS + 6);
   const nx = tour.next(tourS, Math.sign(step));
@@ -486,7 +526,7 @@ function stepAlong(d: number) {
     if (world.grid.clearance(p.x, p.z) < RADIUS + 0.02) break;
     best = { x: p.x, z: p.z };
   }
-  if (best) walker.goTo(best.x, best.z, { cruise: 1.5, face: d < 0 ? { yaw: walker.view.yaw, pitch: walker.view.pitch } : undefined });
+  if (best) walker.goTo(best.x, best.z, { cruise: 2.4, face: d < 0 ? { yaw: walker.view.yaw, pitch: walker.view.pitch } : undefined });
 }
 
 // drag to look around (mouse, pen, touch); a tap or click walks or chooses a work; a quick vertical swipe steps
@@ -506,6 +546,7 @@ canvas.addEventListener('pointermove', (e) => {
     const k = THREE.MathUtils.degToRad(walker.view.vfov) / H;          // the room follows the hand, one to one
     walker.viewT.yaw -= dx * k * 1.05;
     walker.viewT.pitch = THREE.MathUtils.clamp(walker.viewT.pitch + dy * k * 0.9, -PITCH, PITCH);
+    if (touring) { lookOff.yaw -= dx * k * 1.05; lookOff.pitch = THREE.MathUtils.clamp(lookOff.pitch + dy * k * 0.9, -PITCH * 1.6, PITCH * 1.6); }
     // the hand's speed, smoothed, for the glide after release
     const now = performance.now(), ddt = Math.max(1, now - lookV.t) / 1000;
     lookV.yaw = lookV.yaw * 0.6 + (-dx * k * 1.05 / ddt) * 0.4; lookV.pitch = lookV.pitch * 0.6 + (dy * k * 0.9 / ddt) * 0.4; lookV.t = now;
@@ -534,11 +575,14 @@ const lookV = { yaw: 0, pitch: 0, t: 0, on: false };
 let lastSwipe: { dt: number; dx: number; dy: number; type: string } | undefined;
 function lookGlide(dt: number) {
   if (!lookV.on) return;
-  if (drag || walker.walking || touring) { lookV.on = false; return; }
+  if (drag || walker.walking) { lookV.on = false; return; }
   const k = Math.exp(-dt * 4.2);
   lookV.yaw = THREE.MathUtils.clamp(lookV.yaw, -3, 3) * k; lookV.pitch = THREE.MathUtils.clamp(lookV.pitch, -2, 2) * k;
-  walker.viewT.yaw += lookV.yaw * dt;
-  walker.viewT.pitch = THREE.MathUtils.clamp(walker.viewT.pitch + lookV.pitch * dt, -PITCH, PITCH);
+  if (touring) { lookOff.yaw += lookV.yaw * dt; lookOff.pitch = THREE.MathUtils.clamp(lookOff.pitch + lookV.pitch * dt, -PITCH * 1.6, PITCH * 1.6); }
+  else {
+    walker.viewT.yaw += lookV.yaw * dt;
+    walker.viewT.pitch = THREE.MathUtils.clamp(walker.viewT.pitch + lookV.pitch * dt, -PITCH, PITCH);
+  }
   if (Math.abs(lookV.yaw) + Math.abs(lookV.pitch) < 0.01) lookV.on = false;
 }
 canvas.addEventListener('pointerup', endDrag);
@@ -608,7 +652,7 @@ function placeMarker() {
   markEl.style.opacity = String(Math.max(0, 0.7 * (1 - age / 1.2)));
 }
 
-for (const b of compass.querySelectorAll<HTMLButtonElement>('button[data-go]')) b.onclick = () => travel(b.dataset.go as Room);
+for (const b of compass.querySelectorAll<HTMLButtonElement>('button[data-go]')) b.onclick = () => jumpTo(b.dataset.go as Room);
 $('light').onclick = () => setLightMode(lightMode ? 0 : 1);
 for (const s of signEls) { s.onclick = () => travel(s.dataset.sign as Room); }
 
@@ -638,6 +682,9 @@ function focusFrame(id: string): Promise<void> {
   it.target = 1;
   if (!st) return Promise.resolve();
   if (W / H < 1) st.face.pitch -= 0.07;              // and sits a little high, the label beneath it
+  // far away (another room, or more than about 28 m): the view fades to the work instead of a long walk
+  const far = Math.hypot(st.x - walker.pos.x, st.z - walker.pos.z) > 28 || world.roomAt(st.x, st.z) !== world.roomAt(walker.pos.x, walker.pos.z);
+  if (far) return fadeJump(st.x, st.z, { ...st.face, vfov: 56 });
   return new Promise<void>((res) => {
     const ok = walker.goTo(st.x, st.z, { face: { ...st.face, vfov: 56 }, onArrive: () => res() });
     if (!ok) { walker.viewT.yaw = walker.view.yaw + wrap(st.face.yaw - walker.view.yaw); walker.viewT.pitch = st.face.pitch; res(); }
@@ -1334,7 +1381,7 @@ function tourStep(dt: number) {
   // arrived at a stop: rest there until the visitor scrolls on
   if (tourHold === undefined) { const st = T.stopNear(tourS, 0.12); if (st && Math.abs(tourT - st.stop.s) < 0.15) { tourHold = st.stop.s; tourHoldAcc = 0; } }
   const diff = tourT - tourS;
-  const v = THREE.MathUtils.clamp(diff * 2.2, -3.2, 3.2);          // m/s, eased: no jolt at the start or the end
+  const v = THREE.MathUtils.clamp(diff * 2.6, -5.5, 5.5);          // m/s, eased: no jolt at the start or the end (1 January 2027: quicker)
   tourS += v * dt;
   let p = T.at(tourS);
   if (tourJoin) {                                                  // gliding from where the visitor stood onto the route
@@ -1358,7 +1405,9 @@ function tourStep(dt: number) {
       focusReach = 12;
     }
   }
-  walker.track(p.x, p.y, { yaw, pitch, vfov });
+  // the visitor's own look rides on the route's gaze; while the body moves it drifts slowly back to the route's
+  if (Math.abs(v) > 0.4) { const kd = Math.exp(-dt * 0.3); lookOff.yaw *= kd; lookOff.pitch *= kd; }
+  walker.track(p.x, p.y, { yaw: yaw + lookOff.yaw, pitch: THREE.MathUtils.clamp(pitch + lookOff.pitch, -PITCH, PITCH), vfov });
 }
 const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -1562,10 +1611,10 @@ function route0(hash = location.hash) {
   const [a, b] = parseHash(hash);
   if ((a === 'architecture' || a === 'art' || a === 'concepts') && b) { const s = slotOf(b); if (s) focusFrame(s); }
   else if ((a === 'architecture' || a === 'art' || a === 'installation') && here0 === a && phase === 'museum' && walker?.pos) return;
-  else if (a === 'architecture' || a === 'art') travel(a);
-  else if (a === 'concepts' || a === 'vision') travel('vision');
-  else if (a === 'pavilion') travel('pavilion');
-  else if (a === 'installation') travel('installation');
+  else if (a === 'architecture' || a === 'art') jumpTo(a);
+  else if (a === 'concepts' || a === 'vision') jumpTo('vision');
+  else if (a === 'pavilion') jumpTo('pavilion');
+  else if (a === 'installation') jumpTo('installation');
   else if (a === 'works' && b) { const s = slotOf(b); if (s) openItem(s); }
   else if (a === 'about' || a === 'services' || a === 'contact') openSheet(a);
   else if (a === 'text') renderText();
@@ -1792,8 +1841,7 @@ async function boot() {
     plaques = new Plaques(def.frames, texts, {
       at: [SC.x + 7.97 * Math.cos(a), SC.y + 7.97 * Math.sin(a), 1.5], normal: [-Math.cos(a), -Math.sin(a), 0],
       title: SYNAPTIC.title, subtitle: SYNAPTIC.subtitle,
-      body: ['Between intention and algorithm, a new language emerges. Fragments of thought, memory, and computation converge into a form neither entirely human nor entirely machine. What appears as chaos becomes composition; what begins as calculation becomes expression.',
-        'Perhaps creation is not defined by who imagines, but by what emerges in the space between.'],
+      body: [SYNAPTIC.text],
     });
     world.scene.add(plaques.group);
   }

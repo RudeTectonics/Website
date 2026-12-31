@@ -115,7 +115,7 @@ body.in-project .t-brand { color: var(--bone); }
 #compass .c-g { right: calc(50% + 66px); top: 8px; }        /* north-west, as the garden lies from the gallery */
 #compass[data-at='installation'] .c-dot { transform: translate(-11px, -11px); }
 /* the dark installation chamber takes the night interface too (1 January 2027) */
-/* the lighting control (31 December 2026): Daylight / Exhibition, opposite the installation on the wheel */
+/* the lighting control (31 December 2026; renamed 1 January 2027): The Light / The Dark, opposite the installation on the wheel */
 #compass .c-l { left: calc(50% + 66px); top: 8px; display: flex; align-items: center; gap: 7px; }
 #compass .c-l .l-icon { width: 9px; height: 9px; border-radius: 50%; border: 0.8px solid currentColor; position: relative; overflow: hidden; flex: none; }
 #compass .c-l .l-icon::after { content: ''; position: absolute; inset: 0; background: currentColor; transform: translateX(100%); transition: transform 0.9s var(--ease); }
@@ -262,3 +262,7 @@ body.arrived
 #info .i-photo { margin: 1.1em 0 0.6em; }
 #info .i-photo img { display: block; width: 100%; height: auto; border-radius: 1px; }
 #info .i-photo figcaption { font-size: 12px; line-height: 1.5; color: var(--ink-3); margin-top: 0.5em; }
+
+/* the fade between places (1 January 2027): quick out, a little slower in */
+#fade { position: fixed; inset: 0; z-index: 12; opacity: 0; pointer-events: none; transition: opacity 0.5s cubic-bezier(0.33, 0, 0.2, 1); }
+#fade.on { opacity: 1; transition-duration: 0.34s; }

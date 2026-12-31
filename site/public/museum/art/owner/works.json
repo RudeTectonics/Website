@@ -260,9 +260,9 @@
    "id": "work_16",
    "src": "art/owner/work_16.jpg",
    "thumb": "art/owner/work_16_s.jpg",
-   "w": 1242,
-   "h": 1504,
-   "aspect": 0.8258,
+   "w": 1092,
+   "h": 1444,
+   "aspect": 0.7562,
    "title": "The Persistence of the Gaze",
    "artist": "",
    "date": "",
@@ -271,7 +271,8 @@
    "description": "A monumental homage to Salvador Dalí: the face, modeled in silvery greys, tilts out of the frame with eyes wide in theatrical alarm, while one waxed moustache tip sweeps across smoldering crimson like a single stroke of calligraphy. At eight by ten feet the portrait turns into a surreal landscape in its own right, where a famous face gives way to scale, gesture and dream.",
    "credit": "",
    "placeholder": false,
-   "provisional": true
+   "provisional": true,
+   "_note": "Photograph cropped to the canvas (the wall and floor around it removed) and the paper cup with a brush, which stood in front of the lower right of the painting, removed by filling that small area from the adjacent red field (1 January 2027). The original photograph is kept outside the site."
   }
  ]
 }

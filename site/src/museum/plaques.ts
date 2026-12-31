@@ -5,7 +5,7 @@
  * nature of the study (houses). Nothing is made up; a field the record lacks is left out.
  *
  * All plaques share one texture atlas (2048 px, 50 cells of 384 x 192) and one mesh: one draw call. They are printed
- * in charcoal on a warm white, and keep a soft light of their own so they stay legible when Exhibition Mode dims the
+ * in charcoal on a warm white, and keep a soft light of their own so they stay legible when The Dark dims the
  * rooms. The installation's plaque is larger, charcoal with ivory type, on the chamber's wall.
  * Coordinates: frames come in Blender coordinates; three.js = (x, z, -y).
  */

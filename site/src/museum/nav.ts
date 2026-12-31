@@ -72,7 +72,7 @@ export class Walker {
     this.path = p;
     this.seg = 0;
     // a stroll for a few steps, an unhurried walk across a room, a brisk one across the museum
-    this.cruise = opts.cruise ?? THREE.MathUtils.clamp(1.15 + L / 8, 1.5, 4.0);       // about a fifth quicker than before
+    this.cruise = opts.cruise ?? THREE.MathUtils.clamp(1.8 + L / 6, 2.4, 6.5);        // (1 January 2027) quicker: about 60 % faster
     this.face = opts.face;
     this.onArrive = opts.onArrive;
     return true;
@@ -109,7 +109,7 @@ export class Walker {
     // the gaze: eased toward where the visitor wants to look; while walking a path, never faster than ~80 deg/s
     const k = 1 - Math.exp(-dt * (this.dragging ? 18 : 6));
     let dy = wrap(this.viewT.yaw - this.view.yaw) * k;
-    if ((this.path || this.tracking) && !this.dragging) dy = THREE.MathUtils.clamp(dy, -1.75 * dt, 1.75 * dt);   // ~100 deg/s while moving
+    if ((this.path || this.tracking) && !this.dragging) dy = THREE.MathUtils.clamp(dy, -2.6 * dt, 2.6 * dt);     // ~150 deg/s while moving
     this.view.yaw += dy;
     this.view.pitch += (this.viewT.pitch - this.view.pitch) * k;
     this.view.vfov += (this.viewT.vfov - this.view.vfov) * k;
@@ -118,13 +118,13 @@ export class Walker {
     let moved = false;
     if (this.path) {
       const rem = this.remaining();
-      const acc = 1.9;
+      const acc = 3.2;
       // turn first if the way lies behind: speed builds only once the body faces it
       const tgt = this.ahead(Math.min(1.1, rem));
       const dir = new THREE.Vector2(tgt.x - this.pos.x, tgt.y - this.pos.z);
       const heading = Math.atan2(dir.x, -dir.y);
       const facing = Math.cos(wrap(heading - this.view.yaw));
-      const vmax = Math.min(this.cruise * Math.max(0.15, THREE.MathUtils.smoothstep(facing, -0.2, 0.85)), Math.sqrt(2 * 1.1 * rem));
+      const vmax = Math.min(this.cruise * Math.max(0.15, THREE.MathUtils.smoothstep(facing, -0.2, 0.85)), Math.sqrt(2 * 2.0 * rem));
       // (31 December 2026) speed eases in and out (no jolt as a walk sets off), within the same limits
       const want = this.speed + (vmax - this.speed) * (1 - Math.exp(-dt * 3.0));
       this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * 1.6 * dt, acc * dt);
@@ -172,7 +172,7 @@ export class Walker {
         done?.();
       }
     } else if (this.input.f || this.input.s) {
-      const v = this.input.run ? 3.6 : 1.85;
+      const v = this.input.run ? 5.0 : 2.8;
       const fw = new THREE.Vector2(Math.sin(this.view.yaw), -Math.cos(this.view.yaw));
       const rt = new THREE.Vector2(-fw.y, fw.x);
       const want = fw.multiplyScalar(this.input.f * v).add(rt.multiplyScalar(this.input.s * v * 0.8));

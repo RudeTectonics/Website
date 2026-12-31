@@ -15,12 +15,17 @@
  *     drifting in the air around it.
  * Everything is drawn as light (additive, no bloom pass): colours are kept low so that only where strands gather does
  * the light build. All movement is in the shaders and slow: the core breathes and turns, fragments drift out and back
- * over a minute, signals travel, particles drift. Exhibition Mode raises its own light a little.
+ * over a minute, signals travel, particles drift. The Dark raises its own light a little.
  * Coordinates: three.js; the caller gives the centre.
  */
 import * as THREE from 'three';
 
-export const SYNAPTIC = { title: 'Synaptic Convergence', subtitle: 'Human Imagination × Artificial Intelligence' };
+// (1 January 2027) the installation's title and curatorial text, as the owner wrote them
+export const SYNAPTIC = {
+  title: 'The Architecture of Air',
+  subtitle: 'Conceptual Art Installation',
+  text: 'The installation occupies the threshold between presence and absence, suggesting that form is not necessarily defined by the matter it contains, but by the relationships between its fragments. Suspended in apparent defiance of gravity, each element exists independently while contributing to a geometry that can only be understood collectively. Light becomes a material without permanence, continuously reconstructing the composition through movement and perception. What appears to be a physical object is, perhaps, a temporary arrangement of the invisible forces through which the mind gives order to the world.',
+};
 
 function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -373,7 +378,7 @@ void main(){
     for (const o of this.group.children) o.frustumCulled = false;
   }
   private pointMat?: THREE.ShaderMaterial;
-  /** Exhibition Mode raises its light a little */
+  /** The Dark raises its light a little */
   setMode(m: number) { this.gainT = m ? 1.35 : 1; }
   update(time: number, dt: number, viewportH: number, visible: boolean) {
     this.group.visible = visible;
