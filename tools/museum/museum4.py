@@ -1472,8 +1472,17 @@ for f in FRAMES:
 SQ = 0.914
 for fid, cx, cz in (("art_s1", -19.0, 1.55), ("art_s2", -24.6, 1.55), ("art_s3", -26.0, 1.55), ("art_s4", -27.4, 1.55),
                     ("art_s5", -32.8, 1.02), ("art_s6", -32.8, 2.27), ("art_s7", -40.0, 1.6),
-                    ("art_m1", -52.6, MZ + 1.55), ("art_m2", -55.4, MZ + 1.55)):
+                    ("art_m1", -52.5, MZ + 1.55), ("art_m2", -55.8, MZ + 1.55)):
     frame(fid, cx, GY0, cz, SQ, SQ, 0.0, 1.0, "art")
+# (1 January 2027) the seven new works from the owner's Art folder, their sizes provisional (read from the photographs):
+# the three portraits as a close row between the stacked pair and the single; the large black-and-white canvas alone
+# before the mezzanine; under the mezzanine, the tall oak panel alone; on the mezzanine, the
+# watercolour and the sketchbook pages at an intimate scale between its two paintings
+for fid, cx, cz, w_, h_ in (("art_s8", -35.2, 1.6, 0.761, 1.02), ("art_s9", -36.45, 1.6, 0.706, 1.02), ("art_s10", -37.7, 1.6, 0.735, 1.02),
+                             ("art_s11", -45.6, 1.85, 1.52, 1.14),
+                             ("art_u2", -53.6, 1.75, 0.314, 1.22),
+                             ("art_m3", -51.0, MZ + 1.5, 0.30, 0.215), ("art_m4", -54.15, MZ + 1.5, 0.225, 0.36)):
+    frame(fid, cx, GY0, cz, w_, h_, 0.0, 1.0, "art")
 DALI = (2.31, 3.05)
 frame("art_c", GX1, -1.45, 6.0 + DALI[1] / 2, DALI[0], DALI[1], 1.0, 0.0, "art")
 frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 1.55, SQ, SQ, -1.0, 0.0, "art")             # east end wall, beside the entrance
@@ -1690,7 +1699,7 @@ cove("cove_chamber", pts, [(-math.cos(a), -math.sin(a)) for a in arc], 2.2, colo
 # room)
 # (1 January 2027) from the double-height ceiling (power for the longer throw), from the mezzanine's soffit beneath it
 for f in FRAMES:
-    if f["id"].startswith(("art_s", "art_x", "art_m")):
+    if f["id"].startswith(("art_s", "art_x", "art_m", "art_u")):
         c, n = Vector(f["centre"]), Vector(f["normal"])
         under = c.x < MZX0 and c.z < MZ
         zl, off = (MZ - MZT - 0.12, 1.7) if under else (GH2 - 0.35, 3.0 if c.z < MZ else 2.4)

@@ -1519,6 +1519,7 @@ function tourStops(): TourStop[] {
   view('bridge', [-60.5, 2.5], [-75, 2.5, 5.0], 62, 1);
   view('balcony', [-70.2, 2.5], [-75, 2.5, 4.6], 64, 1);
   atWork('art_x2');
+  by('art_u', (f) => -f.centre[0]).forEach(atWork);
   // the antechamber, westward (its two walls in turn), then into the chamber and once round the sculpture
   for (const id of ['art_d1', 'art_d4', 'art_d2', 'art_d3']) atWork(id);
   const ORB = 4.9;

@@ -4,7 +4,7 @@
  * location, and where the record has it, the type and status (projects), medium and dimensions (artworks) or the
  * nature of the study (houses). Nothing is made up; a field the record lacks is left out.
  *
- * All plaques share one texture atlas (2048 px, 50 cells of 384 x 192) and one mesh: one draw call. They are printed
+ * All plaques share one texture atlas (2048 x 2688 px, 70 cells of 384 x 192) and one mesh: one draw call. They are printed
  * in charcoal on a warm white, and keep a soft light of their own so they stay legible when The Dark dims the
  * rooms. The installation's plaque is larger, charcoal with ivory type, on the chamber's wall.
  * Coordinates: frames come in Blender coordinates; three.js = (x, z, -y).
@@ -15,7 +15,8 @@ import { track, releaseAfterUpload } from './gpu';
 
 export interface PlaqueText { kicker: string; title: string; lines: string[] }
 
-const W = 384, H = 192, COLS = 5, ROWS = 10, PW = 0.3, PH = 0.15;
+const W = 384, H = 192, COLS = 5, ROWS = 14, PW = 0.3, PH = 0.15;
+const AW = 2048, AH = 2688;                 // (1 January 2027) 70 cells: 24 artworks now, with the projects and houses
 const b2t = (v: number[]) => new THREE.Vector3(v[0], v[2], -v[1]);
 
 function wrap(g: CanvasRenderingContext2D, text: string, max: number) {
@@ -48,9 +49,9 @@ export class Plaques {
   constructor(frames: FrameDef[], texts: Map<string, PlaqueText>, installation?: { at: number[]; normal: number[]; title: string; subtitle: string; body: string[] }) {
     const list = frames.filter((f) => texts.has(f.id)).slice(0, COLS * ROWS);
     const draw = async () => {
-      const c = document.createElement('canvas'); c.width = 2048; c.height = 2048;
+      const c = document.createElement('canvas'); c.width = AW; c.height = AH;
       const g = c.getContext('2d')!;
-      g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, 2048, 2048);
+      g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, AW, AH);
       list.forEach((f, i) => drawCell(g, (i % COLS) * W, Math.floor(i / COLS) * H, texts.get(f.id)!));
       return c;
     };
@@ -61,6 +62,7 @@ export class Plaques {
     // the fonts must be ready before the type is set
     document.fonts.ready.then(draw).then((c) => { tex.image = c; tex.needsUpdate = true; });
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const all = frames;
     list.forEach((f, i) => {
       const n = b2t(f.normal).sub(b2t([0, 0, 0])).normalize();
       const right = new THREE.Vector3(0, 1, 0).cross(n).normalize();             // the viewer's right, facing the wall
@@ -71,7 +73,23 @@ export class Plaques {
       // the mezzanine's floor, 4.8 m), and beside a work hung high or low (the stacked pair) at its own height
       const floor = f.centre[2] > 4.8 + 0.5 ? 4.8 : 0;
       c.y = floor + THREE.MathUtils.clamp(f.centre[2] - floor - 0.13, 0.9, 1.6);
-      const u0 = (i % COLS) * W / 2048, v0 = 1 - (Math.floor(i / COLS) + 1) * H / 2048, u1 = u0 + W / 2048, v1 = v0 + H / 2048;
+      // (1 January 2027) a work hung in a close row (the triptych, the three portraits) has a neighbour where its plaque
+      // would go: the plaque then sits centred beneath the work, as in a row of prints
+      const hits = (q: THREE.Vector3) => all.some((g) => {
+        if (g === f) return false;
+        const gn = b2t(g.normal).sub(b2t([0, 0, 0])).normalize();
+        if (gn.dot(n) < 0.99 || Math.abs(b2t(g.centre).sub(q).dot(n)) > 0.3) return false;
+        const go = g.outer.map(b2t), gc = b2t(g.centre);
+        const gx = go.map((p) => p.clone().sub(gc).dot(right)), gy = go.map((p) => p.y);
+        const dx = q.clone().sub(gc).dot(right);
+        return dx + PW / 2 > Math.min(...gx) - 0.04 && dx - PW / 2 < Math.max(...gx) + 0.04 && q.y + PH / 2 > Math.min(...gy) - 0.04 && q.y - PH / 2 < Math.max(...gy) + 0.04;
+      });
+      if (hits(c)) {
+        const bottom = Math.min(...o.map((p) => p.y));
+        c.copy(b2t(f.centre)).add(n.clone().multiplyScalar(0.012));
+        c.y = bottom - 0.07 - PH / 2;
+      }
+      const u0 = (i % COLS) * W / AW, v0 = 1 - (Math.floor(i / COLS) + 1) * H / AH, u1 = u0 + W / AW, v1 = v0 + H / AH;
       const k = pos.length / 3;
       for (const [sx, sy, uu, vv] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) {
         const p = c.clone().add(right.clone().multiplyScalar(sx * PW / 2)).add(new THREE.Vector3(0, sy * PH / 2, 0));

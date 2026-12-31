@@ -96,10 +96,24 @@ upper level's floors are now kept. The stair was built inside out and is now mad
 - **The Persistence of the Gaze** (8 × 10 ft): cropped to its canvas, with the paper cup removed by filling that small
   area from the adjacent red field. Hung high on the end wall above the mezzanine (3.05 m high, its width from the
   photograph). It is seen down the whole gallery and face to face from the mezzanine, lit by two crossing spots.
-- **New artwork** from `C:\Users\gb3st\OneDrive\Desktop\Art`: **not imported**. That folder is on the owner's
-  computer and is not reachable from the cloud session. Remote Control offers no usable folder: the computer's folders
-  are "not available" to cloud sessions, and one folder's name cannot be displayed. The art can be supplied as a zip
-  upload, as Test.zip was. All existing works are kept.
+- **New artwork** (the owner's Art folder, uploaded as a zip; originals kept in the git-ignored `private_backup/`): eleven
+  images. Four were already in the collection and are not repeated: IMG_0929 = work 01, IMG_0931 = work 03,
+  IMG_0936 = work 06, and IMG_0938 = work 08. IMG_0938 is that drawing photographed upside down; the signature, at
+  lower right on all the owner's paintings, confirms work 08's orientation. The other seven are works 18–24, prepared
+  as the others: colour converted to sRGB, at most 2576 px.
+  - Only two needed cropping: *Ink Rain, Facing* (strips of wall at its left and right edges) and *Ochre Dome, Violet
+    Shadow* (a grey strip at the paper's edge). The rest were already tight to the work.
+  - The works and where they hang:
+    - *Frame Before Form* (a large black-and-white canvas): alone before the mezzanine.
+    - *Cathedral on Oak* (ink on a tall oak panel): alone under the mezzanine.
+    - *Ink Rain, Facing*, *Turning* and *Remembering* (three portraits, acrylic and spray paint): a close row on the
+      double-height wall.
+    - *Notebook of Cities* (sketchbook pages) and *Ochre Dome, Violet Shadow* (pen and watercolour): small, on the
+      mezzanine between its two paintings.
+  - Titles, media, descriptions and sizes are written from the photographs and are marked provisional. Sizes are read
+    from proportions: "to be confirmed" in `works.json`.
+  - 23 works in all. In a close row a plaque that would touch its neighbour sits beneath its work. The plaque atlas
+    now holds 70.
 
 ### Surfaces and stability (§6, §12)
 - **Floor**: the grazing sheen almost removed (no mirror), with a broad soft variation of tone at real scale.
@@ -144,7 +158,7 @@ upper level's floors are now kept. The stair was built inside out and is now mad
   measured in the emulator (2–10 fps): by design it is 0.34 s + 0.14 s + 0.5 s.
 
 ### Known limits (v8)
-- New artwork not imported (see Art).
+- The new works' media and sizes are provisional until the owner confirms them.
 - The olive trees are generated, not scanned. Seen close, their crowns are cards.
 - The mountain beyond the garden (the landscape's far hill) reads large now that the planting is sparse.
 - The pond's reflection is a planar mirror at floor level. It costs a second render at half resolution (a third on

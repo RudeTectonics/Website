@@ -477,6 +477,34 @@
    {
     "slot": "art_d4",
     "item": "work_15"
+   },
+   {
+    "slot": "art_s8",
+    "item": "work_20"
+   },
+   {
+    "slot": "art_s9",
+    "item": "work_21"
+   },
+   {
+    "slot": "art_s10",
+    "item": "work_22"
+   },
+   {
+    "slot": "art_s11",
+    "item": "work_18"
+   },
+   {
+    "slot": "art_u2",
+    "item": "work_19"
+   },
+   {
+    "slot": "art_m3",
+    "item": "work_24"
+   },
+   {
+    "slot": "art_m4",
+    "item": "work_23"
    }
   ]
  },
