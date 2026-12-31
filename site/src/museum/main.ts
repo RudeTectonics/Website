@@ -10,7 +10,7 @@
  * Routes (shareable; plain names so they also survive hosts that pass only #name): #pavilion  #architecture
  *   #architecture-ID (at a frame)  #art  #concepts (Concepts & Houses; #vision also read)  #works-ID (a project, open)  #about  #services  #contact  #text.
  *   The older #/architecture, #/works/ID forms are still read.
- * Query: ?intro=0 (no film or line)  ?hud=0 (no interface)  ?tier=low|high  ?pr=N (pixel ratio)  ?t=SECONDS (freeze the
+ * Query: ?intro=0 (no film or line)  ?hud=0 (no interface)  ?tier=low|high  ?gfx=high|medium|low  ?pr=N (pixel ratio)  ?t=SECONDS (freeze the
  *        line sequence at a time, for screenshots)
  */
 import '@fontsource/cormorant-garamond/300.css';
@@ -32,6 +32,8 @@ import { Plaques, type PlaqueText } from './plaques';
 import { Dust } from './dust';
 import { Beams, type BeamDef } from './beams';
 import { track, releaseAfterUpload, restoreAll } from './gpu';
+import { Post, HDRU, FU } from './post';
+import { Probes } from './probes';
 
 declare global { interface Window { __museum?: Record<string, unknown>; __museumDebug?: Record<string, unknown> } }
 const Q = new URLSearchParams(location.search);
@@ -85,6 +87,15 @@ try {
 } catch {
   renderer = undefined as unknown as THREE.WebGLRenderer;
 }
+// graphics profiles (2 January 2027): high (desktop: HDR image, bloom, 4x multisampling, depth of field), medium
+// (phones and small screens: HDR image and a lighter bloom, no multisampling), low (the previous path: each material
+// tone-maps itself into an 8-bit image). ?gfx= overrides; HDR needs half-float render targets (else low)
+const canHDR = !!renderer && !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
+const GFX = ((): 'high' | 'medium' | 'low' => {
+  const q = Q.get('gfx');
+  const want = q === 'high' || q === 'medium' || q === 'low' ? q : phone || small ? 'medium' : 'high';
+  return want !== 'low' && !canHDR ? 'low' : want;
+})();
 const PR_MAX = Math.min(Number(Q.get('pr')) || devicePixelRatio || 1, phone ? 1.5 : 1.6);   // 1.6: sharp with 4x MSAA, and a third fewer pixels than 2 on dense screens
 // adaptive resolution (31 December 2026): a device that cannot hold a steady frame rate draws fewer pixels until it can
 // (never below 0.75 of a CSS pixel, or 1.0 on desktop), and regains them when it has room; a fixed ?pr= is left alone
@@ -104,6 +115,30 @@ function adaptResolution(dt: number) {
 const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.12, 400);      // the body keeps the eye 0.32 m from any wall
 const rts: THREE.WebGLRenderTarget[] = [];
 let compRT: THREE.WebGLRenderTarget;
+let post: Post | undefined;
+let probes: Probes | undefined;
+// the finish of each light (2 January 2027): bloom only from what is far brighter than a lit wall (in The Light, the
+// sun's patches and the lines of light; in The Dark, the light fittings, the sculpture, the uplit trees), a grade apart
+const FINISH = {
+  light: { bloom: 0.05, threshold: 5.0, knee: 2.0, vignette: 0.1 },
+  dark: { bloom: 0.11, threshold: 2.6, knee: 1.2, vignette: 0.2 },
+  // the installation's chamber is dark in either light: there the sculpture's own light is the brightest thing
+  chamber: { bloom: 0.16, threshold: 0.7, knee: 0.45, vignette: 0.22 },
+};
+let chamberK = 0;
+let finishK = 0;          // 0 .. 1 as the finished image comes in (it starts once the room has fully appeared)
+// depth of field (high profile): only while a work is brought into focus and the visitor stands before it, what lies
+// well behind the work softens a little, as a lens focused on the wall would; it eases in and out over ~half a second
+let dofK = 0, dofFocus = 4;
+function dofAmount(dt: number) {
+  let goal = 0;
+  if (GFX === 'high' && focusId && !viewer.on && !walker.walking && !walker.moving) {
+    const f = pictures.items.get(focusId)?.def;
+    if (f) { dofFocus = camera.position.distanceTo(b2t(f.centre)); goal = 1; }
+  }
+  dofK += (goal - dofK) * (1 - Math.exp(-dt * 3));
+  return dofK < 0.003 ? 0 : dofK * 0.75;
+}
 const picScene = new THREE.Scene();
 const lineScene = new THREE.Scene();
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -160,6 +195,7 @@ function resize() {
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const w = Math.round(W * PR), h = Math.round(H * PR);
   for (const rt of [...rts, compRT]) rt?.setSize(w, h);
+  post?.setSize(w, h);
   comp.material.uniforms.uRes.value.set(w, h);
   viewerMat.uniforms.uRes.value.set(w, h);
   lines?.mat.uniforms.uRes.value.set(w, h);
@@ -1619,21 +1655,53 @@ function frame() {
   pictures.tick(dt);
   sculpture?.update(clock.elapsedTime, dt, Math.round(H * PR), phase === 'museum' && camera.position.x < -50);
 
-  // the world, the works multiplied into its paper, then the room materialising (or not) through the composite
+  // the world, the works multiplied into its paper, then the room materialising (or not) through the composite.
+  // (2 January 2027) Once the room has fully appeared, and where the profile allows, the world is drawn as linear
+  // radiance into the half-float target and finished by post.ts (bloom, AgX, the grade of the light); the works are
+  // then multiplied into the finished paper, so their colours stay exactly as photographed
   const w = Math.round(W * PR), h = Math.round(H * PR);
+  const cu = comp.material.uniforms;
+  const hdr = !!post?.hdr && phase === 'museum' && cu.uReveal.value >= 0.999 && cu.uColour.value >= 0.999;
+  finishK = hdr ? Math.min(1, finishK + dt * 1.2) : 0;
+  HDRU.uHDR.value = hdr ? 1 : 0;
   renderer.autoClear = false;
   world.update(camera, w, h, clock.elapsedTime);
+  if (hdr && probes) {
+    pictures.setPost(false, null, w, h, camera.near, camera.far);
+    probes.update(dt, world.roomAt(walker.pos.x, walker.pos.z), lightMix, WU.uExposure.value, [world.scene, picScene]);
+  }
   renderer.setRenderTarget(rts[0]);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(world.scene, camera);
-  if (phase === 'museum' || comp.material.uniforms.uReveal.value > 0) renderer.render(picScene, camera);
-  comp.material.uniforms.t0.value = comp.material.uniforms.t1.value = comp.material.uniforms.t2.value = rts[0].texture;
-  comp.material.uniforms.w.value.set(1, 0, 0);
-  renderer.setRenderTarget(compRT);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  renderer.render(compScene, ortho);
+  if (hdr && post) {
+    const room = world.roomAt(walker.pos.x, walker.pos.z);
+    chamberK += ((room === 'drum' ? 1 : 0) - chamberK) * (1 - Math.exp(-dt * 2));
+    const k = lightMix, C = FINISH.chamber;
+    const ck = (a: number, b: number) => a + (b - a) * chamberK;
+    const L = { bloom: ck(FINISH.light.bloom, C.bloom), threshold: ck(FINISH.light.threshold, C.threshold), knee: ck(FINISH.light.knee, C.knee), vignette: ck(FINISH.light.vignette, C.vignette) };
+    const D = { bloom: ck(FINISH.dark.bloom, C.bloom), threshold: ck(FINISH.dark.threshold, C.threshold), knee: ck(FINISH.dark.knee, C.knee), vignette: ck(FINISH.dark.vignette, C.vignette) };
+    const mixf = (a: number, b: number) => a + (b - a) * k;
+    FU.uGradeMix.value = k; FU.uFinish.value = finishK * finishK * (3 - 2 * finishK); FU.uVignette.value = mixf(L.vignette, D.vignette);
+    const bloom = post.bloom(rts[0].texture, { bloom: mixf(L.bloom, D.bloom), threshold: mixf(L.threshold, D.threshold), knee: mixf(L.knee, D.knee) });
+    const dof = dofAmount(dt);
+    post.finish(compRT, rts[0].texture, bloom, {
+      hdr: true, bloom: mixf(L.bloom, D.bloom), time: clock.elapsedTime, near: camera.near, far: camera.far,
+      dof, focus: dofFocus, depth: rts[0].depthTexture, dofTex: dof > 0.001 ? post.blurred(rts[0].texture) : null,
+    });
+    pictures.setPost(true, rts[0].depthTexture, w, h, camera.near, camera.far);
+    renderer.setRenderTarget(compRT);
+    renderer.render(picScene, camera);
+  } else {
+    pictures.setPost(false, null, w, h, camera.near, camera.far);
+    if (phase === 'museum' || cu.uReveal.value > 0) renderer.render(picScene, camera);
+    cu.t0.value = cu.t1.value = cu.t2.value = rts[0].texture;
+    cu.w.value.set(1, 0, 0);
+    renderer.setRenderTarget(compRT);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(compScene, ortho);
+  }
   // the shafts of sun as a veil of haze over the composed room, cut by its depth; they come in with the room
   const rv = comp.material.uniforms.uReveal.value as number;
   if (beams && beams.count && rts[0].depthTexture && (phase === 'museum' || rv > 0)) {
@@ -1864,9 +1932,12 @@ async function boot() {
     return;
   }
   const opts = { type: THREE.UnsignedByteType, depthBuffer: true };
-  rts.push(new THREE.WebGLRenderTarget(1, 1, { ...opts, samples: phone ? 0 : 4 }));     // the world (multisampled where it is cheap)
+  // the world: linear radiance in half floats where the profile renders HDR (else display values in bytes, as before),
+  // multisampled where it is cheap
+  rts.push(new THREE.WebGLRenderTarget(1, 1, { ...opts, type: GFX === 'low' ? THREE.UnsignedByteType : THREE.HalfFloatType, samples: phone || GFX !== 'high' ? 0 : 4 }));
   rts[0].depthTexture = new THREE.DepthTexture(1, 1);   // read by the shafts of sun, so their haze stops at what is in front
   compRT = new THREE.WebGLRenderTarget(1, 1, { ...opts, depthBuffer: false });
+  post = new Post(renderer, GFX !== 'low', GFX === 'high' ? 6 : 5);
   resize();
   addEventListener('resize', resize);
 
@@ -1877,6 +1948,8 @@ async function boot() {
   beams = new Beams((def as unknown as { beams?: BeamDef[] }).beams ?? [], phone ? 6 : 12);
   sculpture = new Synaptic(b2t([SC.x, SC.y, SC.z]), phone);
   world.scene.add(sculpture.group);
+  // reflections (HDR profiles): the room's probe; refreshed continuously only where the GPU has room (high)
+  if (GFX !== 'low' && !Q.has('noprobe')) world.ready.then(() => { probes = new Probes(renderer, world, GFX === 'high', GFX === 'high' ? 256 : 128); }).catch((e) => console.warn('[museum] probes', e));
   // nobody walks into the sculpture: a circle of 2.3 m around it is kept clear in the walking grid
   world.ready.then(() => { const c = b2t([SC.x, SC.y, 0]); world.grid.addObstacle(c.x, c.z, 2.3); });
   Promise.all(['floor', 'wall'].map((n) => loadTexture(BASE + `world/detail/${n}.jpg`, true, true))).then(([f, w]) => {
@@ -1967,7 +2040,23 @@ async function boot() {
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading,
+    gfx: () => ({ profile: GFX, canHDR, hdr: HDRU.uHDR.value, finish: finishK, dof: dofK, samples: rts[0].samples, type: rts[0].texture.type, probeRooms: probes?.rooms }),
+    // luminance percentiles of the scene's linear radiance (HDR profiles): for tuning the bloom threshold
+    hdrStats: () => {
+      const rt = rts[0];
+      if (rt.texture.type !== THREE.HalfFloatType) return null;
+      const buf = new Uint16Array(rt.width * rt.height * 4);
+      renderer.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, buf);
+      const L: number[] = [];
+      for (let i = 0; i < buf.length; i += 4 * 7) {
+        const r = THREE.DataUtils.fromHalfFloat(buf[i]), g = THREE.DataUtils.fromHalfFloat(buf[i + 1]), b = THREE.DataUtils.fromHalfFloat(buf[i + 2]);
+        L.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      }
+      L.sort((a, b) => a - b);
+      const q = (p: number) => +L[Math.min(L.length - 1, Math.floor(p * L.length))].toFixed(3);
+      return { p50: q(0.5), p90: q(0.9), p99: q(0.99), p999: q(0.999), max: q(1) };
+    } };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');

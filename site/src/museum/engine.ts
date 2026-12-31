@@ -165,11 +165,18 @@ const PIC_VS = /* glsl */`
 varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const PIC_FS = /* glsl */`
 uniform sampler2D map; uniform float uLift, uHas, uFade; uniform vec3 uPaper; uniform vec4 uFit; varying vec2 vUv;
+uniform float uPost; uniform sampler2D tDepth; uniform vec2 uRes, uNF;
+float viewZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
 void main(){
-  // the image is set within the paper at its own proportions (uFit: scale, offset); the paper shows around it
+  // (2 January 2027) drawn after the image is finished (tone mapping, grade): the scene's depth decides what stands in
+  // front, as the depth buffer did when the works were drawn into the scene itself
+  if (uPost > 0.5 && viewZ(texture2D(tDepth, gl_FragCoord.xy / uRes).r) < viewZ(gl_FragCoord.z) - 0.025) discard;
+  // the image is set within the paper at its own proportions (uFit: scale, offset); the paper shows around it. Its edge
+  // is resolved to the pixel (a coverage ramp one pixel wide), so it stays clean at a slant without multisampling
   vec2 q = (vUv - uFit.zw) / uFit.xy;
-  float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
-  vec3 s = uHas > 0.5 && inside > 0.5 ? texture2D(map, clamp(q, 0.0, 1.0)).rgb / uPaper : vec3(1.0);
+  vec2 e = min(q, 1.0 - q) / max(fwidth(q), vec2(1e-6));
+  float inside = clamp(min(e.x, e.y) + 0.5, 0.0, 1.0);
+  vec3 s = uHas > 0.5 ? mix(vec3(1.0), texture2D(map, clamp(q, 0.0, 1.0)).rgb / uPaper, inside) : vec3(1.0);
   s = min(vec3(1.0), s * (1.0 + 0.07 * uLift));
   s = mix(vec3(1.0), s, uFade);
   gl_FragColor = vec4(s, 1.0);
@@ -178,6 +185,8 @@ void main(){
 /** The drawings in their frames, multiplied into the rendered paper so the gallery light falls on them. */
 export class Pictures {
   group = new THREE.Group();
+  /** shared by every work: drawn into the finished image (1) or into the scene (0), with the scene's depth to test against */
+  readonly post = { uPost: { value: 0 }, tDepth: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uNF: { value: new THREE.Vector2(0.12, 400) } };
   items = new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; def: FrameDef; lift: number; target: number }>();
   constructor(frames: FrameDef[], viewerFor: (id: string) => number[]) {
     for (const f of frames) {
@@ -194,7 +203,7 @@ export class Pictures {
       geo.setIndex([0, 1, 2, 0, 2, 3]);
       const mat = new THREE.ShaderMaterial({
         vertexShader: PIC_VS, fragmentShader: PIC_FS, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-        uniforms: { map: { value: null }, uLift: { value: 0 }, uHas: { value: 0 }, uFade: { value: 1 }, uPaper: { value: new THREE.Vector3(0.95, 0.94, 0.91) }, uFit: { value: new THREE.Vector4(1, 1, 0, 0) } },
+        uniforms: { map: { value: null }, uLift: { value: 0 }, uHas: { value: 0 }, uFade: { value: 1 }, uPaper: { value: new THREE.Vector3(0.95, 0.94, 0.91) }, uFit: { value: new THREE.Vector4(1, 1, 0, 0) }, ...this.post },
         blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
         blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
@@ -220,6 +229,16 @@ export class Pictures {
     it.mat.uniforms.uFit.value.set(sx, sy, (1 - sx) / 2, (1 - sy) / 2);
   }
   clear(id: string) { const it = this.items.get(id); if (it) { it.mat.uniforms.uHas.value = 0; it.mat.uniforms.map.value = null; } }
+  /** into the finished image (with the scene's depth texture, in render pixels) or back into the scene */
+  setPost(on: boolean, depth: THREE.Texture | null, w: number, h: number, near: number, far: number) {
+    const was = this.post.uPost.value > 0.5;
+    this.post.uPost.value = on ? 1 : 0;
+    this.post.tDepth.value = on ? depth : null;
+    this.post.uRes.value.set(w, h);
+    this.post.uNF.value.set(near, far);
+    // the offset only helps the hardware depth test; in the finished image it would only skew the shader's own test
+    if (was !== on) for (const it of this.items.values()) it.mat.polygonOffset = !on;      // render state only: no recompile
+  }
   tick(dt: number) {
     for (const it of this.items.values()) {
       it.lift += (it.target - it.lift) * Math.min(1, dt * 8);

@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { track, releaseAfterUpload } from './gpu';
+import { sceneFS, SCENE_GLSL, HDRU, PROBE_U, PROBE_GLSL } from './post';
 
 const b2t = (v: number[]) => new THREE.Vector3(v[0], v[2], -v[1]);
 
@@ -107,7 +108,7 @@ export class Entrance {
       vertexShader: /* glsl */`
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: /* glsl */`
+      fragmentShader: SCENE_GLSL + PROBE_GLSL + /* glsl */`
 uniform sampler2D map; uniform float uMix; uniform vec2 uSize; uniform float uFront;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -126,17 +127,25 @@ void main(){
   vec3 R = reflect(-V, N);
   vec3 env = mix(vec3(0.42, 0.41, 0.39), vec3(0.78, 0.77, 0.74), smoothstep(-0.3, 0.6, R.y)) * mix(1.0, 0.22, uMix);
   vec3 col = stone + env * F * 0.32;
-  if (uFront > 0.5) {
-    float t = texture2D(map, vUv).r;
-    vec3 ink = vec3(0.9, 0.885, 0.85) * mix(0.92, 0.8, uMix);       // the white inlay, lit by the room or the plaque's own light
-    col = mix(col, ink, t);
+  float t = 0.0;
+  vec3 ink = vec3(0.9, 0.885, 0.85) * mix(0.92, 0.8, uMix);         // the white inlay, lit by the room or the plaque's own light
+  if (uFront > 0.5) { t = texture2D(map, vUv).r; col = mix(col, ink, t); }
+  if (uHDR > 0.5) {
+    // (2 January 2027) in the HDR image: the stone and its inlay as drawn, and on the polish the room itself (its
+    // probe), softly, as a dark mirror does; the letters, being matte, take none of it
+    vec3 base = mix(stone, ink, t);
+    float pw = probeIn(vW);
+    vec3 refl = pw > 0.0 ? probeShown(vW, R, 2.6) * 0.22 : agxInverse(env * 0.32);
+    col = agxInverse(base) + refl * F * (1.0 - t);
   }
   gl_FragColor = vec4(col, 1.0);
 }`,
-      uniforms: { map: { value: tex }, uMix: { value: 0 }, uSize: { value: new THREE.Vector2(at.w, at.h) }, uFront: { value: 1 } },
+      uniforms: { map: { value: tex }, uMix: { value: 0 }, uSize: { value: new THREE.Vector2(at.w, at.h) }, uFront: { value: 1 }, ...HDRU, ...PROBE_U },
     });
     const side = this.plaqueMat.clone();
     side.uniforms.uFront.value = 0;
+    side.uniforms.uHDR = HDRU.uHDR;          // clone() copied the uniforms: share the live ones
+    for (const [k, v] of Object.entries(PROBE_U)) side.uniforms[k] = v;
     side.uniforms.map.value = tex;
     const box = new THREE.BoxGeometry(at.w, at.h, D);
     this.plaque = new THREE.Mesh(box, [side, side, side, side, this.plaqueMat, side]);
@@ -149,7 +158,7 @@ void main(){
     const PAD = 0.22;
     this.haloMat = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */`
+      fragmentShader: SCENE_GLSL + /* glsl */`
 uniform vec2 uIn; uniform vec2 uOut; uniform float uMix; varying vec2 vUv;
 void main(){
   vec2 p = (vUv - 0.5) * uOut;                              // metres from the plaque's centre
@@ -157,10 +166,11 @@ void main(){
   float d = length(q);
   float inside = step(d, 0.0);
   float glow = (1.0 - inside) * exp(-d / 0.045) + inside * 0.9;
-  vec3 c = vec3(1.0, 0.95, 0.86) * glow * mix(0.16, 0.55, uMix);
+  // (2 January 2027) as light in the HDR image: a soft rim even in daylight, a glow that blooms at night
+  vec3 c = vec3(1.0, 0.95, 0.86) * glow * (uHDR > 0.5 ? mix(1.1, 3.4, uMix) : mix(0.16, 0.55, uMix));
   gl_FragColor = vec4(c, 1.0);
 }`,
-      uniforms: { uIn: { value: new THREE.Vector2(at.w - 0.04, at.h - 0.04) }, uOut: { value: new THREE.Vector2(at.w + PAD * 2, at.h + PAD * 2) }, uMix: { value: 0 } },
+      uniforms: { uIn: { value: new THREE.Vector2(at.w - 0.04, at.h - 0.04) }, uOut: { value: new THREE.Vector2(at.w + PAD * 2, at.h + PAD * 2) }, uMix: { value: 0 }, ...HDRU },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(at.w + PAD * 2, at.h + PAD * 2), this.haloMat);
@@ -216,15 +226,15 @@ void main(){
     const n = b2t(ins.normal).sub(b2t([0, 0, 0])).normalize();
     const mat = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */`
+      fragmentShader: sceneFS(/* glsl */`
 uniform sampler2D map; uniform float uMix; varying vec2 vUv;
 void main(){
   vec4 t = texture2D(map, vUv);
   // bronze catches a little of the room's light; at night the letters keep a faint warm edge against the dimmer wall
   vec3 c = t.rgb * mix(1.0, 0.55, uMix) + vec3(0.06, 0.045, 0.03) * uMix * t.a;
   gl_FragColor = vec4(c, t.a);
-}`,
-      uniforms: { map: { value: tex }, uMix: { value: 0 } },
+}`),
+      uniforms: { map: { value: tex }, uMix: { value: 0 }, ...HDRU },
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
     });
     this.inscMats.push(mat);

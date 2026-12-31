@@ -14,6 +14,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { FrameDef, StationDef } from './engine';
 import { track, releaseAfterUpload } from './gpu';
+import { SCENE_GLSL, HDRU, PROBE_U, PROBE_GLSL } from './post';
 
 export interface WorldDef {
   version: number;
@@ -37,25 +38,7 @@ export interface WorldDef {
 
 // AgX (Blender's default view transform), with its "Medium High Contrast" look approximated by a gentle contrast
 // curve about mid grey. Input: linear scene radiance times exposure; output: display values.
-export const AGX = /* glsl */`
-vec3 agxContrast(vec3 x){ vec3 x2 = x * x; vec3 x4 = x2 * x2;
-  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
-vec3 agxDisplay(vec3 v){
-  const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772,
-    0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
-  const mat3 mi = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417,
-    -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  const float lo = -12.47393, hi = 4.026069;
-  v = m * max(v, vec3(1e-10));
-  v = clamp(log2(v), lo, hi);
-  v = (v - lo) / (hi - lo);
-  v = agxContrast(v);
-  v = mi * v;
-  // the look: a little more contrast around mid grey (Blender's "Medium High Contrast")
-  v = clamp(v, 0.0, 1.0);
-  v = mix(v, v * v * (3.0 - 2.0 * v), 0.22);
-  return v;
-}`;
+const AGX = SCENE_GLSL;      // AgX, and tone(): linear radiance into the HDR target, or AgX where there is none (post.ts)
 
 /** uniforms shared by every world material */
 export const U = {
@@ -75,7 +58,10 @@ export const U = {
   // blends its daylight bake (kept at uDayK) with its exhibition bake; sky, glass, water and the plants follow
   uMix: { value: 0.0 },
   uDayK: { value: 0.05 },
+  uHDR: HDRU.uHDR,
 };
+/** the room's reflection probe (probes.ts), for the materials that reflect: the floors and the glass */
+const PU = PROBE_U;
 
 const VS = /* glsl */`
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
@@ -84,7 +70,7 @@ void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; v
 function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number, black: THREE.Texture) {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
-    fragmentShader: AGX + /* glsl */`
+    fragmentShader: AGX + PROBE_GLSL + /* glsl */`
 uniform sampler2D lm, lmx; uniform float uLogMax, uR0, uFloor, uMix, uDayK; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
 uniform vec2 uRes; uniform vec3 uCam; uniform sampler2D tDetF, tDetW; uniform float uDet;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
@@ -132,6 +118,15 @@ void main(){
     vec3 V = normalize(uCam - vW);
     float F = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
     r *= 1.0 + F * 0.06;
+    // (2 January 2027) the room's reflection, exceptionally low: a matte-to-satin concrete gives back about 1% of
+    // the room straight down and a few per cent toward grazing, very soft (the trowelled surface is not a plane), so
+    // it answers the light of the windows and fittings without ever reading as gloss
+    float pw = probeIn(vW);
+    if (pw > 0.0) {
+      vec3 N = normalize(vec3((f1 - 0.5) * 0.05, 1.0, (f2 - 0.5) * 0.05));
+      float Fr = (0.01 + 0.07 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0)) * pw;
+      r = r * (1.0 - Fr) + probeLight(vW, reflect(-V, N), 4.2) * Fr;
+    }
   } else if (near > 0.0 && false) {
     // walls and ceilings: a soft grain, projected along the surface's own axis
     vec3 n = abs(normalize(vN));
@@ -139,9 +134,9 @@ void main(){
     float g = texture2D(tDetW, vW.zy / 2.3).r * wb.x + texture2D(tDetW, vW.xz / 2.3).r * wb.y + texture2D(tDetW, vW.xy / 2.3).r * wb.z;
     r *= 1.0 + (g - 0.5) * 0.12 * near;
   }
-  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
-    uniforms: { lm: { value: lm }, lmx: { value: black }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, ...U },
+    uniforms: { lm: { value: lm }, lmx: { value: black }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, ...U, ...PU },
     side: THREE.DoubleSide,
   });
 }
@@ -165,7 +160,7 @@ uniform float uLogMax, uR0, uExposure, uMirror, uMix, uDayK; varying vec3 vCol; 
 void main(){
   if (uMirror > 0.5 && vW.y < -0.02) discard;
   vec3 r = uR0 * (exp2(vCol * uLogMax) - 1.0) * mix(1.0, uDayK * 1.6, uMix);
-  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
     uniforms: { uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, ...U },
     vertexColors: true, side: THREE.DoubleSide,
@@ -189,7 +184,7 @@ void main(){
   // The Dark: the sky goes to a deep blue night, a little lighter at the horizon
   vec3 night = mix(vec3(0.010, 0.014, 0.024), vec3(0.004, 0.006, 0.014), smoothstep(0.5, 0.8, t));
   r = mix(r, night, uMix);
-  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
     uniforms: {
       cH: { value: new THREE.Vector3(...s.horizon) }, cM: { value: new THREE.Vector3(...s.mid) }, cZ: { value: new THREE.Vector3(...s.zenith) },
@@ -202,34 +197,54 @@ void main(){
 function glassMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
-    fragmentShader: AGX + /* glsl */`
+    fragmentShader: AGX + PROBE_GLSL + /* glsl */`
 uniform float uExposure, uMirror, uMix; uniform vec3 uCam; varying vec2 vUv; varying vec3 vW;
 void main(){
   vec3 V = normalize(uCam - vW);
-  float F = 0.04 + 0.96 * pow(1.0 - abs(dot(V, normalize(cross(dFdx(vW), dFdy(vW))))), 5.0);
+  vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
+  if (dot(N, V) < 0.0) N = -N;
+  float F = 0.04 + 0.96 * pow(1.0 - abs(dot(V, N)), 5.0);
   vec3 r = vec3(0.86, 0.9, 0.95) * 1.2 * mix(1.0, 0.06, uMix);
-  vec3 c = uMirror > 0.5 ? r * uExposure : agxDisplay(r * uExposure);
-  gl_FragColor = vec4(c, 0.035 + 0.55 * F);
+  // (2 January 2027) inside a room, the glass reflects that room (its probe): faintly by day, when the garden beyond
+  // is as bright as the room; at night the lit gallery stands in its own dark windows
+  float pw = probeIn(vW);
+  float a = 0.035 + 0.55 * F;
+  if (pw > 0.0 && uMirror < 0.5) { r = mix(r, probeLight(vW, reflect(-V, N), 0.5), pw); a = mix(a, mix(0.03, 0.08, uMix) + mix(0.3, 0.6, uMix) * F, pw); }
+  vec3 c = uMirror > 0.5 ? r * uExposure : tone(r * uExposure);
+  gl_FragColor = vec4(c, a);
 }`,
-    uniforms: { ...U }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { ...U, ...PU }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
 }
 
-function waterMaterial() {
+function waterMaterial(sun: THREE.Vector3) {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
 uniform float uExposure, uMirror, uTime, uHasRefl, uMix; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam; uniform vec4 uBox;
+uniform vec3 sunDir;
 varying vec2 vUv; varying vec3 vW;
+// the slope of a*sin(k d.p + w t): one train of small waves
+vec2 swell(vec2 p, vec2 d, float k, float w, float a){ return d * (a * k * cos(dot(p, d) * k + uTime * w)); }
 void main(){
   vec3 V = normalize(uCam - vW);
-  float F = 0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
-  vec2 s = gl_FragCoord.xy / uRes;
-  vec2 rip = vec2(sin(vW.x * 3.1 + uTime * 0.9) + sin(vW.z * 4.3 - uTime * 0.7), cos(vW.x * 2.7 - uTime * 0.8)) * 0.0025;
-  vec3 Rd = reflect(-V, normalize(vec3(rip.x * 18.0, 1.0, rip.y * 18.0)));
+  // (2 January 2027) a still reflecting pool: a few long, slow swells crossing at angles and a fine shiver from the
+  // air, summed as slopes (no repeating texture); farther off the surface reads calmer, as it does
+  vec2 p = vW.xz;
+  vec2 g = swell(p, vec2(0.958, 0.287), 1.7, 0.8, 0.0055) + swell(p, vec2(-0.371, 0.928), 2.9, 1.2, 0.0032)
+         + swell(p, vec2(0.659, -0.753), 5.3, 1.9, 0.0015) + swell(p, vec2(-0.981, -0.196), 9.7, 2.8, 0.0007)
+         + swell(p, vec2(0.196, 0.981), 17.0, 4.1, 0.00035);
+  g *= 1.0 - 0.6 * smoothstep(8.0, 40.0, length(uCam - vW));
+  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);       // water: 2% straight down
+  vec3 Rd = reflect(-V, N);
   vec3 sky = mix(vec3(0.62, 0.66, 0.68), vec3(0.3, 0.45, 0.72), smoothstep(0.0, 0.7, Rd.y));
-  vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + rip, 0.6).rgb : sky * 1.1;
-  vec3 r = vec3(0.010, 0.013, 0.013) + refl * max(F, 0.2) * mix(1.0, 0.35, uMix);
+  vec2 s = gl_FragCoord.xy / uRes;
+  vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + N.xz * 0.4, 0.6).rgb : sky * 1.1;
+  // the sun's glint (The Light): where a ripple turns the sun to the eye, a point of light (it blooms)
+  refl += vec3(1.0, 0.95, 0.87) * pow(max(dot(Rd, sunDir), 0.0), 700.0) * 45.0 * (1.0 - uMix);
+  // a reflecting pool's dark floor gives back almost nothing, so what it shows is what it reflects
+  vec3 r = vec3(0.010, 0.013, 0.013) * (1.0 - F) + refl * max(F, 0.16) * mix(1.0, 0.35, uMix);
   // (1 January 2027) the pond's underwater light, in The Dark: a warm line under each long edge, glowing softly through
   // the dark water, and the faintest warmth across it
   if (uMix > 0.0 && uBox.y > uBox.x) {
@@ -237,9 +252,9 @@ void main(){
     float inside = step(uBox.x, vW.x) * step(vW.x, uBox.y);
     r += vec3(1.0, 0.7, 0.4) * uMix * inside * (exp(-dz / 0.22) * 0.55 + 0.025);
   }
-  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
+  gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
-    uniforms: { ...U, uBox: { value: new THREE.Vector4(0, 0, 0, 0) } },
+    uniforms: { ...U, uBox: { value: new THREE.Vector4(0, 0, 0, 0) }, sunDir: { value: sun } },
   });
 }
 
@@ -248,7 +263,7 @@ function emissiveMaterial(col: number[], strength: number) {
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
 uniform vec3 uCol; uniform float uExposure, uMirror; varying vec2 vUv; varying vec3 vW;
-void main(){ vec3 r = uCol; gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0); }`,
+void main(){ vec3 r = uCol; gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0); }`,
     uniforms: { uCol: { value: new THREE.Vector3(col[0] * strength, col[1] * strength, col[2] * strength) }, ...U },
     side: THREE.DoubleSide,
   });
@@ -261,7 +276,7 @@ void main(){ vec3 r = uCol; gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1
 function patchPlant(m: THREE.MeshStandardMaterial, uplight = false) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uExposure = U.uExposure; sh.uniforms.uMirror = U.uMirror; sh.uniforms.uTime = U.uTime; sh.uniforms.uCam = U.uCam;
-    sh.uniforms.uMix = U.uMix;
+    sh.uniforms.uMix = U.uMix; sh.uniforms.uHDR = U.uHDR;
     sh.uniforms.uUp = { value: uplight ? 1 : 0 };
     sh.vertexShader = 'uniform float uTime;\nvarying vec3 vPW; varying float vTint; varying vec3 vBase;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */`
 #include <begin_vertex>
@@ -322,7 +337,7 @@ function patchPlant(m: THREE.MeshStandardMaterial, uplight = false) {
   }
 #include <opaque_fragment>`)
       .replace('#include <tonemapping_fragment>',
-        'gl_FragColor.rgb = uMirror > 0.5 ? gl_FragColor.rgb * uExposure : agxDisplay(gl_FragColor.rgb * uExposure);');
+        'gl_FragColor.rgb = uMirror > 0.5 ? gl_FragColor.rgb * uExposure : tone(gl_FragColor.rgb * uExposure);');
   };
   m.needsUpdate = true;
 }
@@ -799,7 +814,7 @@ export class World {
     for (const o of (this.def as WorldDef & { organic?: { mesh: string }[] }).organic ?? []) for (const m of find(o.mesh)) m.material = vmat;
     for (const m of find('glass')) { m.material = glassMaterial(); m.renderOrder = 5; m.layers.set(2); }
     for (const m of find('water')) {
-      const wm = waterMaterial();
+      const wm = waterMaterial(new THREE.Vector3(this.def.sun_dir[0], this.def.sun_dir[2], -this.def.sun_dir[1]).normalize().negate());
       m.material = wm; m.layers.set(2); this.floors.push(m);
       m.geometry.computeBoundingBox();
       const bb = m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld);

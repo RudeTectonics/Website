@@ -19,6 +19,7 @@
  * Coordinates: three.js; the caller gives the centre.
  */
 import * as THREE from 'three';
+import { sceneFS, HDRU } from './post';
 
 // (1 January 2027) the installation's title and curatorial text, as the owner wrote them
 export const SYNAPTIC = {
@@ -71,7 +72,7 @@ export class Synaptic {
     this.group.scale.set(1.22, 1.55, 1.22);
     const U = { uTime: { value: 0 }, uGain: { value: 1 }, uBreath: { value: 0 } };
     const mk = (vs: string, fs: string, extra: Record<string, THREE.IUniform> = {}, side: THREE.Side = THREE.DoubleSide) => {
-      const m = new THREE.ShaderMaterial({ vertexShader: COMMON + vs, fragmentShader: COMMON + fs, uniforms: { ...U, ...extra },
+      const m = new THREE.ShaderMaterial({ vertexShader: COMMON + vs, fragmentShader: sceneFS(COMMON + fs, 2.5), uniforms: { ...U, ...HDRU, ...extra },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side });
       this.mats.push(m);
       return m;

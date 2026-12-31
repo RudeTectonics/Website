@@ -10,6 +10,7 @@
  * Coordinates: frames come in Blender coordinates; three.js = (x, z, -y).
  */
 import * as THREE from 'three';
+import { sceneFS, HDRU } from './post';
 import type { FrameDef } from './engine';
 import { track, releaseAfterUpload } from './gpu';
 
@@ -103,9 +104,9 @@ export class Plaques {
     geo.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D map; uniform float uMix; varying vec2 vUv;
-void main(){ vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * mix(0.93, 0.74, uMix), 1.0); }`,
-      uniforms: { map: { value: tex }, uMix: { value: 0 } },
+      fragmentShader: sceneFS(`uniform sampler2D map; uniform float uMix; varying vec2 vUv;
+void main(){ vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * mix(0.93, 0.74, uMix), 1.0); }`),
+      uniforms: { map: { value: tex }, uMix: { value: 0 }, ...HDRU },
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
     });
     const mesh = new THREE.Mesh(geo, this.mat);
@@ -143,9 +144,9 @@ void main(){ vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * mix(0.93,
     const n = b2t(p.normal).sub(b2t([0, 0, 0])).normalize();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.instMat = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D map; uniform float uMix; varying vec2 vUv;
-void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb * mix(0.82, 0.95, uMix), 1.0); }`,
-      uniforms: { map: { value: tex }, uMix: { value: 0 } },
+      fragmentShader: sceneFS(`uniform sampler2D map; uniform float uMix; varying vec2 vUv;
+void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb * mix(0.82, 0.95, uMix), 1.0); }`),
+      uniforms: { map: { value: tex }, uMix: { value: 0 }, ...HDRU },
     }));
     m.position.copy(b2t(p.at)).add(n.clone().multiplyScalar(0.02));
     m.lookAt(m.position.clone().add(n));
