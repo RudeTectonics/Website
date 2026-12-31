@@ -67,7 +67,10 @@ export class Plaques {
       const o = f.outer.map(b2t);
       const edge = Math.max(...o.map((p) => p.clone().sub(b2t(f.centre)).dot(right)));
       const c = b2t(f.centre).add(right.clone().multiplyScalar(edge + 0.2 + PW / 2)).add(n.clone().multiplyScalar(0.012));
-      c.y = 1.42;
+      // (1 January 2027) at 1.42 m above the floor the work hangs over (the mezzanine's works and the portrait above it from
+      // the mezzanine's floor, 4.8 m), and beside a work hung high or low (the stacked pair) at its own height
+      const floor = f.centre[2] > 4.8 + 0.5 ? 4.8 : 0;
+      c.y = floor + THREE.MathUtils.clamp(f.centre[2] - floor - 0.13, 0.9, 1.6);
       const u0 = (i % COLS) * W / 2048, v0 = 1 - (Math.floor(i / COLS) + 1) * H / 2048, u1 = u0 + W / 2048, v1 = v0 + H / 2048;
       const k = pos.length / 3;
       for (const [sx, sy, uu, vv] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) {

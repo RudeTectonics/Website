@@ -3,6 +3,154 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 1 January 2027 (v8): architectural refinement, curatorial content, experience
+
+The owner's brief "Architectural refinement, curatorial content & experience upgrade" (16 sections). Two bakes on an
+RTX 4090 (at most $0.19 and $0.22; GPU spend to date about $4.43 of the approved $6). The first bake showed the
+mezzanine and bridge floors black: `bake4.py` deleted every upward face above 3.2 m as "roof tops nobody sees". The
+upper level's floors are now kept. The stair was built inside out and is now made from its profile's winding.
+
+### Controls (critical items)
+- **Look-around anywhere** (§14): after any scroll, the scroll route took the gaze back every frame, so a drag did
+  nothing. Only a click on the floor (which leaves the route) restored it, hence "works only over the floor". The
+  visitor's own look now rides on the route's gaze (`lookOff` in `main.ts`). Drag threshold 7 px; a drag never
+  selects. Tested in the gallery, mezzanine, bridge, balcony, garden, installation and atrium: 21–22° per drag
+  everywhere, nothing opened.
+- **Faster movement** (§13): walking about 60 % quicker (cruise 2.4–6.5 m/s), the route 5.5 m/s and 2 m a wheel notch,
+  arrow keys 2.8 m/s (5.0 with Shift).
+- **Wheel jumps** (§13): Architecture, Art, Concepts, the Installation and the Atrium fade out (0.34 s), place the
+  visitor at the gallery's composed view and fade back in (0.5 s): about 1 s in total. Sound is continuous and the
+  controls are free at once. A work in another room, or more than 28 m away, fades there rather than walking.
+  Walking between rooms is unchanged.
+
+### Content
+- **About** shows the owner's biography verbatim (`projects.json` → `about`).
+- **Biography plaque** (`entrance.ts`) on the atrium's east wall, on the right on the way to the Architecture Gallery:
+  - Polished deep black granite, 2.2 × 1.26 m, 30 mm thick, standing 38 mm off the wall.
+  - A continuous soft backlight around its edges.
+  - The text inlaid in white, in two columns of about 75 characters.
+  - The stone has a faint mineral grain and a controlled sheen.
+  - Selecting it opens a granite reading view; Escape or Close returns.
+- **Inscriptions** above the three gallery entrances: dark bronze letters a few millimetres off the wall, with a fine
+  shadow beneath. Architecture over the north portal (0.2 m capitals); Art and Concepts over the side portals (0.16 m).
+  Each gallery's name now hangs above its inscription.
+- **The Light / The Dark**: the modes are renamed everywhere; the word Exhibition is gone from the interface.
+- **The Architecture of Air**: the owner's title, subtitle and curatorial text on the installation's plaque, its
+  label and its panel.
+
+### Architecture (`museum4.py`, baked)
+- **Art Gallery**:
+  - Double height (10.5 m; the courtyard canopy keeps 6.5 m).
+  - The glass rises the full height, with a transom where the canopy meets it.
+  - A mezzanine 8 m deep at its west end, at 4.8 m, carried on two slender columns.
+  - A frameless glass guard with a stainless cap rail, a fine reveal and a line of light in the slab's edge.
+  - A two-flight folded-plate stair of white concrete (14 + 14 risers, 171 × 300 mm) with a landing, against the glass,
+    with raked glass guards.
+  - A glazed door (2.4 m) to the garden.
+- **The bridge** leaves the mezzanine through the end wall. It crosses a new 8.6 m antechamber on the drum's axis, with
+  two slots of sky along its walls, and lands on a balcony inside the installation chamber 4.2 m from the sculpture's
+  axis. It is a 0.22 m deep steel box with frameless glass guards, a line of light in each guard's channel and shadow
+  gaps at the edges. The antechamber's drawings are lit from the bridge's soffit.
+- **Installation chamber**: 11 m high (36 ft; it was already 9 m, so it now exceeds the brief's "about 20 ft" to take the
+  balcony). The sculpture is half as tall again and a fifth broader (`synaptic.ts`), centred at 5.0 m.
+  - Burnt orange and muted amber gather low, on the strands converging on its lowest node and on the lower fragments'
+    edges.
+  - Violet and deep translucent purple gather high, about its two upper nodes, on the upper fragments and on the
+    translucent planes there.
+  - Teal stays between. The nodes of each family glow in its colour.
+- **Garden** (the courtyard outside the Art Gallery):
+  - A long rectangular reflecting pond of dark water (36.4 × 3 m), with precise 0.3 m concrete coping and a dark basin.
+  - A floating slab crosses it from the door, and a platform reaches into it.
+  - Four olive trees in square beds with low concrete walls, under the canopy's openings, each with two flush
+    uplights.
+  - Three long floating concrete benches, a low wall along the north edge, and paving with joints aligned to the
+    mullions.
+  - The landscape beyond is pale gravel with twelve more olive trees; the boulders and the dense planting are gone.
+- **Olive trees** (`olive.py`): Poly Haven has no olive tree, so they are generated:
+  - Two or three fused stems winding round one another.
+  - Open crowns of sprig cards with narrow leaves, dark grey-green and silver.
+  - Bark and leaves painted with numpy: nothing downloaded, nothing licensed.
+- **The pond in the browser**: real planar reflections (sky, building, olives), drawn only while the garden or the Art
+  Gallery is underfoot. In The Dark, a warm underwater line glows along both long edges. The olives' uplights are a
+  warm wash up the trunk and under the crown, in the plant shader (no extra lights).
+- **Architecture Gallery model**: the first table is now a plinth with a massing model of the **Javits Center
+  Expansion** (the project on the hall's end wall), at about 1:200. It is read from the project's aerial and street
+  photographs (`site/public/museum/private/projects/javits/`):
+  - The grey hall with horizontal fins.
+  - The upper level with its band of glass.
+  - The rooftop terrace, farm plots and glass pavilion with its folded roof.
+  - The tall glass corner on 11th Avenue.
+  - The existing building to the south as plain context.
+  - It is labelled as interpretive, not a survey model. It is lit by its own spot and glows in The Dark.
+  - Selecting it walks the visitor to it with a label; selecting it again opens the Javits project.
+- **Detailing**: shadow gaps at the mezzanine's walls, a reveal at the glazing's head, stainless rails, the stair's
+  folded plate and guards, the door's frame let into the floor, paving joints, plinths set on recessed dark bases.
+
+### Art (§10)
+- **The owner's paintings at true size**: 36 in, 0.914 m; they had been shown at about 1.9 m. Hung with varied rhythm
+  and height:
+  - On the double-height wall: a single, a triptych, a stacked pair and a single.
+  - Two on the mezzanine's wall.
+  - One on each end wall.
+  - Four in the antechamber.
+- **The Persistence of the Gaze** (8 × 10 ft): cropped to its canvas, with the paper cup removed by filling that small
+  area from the adjacent red field. Hung high on the end wall above the mezzanine (3.05 m high, its width from the
+  photograph). It is seen down the whole gallery and face to face from the mezzanine, lit by two crossing spots.
+- **New artwork** from `C:\Users\gb3st\OneDrive\Desktop\Art`: **not imported**. That folder is on the owner's
+  computer and is not reachable from the cloud session. Remote Control offers no usable folder: the computer's folders
+  are "not available" to cloud sessions, and one folder's name cannot be displayed. The art can be supplied as a zip
+  upload, as Test.zip was. All existing works are kept.
+
+### Surfaces and stability (§6, §12)
+- **Floor**: the grazing sheen almost removed (no mirror), with a broad soft variation of tone at real scale.
+- **Walls "pixelated when moving"**, two causes:
+  - The light maps were sampled bilinearly, so their texels showed up close. They are now sampled with a cubic
+    B-spline, with `textureGrad` so mip selection stays right at texel borders.
+  - A screen-space dither stayed fixed on the screen while the walls moved beneath it, so the grain swam. It is gone;
+    the bake dithers when it encodes.
+  - Adaptive resolution now steps down only below 30 fps for 4 s (phones floor at 0.85).
+- **Foliage**: alpha-tested leaves vanished into smaller mipmaps at a distance. The sprigs are fuller (15 % coverage,
+  stable through every mip level) and alpha rises with the mip level in the plant shader.
+
+### Two-level navigation
+- **Grid**: the collision grid has a second layer (`grid_up.png`): the mezzanine, the stair's flights and landing, the
+  bridge and the balcony. The two layers share the stair's foot.
+- **Walker**: stands on a level and keeps to the floor nearest its feet, climbing the stair as the floor leads.
+- **Pathfinding**: A* runs over cells × levels; taut paths are traced level to level.
+- **Picking**: a click finds the first floor met from above, on either level, bounded by the first solid surface along
+  the ray (glass lets it through, to the garden).
+- **The scroll route** carries its level: from the gallery it climbs to the mezzanine, takes in its two works and the
+  portrait, crosses the bridge to the balcony, and returns down the stair. The garden is now on the route: door, slab,
+  platform.
+- Context-loss recovery keeps the level.
+
+### Tests (Chromium with a software GPU, against the static build)
+- **Navigation, `nav2`**: every walk ends where it should:
+  - Ground → mezzanine (eye 1.65 → 6.44 by the stair).
+  - Mezzanine → bridge → balcony.
+  - Balcony → chamber floor (back over the bridge and down).
+  - Chamber → garden slab (through the door) → platform → mezzanine.
+  - Picking: a ray from below toward the mezzanine's soffit picks nothing; from the mezzanine it picks the gallery
+    floor; the mezzanine floor picks level 1.
+- **Tour**: 71 stops over 564 m. Scrolling from the stair stop climbs to 6.44 m, reaches the balcony (x −70) and comes
+  back down.
+- **Look-around, `qa3`**: works in seven spaces. The plaque's reading view opens (Biography, 8 paragraphs) and Escape
+  closes it. The model's first click focuses it, the second opens Javits. Reading view without horizontal overflow on
+  desktop and iPhone 13.
+- **Memory, `mem8`**: GPU textures 195–305 MB, peak 388 MB (v7: 444); context lost 0; one page load; no errors. This
+  covers the atrium, the gallery, mezzanine, bridge, installation, garden with reflections, Architecture, Concepts, and
+  The Dark.
+- **Wheel jumps**: land at each gallery's composed view with the controls free. Their real-time length cannot be
+  measured in the emulator (2–10 fps): by design it is 0.34 s + 0.14 s + 0.5 s.
+
+### Known limits (v8)
+- New artwork not imported (see Art).
+- The olive trees are generated, not scanned. Seen close, their crowns are cards.
+- The mountain beyond the garden (the landscape's far hill) reads large now that the planting is sparse.
+- The pond's reflection is a planar mirror at floor level. It costs a second render at half resolution (a third on
+  phones), and only while the garden or the Art Gallery is underfoot.
+- The installation chamber is 11 m (36 ft), taller than the brief's "about 20 ft".
+
 ## 31 December 2026 (v7): pre-launch refinement
 
 Two briefs in one pass: the light of the owner's "Interior Museum Inspiration" images (30 December), then the

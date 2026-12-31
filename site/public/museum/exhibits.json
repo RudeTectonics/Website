@@ -443,16 +443,16 @@
     "item": "work_10"
    },
    {
-    "slot": "art_s8",
+    "slot": "art_m1",
     "item": "work_08"
    },
    {
-    "slot": "art_s9",
-    "item": "work_16"
+    "slot": "art_m2",
+    "item": "work_12"
    },
    {
-    "slot": "art_s10",
-    "item": "work_12"
+    "slot": "art_c",
+    "item": "work_16"
    },
    {
     "slot": "art_x1",

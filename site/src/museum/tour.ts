@@ -13,10 +13,11 @@ import * as THREE from 'three';
 import type { Grid } from './world';
 import { RADIUS, anglesOf, type Facing } from './nav';
 
-export interface TourStop { id: string; x: number; z: number; face: Facing; work?: string }
+export interface TourStop { id: string; x: number; z: number; face: Facing; work?: string; lv?: number }
 
 export class Tour {
   pts: THREE.Vector2[] = [];          // the route, every ~0.25 m
+  lvs: number[] = [];                 // the level of each point (1 January 2027: the route climbs to the mezzanine)
   cum: number[] = [];                 // arc length at each point
   stops: (TourStop & { s: number })[] = [];
   ready = false;
@@ -30,15 +31,23 @@ export class Tour {
     const out: (TourStop & { s: number })[] = [];
     let prev: TourStop | undefined;
     for (const st of stops) {
-      if (!this.grid.clear(st.x, st.z, st.x, st.z, RADIUS) && this.grid.clearance(st.x, st.z) < RADIUS) {
-        const f = this.grid.nearestFree(st.x, st.z, RADIUS + 0.02, 2.0);
+      const lv = st.lv ?? 0;
+      if (this.grid.clearance(st.x, st.z, lv) < RADIUS) {
+        const f = this.grid.nearestFree(st.x, st.z, RADIUS + 0.02, 2.0, lv);
         if (!f) continue;
         st.x = f.x; st.z = f.z;
       }
       if (!prev) { pts.push(new THREE.Vector2(st.x, st.z)); out.push({ ...st, s: 0 }); prev = st; continue; }
-      const leg = this.grid.path(prev.x, prev.z, st.x, st.z, RADIUS + 0.06);
+      const leg = this.grid.path(prev.x, prev.z, st.x, st.z, RADIUS + 0.06, prev.lv ?? 0, lv);
       if (!leg || leg.length < 2) continue;        // unreachable (should not happen): leave that stop out
-      const sm = smooth(leg);
+      // the rounded corners must still be walkable, level to level (1 January 2027: at the stair's foot the rounding cut
+      // the corner off the treads); where they are not, the leg keeps its exact path
+      let sm = smooth(leg);
+      {
+        let L = prev.lv ?? 0;
+        for (let i = 1; i < sm.length && L >= 0; i++) L = this.grid.trace(sm[i - 1].x, sm[i - 1].y, L, sm[i].x, sm[i].y, RADIUS * 0.8);
+        if (L < 0) sm = leg;
+      }
       for (let i = 1; i < sm.length; i++) pts.push(sm[i]);
       out.push({ ...st, s: -1 });
       prev = st;
@@ -54,6 +63,12 @@ export class Tour {
       acc = L - (t - 0.25);
     }
     this.pts = res; this.cum = cum; this.length = cum[cum.length - 1];
+    const lvs = [out[0]?.lv ?? 0];
+    for (let i = 1; i < res.length; i++) {
+      const L = this.grid.trace(res[i - 1].x, res[i - 1].y, lvs[i - 1], res[i].x, res[i].y, 0.05);
+      lvs.push(L >= 0 ? L : this.grid.levelNear(res[i].x, res[i].y, this.grid.floorAt(res[i - 1].x, res[i - 1].y, lvs[i - 1])));
+    }
+    this.lvs = lvs;
     let from = 0;
     for (const st of out) {
       let best = from, bd = Infinity;
@@ -62,6 +77,12 @@ export class Tour {
     }
     this.stops = out;
     this.ready = res.length > 4;
+  }
+
+  /** the level of the route at s (1 January 2027): the walker follows the route's level, not its own */
+  lvAt(s: number) {
+    const L = this.length, u = ((s % L) + L) % L, i = Math.min(this.pts.length - 1, Math.round(u / 0.25));
+    return this.lvs[i] ?? 0;
   }
 
   at(s: number) {
@@ -77,7 +98,7 @@ export class Tour {
 
   /** the point of the route nearest a place, in plain sight of it; where the route passes by more than once (out and
    *  back), the passage running the way the visitor is looking is preferred, so the first scroll walks on, not back */
-  nearest(x: number, z: number, yaw?: number) {
+  nearest(x: number, z: number, yaw?: number, lv = 0) {
     let best = -1, bd = Infinity;
     const fx = yaw === undefined ? 0 : Math.sin(yaw), fz = yaw === undefined ? 0 : -Math.cos(yaw);
     for (let i = 0; i < this.pts.length; i += 2) {
@@ -87,7 +108,8 @@ export class Tour {
         const q = this.pts[Math.min(this.pts.length - 1, i + 8)], tx = q.x - p.x, tz = q.y - p.y, L = Math.hypot(tx, tz) || 1;
         score += (1 - (tx * fx + tz * fz) / L) * 3.0;      // up to 6 m of penalty for a passage heading the other way
       }
-      if (score < bd && (d < 1 || this.grid.clear(x, z, p.x, p.y, RADIUS * 0.9))) { bd = score; best = i; }
+      if ((this.lvs[i] ?? 0) !== lv) continue;               // a passage on the other level (above or below) is not near
+      if (score < bd && (d < 1 || this.grid.clear(x, z, p.x, p.y, RADIUS * 0.9, lv))) { bd = score; best = i; }
     }
     return best < 0 ? null : { s: this.cum[best], d: Math.hypot(this.pts[best].x - x, this.pts[best].y - z) };
   }

@@ -23,6 +23,7 @@ import os
 import sys
 
 import bpy
+import bmesh
 from mathutils import Euler, Vector
 
 import glob
@@ -373,10 +374,17 @@ def tint(m_fn, name, value, sat=None):
     m = m_fn(name)
     return m
 
-def mesh_obj(name, verts, faces, mat, smooth=False, solidify=0.0):
+def mesh_obj(name, verts, faces, mat, smooth=False, solidify=0.0, recalc=False):
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     me.update()
+    if recalc:                                      # a closed solid: every face outward (1 January 2027: the stair)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     o.data.materials.append(mat)
@@ -658,6 +666,8 @@ MUSEUM_WHITE = plain("museum_white", (0.885, 0.88, 0.865), 0.92)
 CEIL_WHITE = plain("museum_white_ceiling", (0.87, 0.865, 0.85), 0.95)
 PLAST = IVORY = GRAPHITE_WALL = TERRACOTTA = CONC = CONC_LIGHT = MUSEUM_WHITE
 PLAST_CEIL = CEIL_WHITE
+STAINLESS = plain("stainless", (0.62, 0.62, 0.6), 0.28, 1.0)              # (1 January 2027) rails
+LINE_LIGHT = light_emitter("line_light", (1.0, 0.92, 0.8), 3.2)             # concealed lines of light
 GLASS_OBJ = []          # hidden in the depth pass: depth is what lies behind the glass
 HAZE_OBJ = []
 
@@ -828,12 +838,54 @@ def table(i, cy, L=3.4, W=1.25):
 
 def model(kind, cy, z):
     M = MODELW
-    if kind == "javits":            # the long low hall with its glass grid and the crystal pavilion at the end
-        obox("m_javits_hall", 0, cy - 0.25, z + 0.09, 0.7, 2.2, 0.18, 0, M)
-        for k in range(12):
-            obox(f"m_javits_rib_{k}", 0, cy - 1.3 + k * 0.18, z + 0.19, 0.72, 0.012, 0.02, 0, M)
-        obox("m_javits_crystal", 0, cy + 1.15, z + 0.17, 0.62, 0.55, 0.34, 0, M)
-        obox("m_javits_roof", 0, cy - 0.25, z + 0.205, 0.5, 1.9, 0.01, 0, M)
+    if kind == "javits":
+        # (1 January 2027) a massing model of the Javits Center expansion at about 1:200, read from the project's aerial and
+        # street photographs (interpretive: not a survey model). North is up the hall. The existing building to the south is
+        # context, kept low and plain; the expansion carries the detail: the grey hall with its horizontal fins, the upper
+        # level of ballroom and meeting rooms with its band of glass, the rooftop terrace with farm plots and the glass
+        # pavilion with its folded roof, and the tall glass corner on 11th Avenue (the model's east, +x)
+        K = 1 / 200.0
+        GL = GLASS
+
+        def mb(nm, u0, u1, v0, v1, z0, z1, m=M):
+            o = box(f"m_jav_{nm}", u0 * K, u1 * K, cy + v0 * K, cy + v1 * K, z + z0 * K, z + z1 * K, m)
+            if m is GL:
+                GLASS_OBJ.append(o)
+            return o
+        # ground: the city block lines (the avenues and streets scored into the base)
+        mb("ground", -150, 150, -250, 250, -0.6, 0.0)
+        for v in (-205, -125, 45):                                              # 34th, 36th, 38th Streets (shallow scores)
+            mb(f"street_{v}", -150, 150, v - 4, v + 4, -0.6, 0.1, PAPER)
+        mb("avenue_11", 108, 126, -250, 250, -0.6, 0.1, PAPER)
+        # the existing building (context): one long low volume, a grid of roof lights, the glass entrance on the avenue
+        mb("existing", -100, 100, -240, 40, 0.0, 22.0)
+        for k in range(9):
+            mb(f"existing_rl_{k}", -90, 70, -230 + k * 30, -222 + k * 30, 22.0, 23.5)
+        mb("crystal_a", 76, 104, -150, -96, 0.0, 34.0, GL)
+        mb("crystal_b", 84, 104, -96, -66, 0.0, 26.0, GL)
+        # the expansion: the hall (fins every 3 m of height on its avenue and street faces)
+        mb("hall", -100, 96, 40, 228, 0.0, 30.0)
+        for k in range(8):
+            zf = 3.0 + 3.4 * k
+            mb(f"fin_e_{k}", 96, 97.5, 44, 190, zf, zf + 0.5)
+            mb(f"fin_n_{k}", -96, 64, 228, 229.5, zf, zf + 0.5)
+        # the upper level: ballroom and meeting rooms, a band of glass to the avenue and the river
+        mb("upper", -4, 92, 104, 222, 30.0, 42.0)
+        mb("upper_glass", 92, 95, 108, 218, 31.0, 41.0, GL)
+        # the glass corner at 11th Avenue: a tall volume of glass, a fine grid of mullions
+        mb("corner_glass", 64, 100, 188, 230, 0.0, 46.0, GL)
+        for k in range(6):
+            mb(f"corner_mul_v_{k}", 64 + k * 7.2, 64.6 + k * 7.2, 229.6, 230.4, 0.0, 46.0)
+            mb(f"corner_mul_h_{k}", 64, 100, 229.6, 230.4, 6 + k * 7.6, 6.5 + k * 7.6)
+        # the roof: terrace, farm plots, the glass pavilion with its folded roof
+        mb("terrace", -96, -8, 108, 222, 30.0, 30.8)
+        for i in range(6):
+            for j in range(3):
+                mb(f"farm_{i}_{j}", -90 + j * 26, -70 + j * 26, 150 + i * 11, 158 + i * 11, 30.8, 31.6)
+        mb("pavilion", -84, -36, 116, 140, 30.8, 38.0, GL)
+        for k in range(4):                                                     # the folds: ridges and valleys
+            obox(f"m_jav_fold_{k}", (-78 + k * 12) * K, cy + 128 * K, z + 39.2 * K, 7.0 * K, 25 * K, 0.5 * K, 0, M).rotation_euler[1] = 0.5
+            obox(f"m_jav_fold_b_{k}", (-72 + k * 12) * K, cy + 128 * K, z + 39.2 * K, 7.0 * K, 25 * K, 0.5 * K, 0, M).rotation_euler[1] = -0.5
     elif kind == "mbs":             # the stadium bowl and its roof of leaves around an aperture
         ring("m_mbs_bowl", 0, cy, 0.26, 0.55, z, z + 0.16, M, n=8, smooth=False)
         for k in range(8):
@@ -873,8 +925,21 @@ def model(kind, cy, z):
         obox("m_gz_hall", 0, cy, z + 0.08, 0.7, 2.6, 0.16, 0, M)
 
 
+def plinth(i, cy, L=2.7, W=1.75, H=0.86):
+    """A museum plinth (1 January 2027): white, its body set back over a dark recessed base (a shadow line at the floor), a
+    line of light let in under the top's overhang that grazes the body"""
+    box(f"plinth_{i}_base", -W / 2 + 0.06, W / 2 - 0.06, cy - L / 2 + 0.06, cy + L / 2 - 0.06, 0.0, 0.06, bpy.data.materials["shadow_gap"])
+    box(f"plinth_{i}_body", -W / 2 + 0.03, W / 2 - 0.03, cy - L / 2 + 0.03, cy + L / 2 - 0.03, 0.06, H - 0.05, MUSEUM_WHITE)
+    box(f"plinth_{i}_top", -W / 2, W / 2, cy - L / 2, cy + L / 2, H - 0.05, H, MUSEUM_WHITE)
+    for nm, (a0, a1, b0, b1) in {"w": (-W / 2 + 0.035, -W / 2 + 0.05, cy - L / 2 + 0.05, cy + L / 2 - 0.05),
+                                 "e": (W / 2 - 0.05, W / 2 - 0.035, cy - L / 2 + 0.05, cy + L / 2 - 0.05)}.items():
+        box(f"plinth_{i}_light_{nm}", a0, a1, b0, b1, H - 0.075, H - 0.05, light_emitter("plinth_light", (1.0, 0.94, 0.84), 9.0) if "plinth_light" not in bpy.data.materials else bpy.data.materials["plinth_light"])
+    SCULPT.append((0, cy, W, L))
+    return H
+
+
 for i, (kind, cy) in enumerate(TABLES):
-    model(kind, cy, table(i, cy))
+    model(kind, cy, plinth(i, cy) if kind == "javits" else table(i, cy))
 # two benches on the axis between the tables: oiled oak on graphite, a sage felt seat
 for k, by in enumerate((35.0, 59.0)):
     obox(f"bench_{k}_leg_a", -1.05, by, 0.2, 0.08, 0.42, 0.4, 0, GRAPHITE)
@@ -889,40 +954,68 @@ for k, by in enumerate((35.0, 59.0)):
 GX0, GX1 = -HX - T, -58.0                   # gallery from the atrium's west wall to its end wall
 GY0, GY1, GH = -4.0, 6.6, 6.5               # art wall (south), glazing (north), ceiling
 KY1 = 17.4                                  # the courtyard's north edge (the canopy on columns), beyond: landscape
-DC, DR, DH, OC = (-75.0, 2.5), 8.0, 9.0, 2.7   # drum centre, radius, height, (former) oculus radius
+DC, DR, DH, OC = (-75.0, 2.5), 8.0, 11.0, 2.7  # drum centre, radius, height (11 m since 1 January 2027), (former) oculus radius
+# 1 January 2027 (the owner's brief): the gallery rises to a double height with a mezzanine at its west end; a slender
+# bridge leaves the mezzanine, crosses a tall antechamber and lands on a balcony inside the installation chamber
+GH2 = 10.5                                  # the gallery's new height (the courtyard canopy keeps GH)
+MZ, MZT, MZX0 = 4.8, 0.36, -50.0            # the mezzanine: floor level, slab depth, east edge (it runs west to the end wall)
+AH2 = 8.6                                   # the antechamber's new height
+BW = 0.9                                    # the bridge's half-width
+SX0 = -40.5                                 # the stair's foot (it rises west along the glazing to the mezzanine)
+STAIR_Y = (4.75, 6.45)                      # the stair's width, against the glass
+BTIP = DC[0] + 4.2                          # the balcony's tip inside the chamber, 4.2 m from the sculpture's axis
 # 31 December 2026 (pre-launch brief): the moss garden under the oculus becomes SYNAPTIC CONVERGENCE, a dark chamber
 # for one suspended sculpture (drawn by the site). The drum moved 7 m west: between the gallery and the chamber an
 # antechamber now holds the four drawings that hung on the drum's wall, and the light falls away as one walks in
 OPY = (DC[1] - 2.45, DC[1] + 2.45)          # the opening from the gallery into the drum
-OPH = 4.6
+OPH = 4.1                                   # under the mezzanine (its soffit is at 4.44)
 box("floor_gallery", GX1 - T, GX0, GY0 - T, GY1 + 0.07, -0.3, 0.0, FLOOR)
 CHAMBER = plain("chamber_charcoal", (0.034, 0.035, 0.037), 0.88)          # walls, roof: matte charcoal
 CHAMBER_FLOOR = plain("chamber_floor", (0.028, 0.029, 0.031), 0.55)       # floor: charcoal, a faint satin
 XO = DC[0] + math.sqrt(DR * DR - 2.45 * 2.45)                              # where the drum's inner face meets the opening
 box("floor_chamber", DC[0] - DR - 1.0, XO, DC[1] - DR - 1.0, DC[1] + DR + 1.0, -0.3, 0.0, CHAMBER_FLOOR)
-box("gal_wall_s", GX1 - T, GX0, GY0 - T, GY0, 0, GH + 0.6, CONC)
-box("gal_wall_end_s", GX1 - T, GX1, GY0, OPY[0], 0, GH, CONC)
-box("gal_wall_end_n", GX1 - T, GX1, OPY[1], GY1, 0, GH, CONC)
-box("gal_wall_end_top", GX1 - T, GX1, OPY[0], OPY[1], OPH, GH, CONC)
+box("gal_wall_s", GX1 - T, GX0, GY0 - T, GY0, 0, GH2 + 0.6, CONC)
+box("gal_wall_end_s", GX1 - T, GX1, GY0, OPY[0], 0, GH2, CONC)
+box("gal_wall_end_n", GX1 - T, GX1, OPY[1], GY1, 0, GH2, CONC)
+# the end wall between its two openings: the way into the antechamber below the mezzanine, the bridge above it
+BO = (DC[1] - BW - 0.3, DC[1] + BW + 0.3, MZ + 3.0)
+box("gal_wall_end_mid", GX1 - T, GX1, OPY[0], OPY[1], OPH, MZ, CONC)
+box("gal_wall_end_bs", GX1 - T, GX1, OPY[0], BO[0], MZ, GH2, CONC)
+box("gal_wall_end_bn", GX1 - T, GX1, BO[1], OPY[1], MZ, GH2, CONC)
+box("gal_wall_end_bt", GX1 - T, GX1, BO[0], BO[1], BO[2], GH2, CONC)
 # the ceiling, with a light slot washing the art wall
 SL = (GY0 + 0.1, GY0 + 0.75)
-box("gal_ceiling_a", GX1 - T, GX0, SL[1], GY1, GH, GH + 0.6, CONC)
-box("gal_ceiling_b", GX1 - T, GX0, GY0, SL[0], GH, GH + 0.6, CONC)
-box("gal_slot_well", GX1 - T, GX0, SL[1], SL[1] + 0.15, GH + 0.6, GH + 1.8, CONC)
-plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 16.0))   # 30 December 2026: less sky, the low sun reads
+box("gal_ceiling_a", GX1 - T, GX0, SL[1], GY1, GH2, GH2 + 0.6, CONC)
+box("gal_ceiling_b", GX1 - T, GX0, GY0, SL[0], GH2, GH2 + 0.6, CONC)
+box("gal_slot_well", GX1 - T, GX0, SL[1], SL[1] + 0.15, GH2 + 0.6, GH2 + 1.8, CONC)
+# a reveal where the ceiling meets the glazing's head: the ceiling stops short, a dark line between
+box("gal_ceiling_reveal", GX1, GX0, GY1 - 0.09, GY1 - 0.05, GH2 - 0.04, GH2, bpy.data.materials["shadow_gap"])
+plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH2 + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 16.0))   # 30 December 2026: less sky, the low sun reads
 gap_strip("ggap_s", GX1, GX0, GY0, GY0 + g)
 # the glazing (25 December 2026): one continuous wall of glass, floor to ceiling, panes of 3.5 m between slender
 # fins; the frame is let into the floor and the ceiling (a fine shadow line, no sill), so the garden meets the floor
+# (1 January 2027) the glass rises the full double height, a slim transom where the courtyard canopy meets it; in one
+# pane a door of 2.4 m opens onto the garden (a frame let into the floor, glass above its head)
+DOOR = (-31.95, -29.55, 3.0)
 gx = GX0
 k = 0
 while gx > GX1 + 0.1:
     nx = max(GX1, gx - 3.5)
-    o = box(f"glazing_{k}", nx + 0.02, gx - 0.02, GY1 - 0.012, GY1 + 0.012, -0.02, GH, GLASS)
-    GLASS_OBJ.append(o)
-    box(f"mullion_{k}", gx - 0.022, gx + 0.022, GY1 - 0.09, GY1 + 0.05, 0.0, GH, MULLION)
+    if nx < DOOR[0] and gx > DOOR[1]:
+        for j, (a0, a1, z0, z1) in enumerate(((nx + 0.02, DOOR[0] - 0.03, -0.02, GH), (DOOR[1] + 0.03, gx - 0.02, -0.02, GH),
+                                             (DOOR[0] + 0.03, DOOR[1] - 0.03, DOOR[2] + 0.04, GH))):
+            GLASS_OBJ.append(box(f"glazing_{k}_{j}", a0, a1, GY1 - 0.012, GY1 + 0.012, z0, z1, GLASS))
+        for x_ in DOOR[:2]:
+            box(f"door_jamb_{x_}", x_ - 0.03, x_ + 0.03, GY1 - 0.08, GY1 + 0.06, 0.0, DOOR[2] + 0.04, MULLION)
+        box("door_head", DOOR[0] - 0.03, DOOR[1] + 0.03, GY1 - 0.08, GY1 + 0.06, DOOR[2], DOOR[2] + 0.05, MULLION)
+    else:
+        GLASS_OBJ.append(box(f"glazing_{k}", nx + 0.02, gx - 0.02, GY1 - 0.012, GY1 + 0.012, -0.02, GH, GLASS))
+    GLASS_OBJ.append(box(f"glazing_up_{k}", nx + 0.02, gx - 0.02, GY1 - 0.012, GY1 + 0.012, GH, GH2, GLASS))
+    box(f"mullion_{k}", gx - 0.022, gx + 0.022, GY1 - 0.09, GY1 + 0.05, 0.0, GH2, MULLION)
     gx = nx
     k += 1
-box("glazing_head", GX1, GX0, GY1 - 0.05, GY1 + 0.05, GH - 0.03, GH, MULLION)
+box("glazing_transom", GX1, GX0, GY1 - 0.07, GY1 + 0.03, GH - 0.03, GH + 0.03, MULLION)
+box("glazing_head", GX1, GX0, GY1 - 0.05, GY1 + 0.05, GH2 - 0.03, GH2, MULLION)
 box("glazing_floor_channel", GX1, GX0, GY1 - 0.03, GY1 + 0.03, -0.012, 0.002, MULLION)
 # the courtyard canopy, with its rectangular openings to the sky
 OPENINGS = [(-18.5, -26.5, 8.6, 15.4), (-30.5, -35.5, 9.4, 14.6), (-39.5, -47.5, 8.2, 15.8), (-50.5, -54.5, 9.6, 14.2)]
@@ -938,59 +1031,192 @@ box("canopy_end", CX_A, xa, GY1, KY1, GH, GH + 0.55, CONC)
 for x in (-17.0, -28.5, -38.0, -49.0, -55.5):
     cyl(f"canopy_col_{x}", x, KY1 - 0.4, 0.0, GH, 0.16, CONC_LIGHT, 32)
 box("court_wall_w", GX1 - T + 2.0, GX1 + 2.0, GY1, KY1 + 4.0, 0, GH + 0.55, CONC)
-# the courtyard ground: soil and moss, two long reflecting pools in dark stone, a pale granite path along the glass
-box("court_soil", GX1 + 2.0, GX0, GY1 + 0.1, KY1 + 0.0, -0.02, 0.04, SOIL)
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=200, y_subdivisions=60, size=1, location=((GX1 + 2.0 + GX0) / 2, (GY1 + 1.5 + KY1) / 2, 0.05))
-carpet = bpy.context.object; carpet.name = "moss_carpet"
-carpet.scale = (GX0 - GX1 - 2.0, KY1 - GY1 - 1.5, 1)
-bpy.ops.object.transform_apply(scale=True)
-tx = bpy.data.textures.new("carpetnoise", "CLOUDS"); tx.noise_scale = 0.8
-md = carpet.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.16; md.mid_level = 0.3
-carpet.data.materials.append(MOSS)
-for p in carpet.data.polygons:
-    p.use_smooth = True
-# along the glass, a bed of pale raked gravel instead of a path: the courtyard is a garden to be seen from the gallery
-box("court_gravel", GX1 + 2.0, GX0, GY1 + 0.06, GY1 + 1.5, -0.02, 0.03, GRAVEL)
-POOLS = [(-17.0, -31.0, 9.0, 12.6), (-37.0, -53.0, 11.2, 15.4)]
-for i, (x0, x1, y0, y1) in enumerate(POOLS):
-    for nm, (a0, a1, b0, b1) in {"s": (x1 - 0.3, x0 + 0.3, y0 - 0.3, y0), "n": (x1 - 0.3, x0 + 0.3, y1, y1 + 0.3),
-                                 "e": (x0, x0 + 0.3, y0, y1), "w": (x1 - 0.3, x1, y0, y1)}.items():
-        box(f"pool_{i}_edge_{nm}", a0, a1, b0, b1, -0.05, 0.1, DARK_STONE)
-    box(f"pool_{i}_bed", x1, x0, y0, y1, -0.35, -0.2, DARK_STONE)
-    plane(f"pool_{i}_water", x1, x0, y0, y1, 0.04, WATER, camera_visible=True).visible_shadow = True
-# moss: low irregular mounds over the soil, between the pools and around the rocks
-MOSS_BEDS = [(-22.0, 14.6, 4.5, 1.8), (-34.0, 10.6, 3.0, 2.4), (-44.0, 9.4, 5.2, 1.4), (-55.0, 11.0, 1.8, 3.6),
-             (-27.0, 15.8, 3.2, 1.0), (-48.5, 16.4, 4.8, 0.9), (-19.0, 8.6, 1.6, 0.8)]
-for i, (cx, cy, rx, ry) in enumerate(MOSS_BEDS):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=24, radius=1.0, location=(cx, cy, -0.05))
-    o = bpy.context.object; o.name = f"moss_bed_{i}"; o.scale = (rx, ry, 0.28)
-    tx = bpy.data.textures.new(f"mossnoise_{i}", "CLOUDS"); tx.noise_scale = 0.6
-    md = o.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.18
-    o.modifiers.new("sub", "SUBSURF").levels = 1
-    o.data.materials.append(MOSS)
-    for p in o.data.polygons:
-        p.use_smooth = True
+# (1 January 2027, the owner's brief) the courtyard becomes a still garden: one long rectangular reflecting pond of dark
+# water within precise concrete edges, four olive trees in low concrete beds under the canopy's openings, a floating
+# slab across the water from the gallery's door, a platform reaching into it, and long concrete benches. Little else:
+# the water holds the sky, the trees and the building. (Ando and Zumthor as a sensibility, not a model.)
+GARDEN_CONC = textured_stone("garden_concrete", "concrete_slab_wall", 2.2, value=1.32, sat=0.12, rough=(0.62, 0.9), bumpk=0.3)
+POND = (-17.6, -54.0, 7.9, 10.9)                  # water: x0 (east), x1 (west), y0, y1
+COPE = 0.3
+for nm, (a0, a1, b0, b1) in {"s": (GX1 + 2.0, GX0, GY1 + 0.06, POND[2] - COPE), "n": (GX1 + 2.0, GX0, POND[3] + COPE, KY1),
+                             "w": (GX1 + 2.0, POND[1] - COPE, POND[2] - COPE, POND[3] + COPE),
+                             "e": (POND[0] + COPE, GX0, POND[2] - COPE, POND[3] + COPE)}.items():
+    box(f"court_paving_{nm}", a0, a1, b0, b1, -0.02, 0.03, GARDEN_CONC)
+# the paving's joints: a fine dark line every 3.5 m, aligned with the glazing's mullions, and one along the pond's south edge
+JOINT = plain("paving_joint", (0.16, 0.155, 0.15), 0.9)
+for xj in [GX0 - 3.5 * k for k in range(1, 12) if GX0 - 3.5 * k > GX1 + 2.2]:
+    for jy0, jy1 in ((GY1 + 0.06, POND[2] - COPE), (POND[3] + COPE, KY1)):
+        box(f"court_joint_{round(xj, 1)}_{jy0:.0f}", xj - 0.008, xj + 0.008, jy0, jy1, 0.03, 0.033, JOINT)
+x0_, x1_, y0_, y1_ = POND
+for nm, (a0, a1, b0, b1) in {"s": (x1_ - COPE, x0_ + COPE, y0_ - COPE, y0_), "n": (x1_ - COPE, x0_ + COPE, y1_, y1_ + COPE),
+                             "e": (x0_, x0_ + COPE, y0_, y1_), "w": (x1_ - COPE, x1_, y0_, y1_)}.items():
+    box(f"pond_edge_{nm}", a0, a1, b0, b1, -0.05, 0.05, GARDEN_CONC)
+box("pond_bed", x1_, x0_, y0_, y1_, -0.5, -0.42, DARK_STONE)
+for nm, (a0, a1, b0, b1) in {"s": (x1_, x0_, y0_, y0_ + 0.06), "n": (x1_, x0_, y1_ - 0.06, y1_),
+                             "e": (x0_ - 0.06, x0_, y0_, y1_), "w": (x1_, x1_ + 0.06, y0_, y1_)}.items():
+    box(f"pond_wall_{nm}", a0, a1, b0, b1, -0.45, -0.05, DARK_STONE)
+plane("pond_water", x1_, x0_, y0_, y1_, -0.02, WATER, camera_visible=True).visible_shadow = True
+# the underwater light: a warm line under the coping along both long sides (it shines in The Dark)
+for nm, yy, w in (("s", y0_ + 0.07, (0, 1)), ("n", y1_ - 0.07, (0, -1))):
+    box(f"xl_pondline_{nm}", x1_ + 0.3, x0_ - 0.3, yy - 0.02, yy + 0.02, -0.16, -0.13, light_emitter(f"pond_glow_{nm}", (1.0, 0.78, 0.5), 0.15))
+# the floating slab from the door across the water, and a platform into it (a shadow gap beneath each)
+SLABS = [("slab_cross", DOOR[0] + 0.05, DOOR[1] - 0.05, y0_ - COPE - 0.15, y1_ + COPE + 0.15), ("slab_platform", -48.0, -45.0, y0_ - COPE - 0.15, 9.6)]
+for nm, a0, a1, b0, b1 in SLABS:
+    box(nm, a0, a1, b0, b1, -0.08, 0.12, GARDEN_CONC)
+    box(nm + "_shadow", a0 + 0.12, a1 - 0.12, b0 + 0.12, b1 - 0.12, -0.3, -0.08, DARK_STONE)
+# four olive trees in square beds with low walls, under the canopy's openings
+TRUNKS = [(-22.5, 13.4), (-33.0, 13.4), (-43.5, 13.4), (-52.6, 13.2)]
+BEDS = []
+for i, (tx, ty) in enumerate(TRUNKS):
+    hb = 1.5
+    for nm, (a0, a1, b0, b1) in {"s": (tx - hb, tx + hb, ty - hb, ty - hb + 0.2), "n": (tx - hb, tx + hb, ty + hb - 0.2, ty + hb),
+                                 "e": (tx + hb - 0.2, tx + hb, ty - hb + 0.2, ty + hb - 0.2), "w": (tx - hb, tx - hb + 0.2, ty - hb + 0.2, ty + hb - 0.2)}.items():
+        box(f"olive_bed_{i}_{nm}", a0, a1, b0, b1, 0.0, 0.46, GARDEN_CONC)
+    box(f"olive_bed_{i}_gravel", tx - hb + 0.2, tx + hb - 0.2, ty - hb + 0.2, ty + hb - 0.2, 0.0, 0.36, GRAVEL)
+    for j, (dx, dy) in enumerate(((0.55, -0.55), (-0.6, 0.5))):     # two flush uplights in the gravel at the trunk's foot
+        cyl(f"olive_uplight_{i}_{j}", tx + dx, ty + dy, 0.36, 0.375, 0.07, light_emitter(f"uplight_{i}_{j}", (1.0, 0.8, 0.55), 0.6), 16)
+    BEDS.append((tx - hb, tx + hb, ty - hb, ty + hb))
+# long benches of concrete, floating on a recessed plinth, between the beds, facing the water
+for i, (a0, a1) in enumerate(((-25.6, -30.0), (-36.4, -40.6), (-46.6, -49.6))):
+    box(f"garden_bench_{i}", a1, a0, 15.6, 16.15, 0.12, 0.46, GARDEN_CONC)
+    box(f"garden_bench_{i}_plinth", a1 + 0.25, a0 - 0.25, 15.7, 16.05, 0.0, 0.12, DARK_STONE)
+# a low wall along the garden's north edge, between the canopy's columns, open in the middle to the landscape
+for i, (a0, a1) in enumerate(((GX1 + 2.0, -35.2), (-32.6, GX0))):
+    box(f"garden_wall_{i}", a0, a1, KY1 - 0.15, KY1 + 0.15, 0.0, 0.48, GARDEN_CONC)
 
 # ---------------------------------------------------------------- the drum with its oculus
 DA = math.asin(2.45 / DR)                    # half-angle of the opening, seen from the drum's centre
 ring("drum_wall", DC[0], DC[1], DR, DR + 0.9, 0.0, DH, CHAMBER, a0=DA, a1=2 * math.pi - DA, n=160)
-ring("drum_lintel", DC[0], DC[1], DR, DR + 0.9, OPH, DH, CHAMBER, a0=-DA - 0.002, a1=DA + 0.002, n=24)
+ring("drum_lintel", DC[0], DC[1], DR, DR + 0.9, AH2, DH, CHAMBER, a0=-DA - 0.002, a1=DA + 0.002, n=24)
 cyl("drum_roof", DC[0], DC[1], DH, DH + 0.7, DR + 0.9, CHAMBER, verts=160)       # closed: no oculus, no daylight
 # the short passage from the gallery's end wall to the drum
 PX0, PX1 = GX1 - T, DC[0] + DR * math.cos(DA) - 0.4
-box("passage_wall_s", PX1, PX0, OPY[0] - 0.5, OPY[0], 0, OPH + 0.5, CONC)
-box("passage_wall_n", PX1, PX0, OPY[1], OPY[1] + 0.5, 0, OPH + 0.5, CONC)
-box("passage_ceiling", PX1, PX0, OPY[0] - 0.5, OPY[1] + 0.5, OPH, OPH + 0.5, CONC)
+# (1 January 2027) the antechamber rises to 8.6 m: the bridge crosses it on the axis, and two slots of sky along its walls
+# let daylight run down the drawings and past the bridge
+box("passage_wall_s", PX1, PX0, OPY[0] - 0.5, OPY[0], 0, AH2 + 0.5, CONC)
+box("passage_wall_n", PX1, PX0, OPY[1], OPY[1] + 0.5, 0, AH2 + 0.5, CONC)
+box("passage_ceiling", PX1, PX0, OPY[0] + 0.7, OPY[1] - 0.7, AH2, AH2 + 0.5, CONC)
+for nm, (a0, a1) in {"s": (OPY[0], OPY[0] + 0.7), "n": (OPY[1] - 0.7, OPY[1])}.items():
+    box(f"ante_well_{nm}_a", PX1, PX0, a0 - 0.12 if nm == "s" else a1, a0 if nm == "s" else a1 + 0.12, AH2, AH2 + 1.4, CONC)
+    box(f"ante_well_{nm}_b", PX1, PX0, a1 if nm == "s" else a0 - 0.12, a1 + 0.12 if nm == "s" else a0, AH2 + 0.5, AH2 + 1.4, CONC)
+    plane(f"glow_ante_{nm}", PX1, PX0, a0, a1, AH2 + 1.5, light_emitter(f"ante_glow_{nm}", (1.0, 0.97, 0.92), 7.0))
 box("floor_passage", XO, PX0, OPY[0] - 0.5, OPY[1] + 0.5, -0.3, 0.0, FLOOR)
 gap_strip("pgap_s", XO, PX0, OPY[0], OPY[0] + g)
 gap_strip("pgap_n", XO, PX0, OPY[1] - g, OPY[1])
-gap_strip("dgap", DC[0] - 0.5, DC[0] + 0.5, DC[1] - 0.5, DC[1] - 0.5 + g) if False else None
+
+# ---------------------------------------------------------------- the mezzanine, its stair, the bridge (1 January 2027)
+MZ_Y = (GY0, GY1 - 0.06)
+box("mezz_floor", GX1, MZX0, MZ_Y[0], MZ_Y[1], MZ - 0.03, MZ, FLOOR)
+box("mezz_slab", GX1, MZX0, MZ_Y[0], MZ_Y[1], MZ - MZT, MZ - 0.03, CEIL_WHITE)
+# the slab's edge: a crisp white face with a fine dark reveal along it, a line of light let into the soffit behind it
+box("mezz_reveal", MZX0 - 0.004, MZX0 + 0.03, MZ_Y[0], MZ_Y[1], MZ - 0.19, MZ - 0.15, bpy.data.materials["shadow_gap"])
+box("mezz_linelight", MZX0 + 0.18, MZX0 + 0.24, MZ_Y[0] + 0.3, MZ_Y[1] - 0.3, MZ - MZT - 0.006, MZ - MZT, LINE_LIGHT)
+# the floor meets the walls on the mezzanine as below: a fine shadow gap at their foot
+box("mgap_s", GX1, MZX0, GY0, GY0 + g, MZ, MZ + 0.004, bpy.data.materials["shadow_gap"])
+box("mgap_w", GX1, GX1 + g, GY0, BO[0], MZ, MZ + 0.004, bpy.data.materials["shadow_gap"])
+box("mgap_wn", GX1, GX1 + g, BO[1], MZ_Y[1], MZ, MZ + 0.004, bpy.data.materials["shadow_gap"])
+# two slender columns carry the slab's free edge
+for cy_ in (0.4, 4.3):
+    cyl(f"mezz_col_{cy_}", MZX0 + 0.55, cy_, 0.0, MZ - MZT, 0.12, MUSEUM_WHITE, 32)
+# the guard: frameless glass in a channel let into the slab's edge, a slim stainless rail on top; open where the stair arrives
+GZ = 1.07
+
+
+def guard(name, a, b, z0a, z0b, h=GZ, rail=True):
+    """A glass guard from a to b (plan points), its foot rising from z0a to z0b (for a stair), with a stainless cap rail"""
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    L = math.hypot(dx, dy)
+    nx_, ny_ = -dy / L * 0.01, dx / L * 0.01
+    verts = [(ax - nx_, ay - ny_, z0a), (bx - nx_, by - ny_, z0b), (bx - nx_, by - ny_, z0b + h), (ax - nx_, ay - ny_, z0a + h),
+             (ax + nx_, ay + ny_, z0a), (bx + nx_, by + ny_, z0b), (bx + nx_, by + ny_, z0b + h), (ax + nx_, ay + ny_, z0a + h)]
+    faces = [(0, 1, 2, 3), (5, 4, 7, 6), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    GLASS_OBJ.append(mesh_obj(name, verts, faces, GLASS, recalc=True))
+    if rail:
+        r_ = 0.022
+        verts = [(ax - nx_ * 2.2, ay - ny_ * 2.2, z0a + h), (bx - nx_ * 2.2, by - ny_ * 2.2, z0b + h),
+                 (bx - nx_ * 2.2, by - ny_ * 2.2, z0b + h + 2 * r_), (ax - nx_ * 2.2, ay - ny_ * 2.2, z0a + h + 2 * r_),
+                 (ax + nx_ * 2.2, ay + ny_ * 2.2, z0a + h), (bx + nx_ * 2.2, by + ny_ * 2.2, z0b + h),
+                 (bx + nx_ * 2.2, by + ny_ * 2.2, z0b + h + 2 * r_), (ax + nx_ * 2.2, ay + ny_ * 2.2, z0a + h + 2 * r_)]
+        mesh_obj(name + "_rail", verts, faces, STAINLESS, recalc=True)
+
+
+guard("mezz_guard", (MZX0 + 0.07, MZ_Y[0] + 0.02), (MZX0 + 0.07, STAIR_Y[0] - 0.08), MZ, MZ)
+box("mezz_guard_shoe", MZX0 + 0.03, MZX0 + 0.11, MZ_Y[0], STAIR_Y[0] - 0.06, MZ - 0.005, MZ + 0.02, MULLION)
+# the stair: a folded plate of white concrete, two flights of fourteen risers with a landing, against the glazing;
+# a glass guard on its open side
+NR, RISE, GOING = 14, MZ / 28, 0.3
+FL = (NR - 1) * GOING                                   # a flight's run
+LAND = STAIR_Y[1] - STAIR_Y[0]                          # a square landing
+X_L0, X_L1 = SX0 - FL, SX0 - FL - LAND                  # the landing's east and west edges
+X_TOP = X_L1 - FL                                       # where the stair arrives (the mezzanine's edge)
+assert abs(X_TOP - MZX0) < 0.05, (X_TOP, MZX0)
+prof = [(SX0 + 0.0, 0.0)]
+x_, z_ = SX0, 0.0
+for k in range(NR):                                     # flight one
+    z_ += RISE; prof.append((x_, z_))
+    if k < NR - 1:
+        x_ -= GOING; prof.append((x_, z_))
+prof.append((X_L1, z_))                                  # the landing
+x_ = X_L1
+for k in range(NR):                                     # flight two
+    z_ += RISE; prof.append((x_, z_))
+    if k < NR - 1:
+        x_ -= GOING; prof.append((x_, z_))
+# the soffit: a smooth slab under each flight and the landing, 0.2 m below the nosings, back down to the foot
+TH = 0.2
+pitch = RISE / GOING
+prof += [(X_TOP, MZ - MZT), (X_L1, MZ / 2 - TH * 1.15), (X_L0, MZ / 2 - TH * 1.15), (SX0 - 0.35, 0.0)]
+yv0, yv1 = STAIR_Y
+verts = [(x, yv0, z) for (x, z) in prof] + [(x, yv1, z) for (x, z) in prof]
+n_ = len(prof)
+# every face outward, from the profile's winding: anticlockwise in (x, z) (positive area) gives the y0 face, listed in
+# order, a normal toward -y; the sides then run each shared edge the other way, and the y1 face is the y0 face reversed
+area = 0.5 * sum(prof[i][0] * prof[(i + 1) % n_][1] - prof[(i + 1) % n_][0] * prof[i][1] for i in range(n_))
+f0 = list(range(n_)) if area > 0 else list(range(n_))[::-1]
+faces = [tuple(f0), tuple(n_ + i for i in f0[::-1])]
+for k in range(n_):
+    i, j = f0[k], f0[(k + 1) % n_]
+    faces.append((j, i, n_ + i, n_ + j))
+mesh_obj("stair_body", verts, faces, MUSEUM_WHITE)
+# the guard along the open side: one glass panel per flight (raked) and one at the landing; a stainless rail atop
+nos = lambda x: RISE * (1 + (SX0 - x) / GOING)          # nosing line of flight one
+guard("stair_guard_1", (SX0 - 0.15, yv0 + 0.03), (X_L0, yv0 + 0.03), 0.17, MZ / 2)
+guard("stair_guard_l", (X_L0, yv0 + 0.03), (X_L1, yv0 + 0.03), MZ / 2, MZ / 2)
+guard("stair_guard_2", (X_L1, yv0 + 0.03), (X_TOP + 0.05, yv0 + 0.03), MZ / 2, MZ)
+# a line of light at the foot of the glazing beside the stair, washing the treads (concealed in the floor channel)
+# the bridge: a steel box 0.22 m deep, frameless glass guards in channels with a line of light in each, a fine shadow
+# gap between the deck and its edge
+BX0, BX1 = BTIP, GX1                                    # west (the balcony's tip) to east (the mezzanine)
+box("bridge_floor", BX0, BX1, DC[1] - BW, DC[1] + BW, MZ - 0.03, MZ, FLOOR)
+box("bridge_box", BX0, BX1, DC[1] - BW + 0.02, DC[1] + BW - 0.02, MZ - 0.22, MZ - 0.03, CEIL_WHITE)
+for sgn in (-1, 1):
+    yb = DC[1] + sgn * (BW - 0.06)
+    guard(f"bridge_guard_{sgn}", (BX0 + 0.04, yb), (BX1, yb), MZ, MZ)
+    box(f"bridge_shoe_{sgn}", BX0, BX1, yb - 0.04, yb + 0.04, MZ - 0.25, MZ + 0.025, MULLION)
+    box(f"bridge_linelight_{sgn}", BX0 + 0.05, BX1, yb - 0.055 * sgn - 0.01, yb - 0.055 * sgn + 0.01, MZ, MZ + 0.012, LINE_LIGHT)
+guard("bridge_guard_tip", (BX0 + 0.06, DC[1] - BW + 0.06), (BX0 + 0.06, DC[1] + BW - 0.06), MZ, MZ)
+box("bridge_shoe_tip", BX0, BX0 + 0.1, DC[1] - BW, DC[1] + BW, MZ - 0.25, MZ + 0.025, MULLION)
+# the bridge's ends rest on the end wall and on the chamber's wall; between, a shadow gap where it meets each
+# the upper level for the site's collision grid (bake4.py makes a second layer from it): (name, x0, x1, y0, y1, z at x0,
+# z at x1, room). Ramps are the stairs' flights; "foot" is floor at the stair's foot, on both levels, where one level
+# hands over to the other
+UPPER = [("mezz", GX1, MZX0, MZ_Y[0] + 0.02, MZ_Y[1], MZ, MZ, 3),
+         ("stair2", MZX0, X_L1, STAIR_Y[0] + 0.05, STAIR_Y[1], MZ, MZ / 2, 3),
+         ("landing", X_L1, X_L0, STAIR_Y[0] + 0.05, STAIR_Y[1], MZ / 2, MZ / 2, 3),
+         ("stair1", X_L0, SX0 + 0.15, STAIR_Y[0] + 0.05, STAIR_Y[1], MZ / 2, 0.0, 3),
+         ("foot", SX0 + 0.15, SX0 + 1.9, STAIR_Y[0] - 0.6, STAIR_Y[1], 0.0, 0.0, 3),
+         ("bridge", BTIP + 0.08, GX1, DC[1] - BW + 0.1, DC[1] + BW - 0.1, MZ, MZ, 4)]
+# on the ground, the stair's footprint is closed (no headroom beneath it) but for its first treads, which belong to both
+STAIR_BLOCK0 = (MZX0, SX0 - 0.75, STAIR_Y[0], STAIR_Y[1] + 0.12)
+STAIR_FOOT0 = (SX0 - 0.75, SX0 + 0.15, STAIR_Y[0] + 0.05, STAIR_Y[1])
+
 
 # the outside of everything west and north: a landscape, so no window and no opening looks onto nothing
-box("land_north", -150.0, -12.0, KY1, 150.0, -0.3, -0.04, LAWN)
+box("land_north", -150.0, -12.0, KY1, 150.0, -0.3, -0.04, GRAVEL)          # (1 January 2027) pale gravel under the olives
 # the garden's edge beyond the canopy: a low seat wall in pale concrete, the landscape open beyond it
 box("garden_seat_wall", GX1 + 1.5, -AW - T, 21.6, 22.1, -0.04, 0.46, CONC_LIGHT)
-box("land_west", -150.0, -86.0, -60.0, KY1, -0.3, -0.04, LAWN)
+box("land_west", -150.0, -86.0, -60.0, KY1, -0.3, -0.04, GRAVEL)
 
 # ---------------------------------------------------------------- plants and rocks (CC0 Poly Haven models)
 PROTOS = {}
@@ -1056,86 +1282,24 @@ def put(asset, x, y, height, rot_deg=None, z=0.0, squash=1.0):
     return o
 
 
-# the courtyard: a tree in each roof opening, rising toward the light; understorey of ferns and shrubs in moss;
-# rocks half sunk in moss at the pools' edges. Heights and turns vary so no two are alike.
-put("island_tree_01", -22.5, 12.4, 8.6, 30)
-put("tree_small_02", -33.0, 12.2, 5.4, 200)
-put("island_tree_02", -43.5, 12.6, 8.0, 115)
-put("island_tree_03", -52.6, 11.9, 5.9, 75)            # 31 December 2026: a multi-stemmed tree (was a small one)
-for (x, y, h, r) in ((-20.0, 14.8, 0.9, None), (-24.6, 15.6, 1.1, None), (-28.0, 14.0, 0.7, None), (-41.0, 9.0, 1.0, None),
-                     (-46.8, 9.6, 0.8, None), (-55.3, 9.2, 1.2, None), (-54.6, 13.4, 0.9, None), (-35.6, 9.0, 0.7, None),
-                     (-49.8, 16.4, 1.0, None), (-18.2, 9.2, 0.6, None)):
-    put("fern_02", x, y, h, r)
-for (x, y, h) in ((-26.5, 15.9, 1.1), (-45.5, 16.6, 1.3), (-56.0, 15.6, 1.0), (-31.6, 15.6, 0.8)):
+# (1 January 2027) olive trees, generated (tools/museum/olive.py: Poly Haven has no olive tree), in place of every
+# tree in the courtyard and the landscape beyond it; in the beds only gravel beneath them. The landscape keeps a few
+# low shrubs and two stones, and nothing else
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import olive  # noqa: E402
+for k, (seed, hh) in enumerate(((3, 6.0), (8, 6.8), (21, 5.4))):
+    o_ = olive.make_olive(seed, f"proto_olive_{k}", height=hh)
+    o_.hide_render = True
+    o_.hide_viewport = True
+    PROTOS[f"olive_{k}"] = o_
+for i, (tx, ty) in enumerate(TRUNKS):
+    put(f"olive_{i % 3}", tx, ty, (6.2, 6.8, 5.8, 6.4)[i], (30, 200, 115, 75)[i], z=0.36)
+for (x, y, h, a) in ((-20.0, 24.0, 6.5, 1), (-31.0, 28.0, 7.5, 0), (-42.0, 23.0, 5.8, 2), (-50.0, 30.0, 7.8, 1),
+                     (-61.0, 25.0, 6.6, 0), (-26.0, 38.0, 8.2, 1), (-38.0, 42.0, 7.2, 2), (-57.0, 44.0, 8.4, 0),
+                     (-15.0, 34.0, 6.0, 2), (-68.0, 34.0, 7.4, 1), (-46.0, 52.0, 8.6, 0), (-72.0, 22.0, 6.2, 2)):
+    put(f"olive_{a}", x, y, h)
+for (x, y, h) in ((-24.0, 20.5, 1.1), (-47.0, 20.0, 1.2), (-64.0, 19.5, 1.0)):
     put(random.choice(["shrub_02", "shrub_03", "shrub_04"]), x, y, h)
-for k in range(26):
-    x, y = random.uniform(GX1 + 3.0, GX0 - 1.0), random.uniform(GY1 + 1.8, KY1 - 0.3)
-    if any(x1 - 0.4 < x < x0 + 0.4 and y0 - 0.4 < y < y1 + 0.4 for (x0, x1, y0, y1) in POOLS):
-        continue
-    put("grass_medium_01" if k % 3 else "fern_02", x, y, random.uniform(0.3, 0.55) if k % 3 else random.uniform(0.5, 0.9))
-put("boulder_01", -30.6, 13.5, 1.15, 40, z=-0.25)
-put("namaqualand_boulder_02", -38.4, 10.4, 0.9, 160, z=-0.2)
-put("rock_moss_set_01", -24.8, 8.9, 0.5, 300, z=-0.05)
-put("namaqualand_boulder_04", -54.0, 15.0, 1.3, 20, z=-0.3)
-put("rock_moss_set_01", -47.0, 10.2, 0.45, 90, z=-0.05)
-put("rock_moss_set_02", -27.6, 9.6, 0.5, 210, z=-0.05)
-put("rock_moss_set_02", -44.8, 15.6, 0.55, 30, z=-0.05)
-# layered planting (31 December 2026, pre-launch brief): the courtyard was trees over a thin scatter of ferns and grass.
-# Now three layers, each in drifts as a garden is planted, never a grid: moss and low groundcover (moss clumps, wood
-# sorrel, periwinkle, celandine) gathered around the trees and along the pools' margins; ferns and soft grasses in
-# between; a few shrubs at the back. Seeded, so every bake places them the same way. All Poly Haven, CC0.
-rnd = random.Random(31)
-TRUNKS = [(-22.5, 12.4), (-33.0, 12.2), (-43.5, 12.6), (-52.6, 11.9)]
-COLS = [(x, KY1 - 0.4) for x in (-17.0, -28.5, -38.0, -49.0, -55.5)]
-
-
-def free_at(x, y, r=0.3):
-    if not (GX1 + 2.4 < x < GX0 - 0.6 and GY1 + 1.65 < y < KY1 - 0.35):
-        return False
-    if any(x1 - 0.35 - r < x < x0 + 0.35 + r and y0 - 0.35 - r < y < y1 + 0.35 + r for (x0, x1, y0, y1) in POOLS):
-        return False
-    if any(math.hypot(x - tx, y - ty) < 0.55 + r for tx, ty in TRUNKS) or any(math.hypot(x - cx, y - cy) < 0.4 + r for cx, cy in COLS):
-        return False
-    return True
-
-
-def drift(asset, cx, cy, n, spread, h0, h1, r=0.25):
-    for _ in range(n * 3):
-        if n <= 0:
-            break
-        a, d = rnd.uniform(0, 2 * math.pi), spread * math.sqrt(rnd.random())
-        x, y = cx + d * math.cos(a), cy + d * math.sin(a) * 0.8
-        if free_at(x, y, r):
-            put(asset, x, y, rnd.uniform(h0, h1))
-            n -= 1
-
-
-for (tx, ty) in TRUNKS:                                    # under each tree: moss, sorrel, periwinkle
-    drift("moss_01", tx, ty, 9, 2.4, 0.12, 0.22)
-    drift("shrub_sorrel_01", tx + 0.6, ty - 0.4, 7, 1.8, 0.16, 0.26)
-    drift("periwinkle_plant", tx - 0.8, ty + 0.6, 5, 1.6, 0.18, 0.3)
-for (x0, x1, y0, y1) in POOLS:                             # the pools' margins: celandine and sorrel, low grass
-    for t in (0.15, 0.5, 0.85):
-        xm = x1 + (x0 - x1) * t
-        drift("celandine_01", xm, y0 - 0.9, 4, 0.8, 0.14, 0.22)
-        drift("grass_medium_02", xm + 0.7, y1 + 0.9, 4, 0.9, 0.25, 0.45)
-        drift("shrub_sorrel_01", xm - 0.6, y1 + 0.7, 3, 0.7, 0.15, 0.24)
-for x in [GX0 - 2.0 - 3.1 * k for k in range(13)]:          # between: ferns and soft grasses in drifts
-    drift("fern_02", x, rnd.uniform(10.0, 16.0), 1, 1.2, 0.6, 1.05, 0.35)
-    drift("grass_medium_02", x + 1.2, rnd.uniform(9.5, 16.5), 3, 1.1, 0.28, 0.5)
-for (x, y, h) in ((-20.6, 16.4, 1.0), (-35.2, 16.6, 1.2), (-41.2, 16.3, 0.9), (-56.6, 16.0, 1.1)):
-    if free_at(x, y, 0.5):
-        put("shrub_01", x, y, h)
-# beyond the canopy: a planted landscape and hills, never empty
-for (x, y, h, a) in ((-20.0, 24.0, 9.5, "island_tree_02"), (-31.0, 28.0, 11.0, "island_tree_01"), (-42.0, 23.0, 8.0, "tree_small_02"),
-                     (-50.0, 30.0, 12.0, "island_tree_02"), (-61.0, 25.0, 9.0, "island_tree_01"), (-26.0, 38.0, 13.0, "island_tree_01"),
-                     (-38.0, 42.0, 12.0, "island_tree_02"), (-57.0, 44.0, 14.0, "island_tree_01"), (-15.0, 34.0, 8.5, "tree_small_02"),
-                     (-68.0, 34.0, 11.0, "island_tree_02"), (-46.0, 52.0, 15.0, "island_tree_01"), (-72.0, 22.0, 7.0, "tree_small_02")):
-    put(a, x, y, h)
-for (x, y, h) in ((-24.0, 20.5, 1.6), (-36.0, 21.0, 1.4), (-47.0, 20.0, 1.8), (-57.0, 21.5, 1.5), (-64.0, 19.5, 1.3)):
-    put(random.choice(["shrub_02", "shrub_03", "shrub_04", "searsia_lucida"]), x, y, h)
-for (x, y, h, r) in ((-29.0, 21.0, 1.2, 10), (-52.0, 23.5, 1.6, 220)):
-    put("namaqualand_boulder_02", x, y, h, r, z=-0.3)
 m = put("mountainside", -40.0, 140.0, 38.0, 0, z=-2.0)
 if m is not None:
     m.scale = (m.scale[0] * 2.2, m.scale[1] * 1.2, m.scale[2])
@@ -1144,7 +1308,7 @@ if m is not None:
 # the chamber: no garden (31 December 2026). The sculpture is drawn by the site; for the bake its own light is stood in for
 # by two soft emitters where it hangs (never seen by the camera, never casting shadow): a teal core and a little
 # amber, so the floor and the curved wall carry its glow
-SC_Z = 3.3                                                   # the sculpture's centre height
+SC_Z = 5.0                                                   # the sculpture's centre height (5.0 since 1 January 2027: it rises with the chamber)
 SCULPT_GLOW = []
 for nm, (dx, dy, dz, r, col, st) in {"glow_sculpt": (0.0, 0.0, 0.0, 0.9, (0.16, 0.62, 0.60), 2.2),
                                     "glow_sculpt_warm": (0.5, -0.35, -0.55, 0.35, (1.0, 0.52, 0.22), 2.0)}.items():
@@ -1287,6 +1451,8 @@ def picture_light(name, loc, target, power, cone_deg, blend=0.55):
     return o
 
 
+# the Javits model on its plinth: one soft spot from the vault (1 January 2027)
+picture_light("plight_model_javits", (0.0, TABLES[0][1] - 2.4, ASPR - 0.35), (0.0, TABLES[0][1], 1.0), 300, 48)
 for f in FRAMES:
     if f["room"] != "architecture":
         continue
@@ -1299,28 +1465,24 @@ for f in FRAMES:
     picture_light(f"plight_{f['id']}", (c.x + n.x * 2.7, c.y, ASPR - 0.35), (c.x, c.y, c.z - 0.1), 380 if portrait else 470,
                   40 if portrait else 62)
 
-# Art: ten works on the gallery's south wall, sized by their own proportions (art/art.json)
-ART_ASPECTS = [1.327, 0.656, 1.57, 0.726, 1.301, 0.647, 1.316, 0.682, 0.771, 0.546]
-sizes = []
-for a in ART_ASPECTS:
-    w, h = math.sqrt(3.6 * a), math.sqrt(3.6 / a)
-    if h > 2.75:
-        h, w = 2.75, 2.75 * a
-    sizes.append((w, h))
-cs, gap = row(sizes, GX0 - 2.2, GX1 + 1.6)
-print(f"[frames] art gap {gap:.2f} m", flush=True)
-for k, ((w, h), cxx) in enumerate(zip(sizes, cs)):
-    frame(f"art_s{k + 1}", cxx, GY0, 2.2, w, h, 0.0, 1.0, "art")
-# six more square frames for the owner's drawings (12 December): the long wall is full, so one on each end wall of the
-# gallery; the other four (31 December 2026) on the walls of the antechamber to the installation, two a side
-SQ = 1.85
-frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 2.2, SQ, SQ, -1.0, 0.0, "art")             # east end wall, beside the entrance
-frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 2.2, SQ, SQ, 1.0, 0.0, "art")              # west end wall, beside the opening
+# Art (1 January 2027): the owner's paintings at their true size (36 in, 0.914 m), hung with varied rhythm and height: a
+# single, a triptych, a stacked pair and a single on the double-height wall; two on the mezzanine's wall; one on each end
+# wall; four in the antechamber. The monumental portrait (8 x 10 ft; 3.05 m high, its width from the photograph) hangs
+# high on the end wall above the mezzanine, seen down the whole gallery and face to face from the mezzanine
+SQ = 0.914
+for fid, cx, cz in (("art_s1", -19.0, 1.55), ("art_s2", -24.6, 1.55), ("art_s3", -26.0, 1.55), ("art_s4", -27.4, 1.55),
+                    ("art_s5", -32.8, 1.02), ("art_s6", -32.8, 2.27), ("art_s7", -40.0, 1.6),
+                    ("art_m1", -52.6, MZ + 1.55), ("art_m2", -55.4, MZ + 1.55)):
+    frame(fid, cx, GY0, cz, SQ, SQ, 0.0, 1.0, "art")
+DALI = (2.31, 3.05)
+frame("art_c", GX1, -1.45, 6.0 + DALI[1] / 2, DALI[0], DALI[1], 1.0, 0.0, "art")
+frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 1.55, SQ, SQ, -1.0, 0.0, "art")             # east end wall, beside the entrance
+frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 1.55, SQ, SQ, 1.0, 0.0, "art")              # west end wall, under the mezzanine
 AX = [PX0 - (PX0 - XO) * f for f in (0.29, 0.71)]                                  # two centres along the antechamber
-frame("art_d1", AX[0], OPY[0], 2.05, SQ, SQ, 0.0, 1.0, "art")                       # south wall, nearer the gallery
-frame("art_d2", AX[1], OPY[0], 2.05, SQ, SQ, 0.0, 1.0, "art")
-frame("art_d3", AX[1], OPY[1], 2.05, SQ, SQ, 0.0, -1.0, "art")                      # north wall, nearer the chamber
-frame("art_d4", AX[0], OPY[1], 2.05, SQ, SQ, 0.0, -1.0, "art")
+frame("art_d1", AX[0], OPY[0], 1.6, SQ, SQ, 0.0, 1.0, "art")                        # south wall, nearer the gallery
+frame("art_d2", AX[1], OPY[0], 1.6, SQ, SQ, 0.0, 1.0, "art")
+frame("art_d3", AX[1], OPY[1], 1.6, SQ, SQ, 0.0, -1.0, "art")                       # north wall, nearer the chamber
+frame("art_d4", AX[0], OPY[1], 1.6, SQ, SQ, 0.0, -1.0, "art")
 
 # Concepts: twelve houses (picture 3.0 x 1.875 m) on the east wall, the south wall and the curved north wall
 HW, HH = 3.0, 1.875
@@ -1516,19 +1678,29 @@ BEAMS.append({"room": "architecture", "kind": "box", "c": [0.0, (AY0 + AY1) / 2]
 # ---------------------------------------------------------------- the antechamber and the chamber
 # the four drawings: a warm spot each from the antechamber's ceiling
 for f in FRAMES:
-    if f["id"].startswith("art_d"):
+    if f["id"].startswith("art_d"):                     # from the bridge's soffit, at its edges (1 January 2027)
         c, n = Vector(f["centre"]), Vector(f["normal"])
-        picture_light(f"plight_{f['id']}", (c.x + n.x * 2.0, c.y + n.y * 2.0, OPH - 0.3), (c.x, c.y, c.z - 0.1), 230, 40)
+        yb = DC[1] - (BW - 0.08) * (1 if n.y > 0 else -1)
+        picture_light(f"plight_{f['id']}", (c.x, yb, MZ - 0.26), (c.x, c.y, c.z - 0.05), 170, 34)
 # the chamber: only a thread of warm light at the foot of its wall (concealed), and the sculpture's glow
 arc = [DA + 0.04 + (2 * math.pi - 2 * DA - 0.08) * i / 40 for i in range(41)]
 pts = [(DC[0] + (DR - 0.1) * math.cos(a), DC[1] + (DR - 0.1) * math.sin(a)) for a in arc]
 cove("cove_chamber", pts, [(-math.cos(a), -math.sin(a)) for a in arc], 2.2, colour=(1.0, 0.80, 0.58))
 # the gallery's works: a warm spot each from the ceiling (in daylight they share the slot's wash; at night they carry the
 # room)
+# (1 January 2027) from the double-height ceiling (power for the longer throw), from the mezzanine's soffit beneath it
 for f in FRAMES:
-    if f["id"].startswith(("art_s", "art_x")):
+    if f["id"].startswith(("art_s", "art_x", "art_m")):
         c, n = Vector(f["centre"]), Vector(f["normal"])
-        picture_light(f"plight_{f['id']}", (c.x + n.x * 2.4, c.y + n.y * 2.4, GH - 0.35), (c.x, c.y, c.z - 0.1), 460, 44)
+        under = c.x < MZX0 and c.z < MZ
+        zl, off = (MZ - MZT - 0.12, 1.7) if under else (GH2 - 0.35, 3.0 if c.z < MZ else 2.4)
+        loc = Vector((c.x + n.x * off, c.y + n.y * off, zl))
+        d = (loc - Vector((c.x, c.y, c.z))).length
+        picture_light(f"plight_{f['id']}", tuple(loc), (c.x, c.y, c.z - 0.05), 460 * (d / 5.2) ** 2, 30)
+    if f["id"] == "art_c":                              # the portrait: two spots from the ceiling, crossing
+        c = Vector(f["centre"])
+        for sgn in (-1, 1):
+            picture_light(f"plight_art_c_{sgn}", (c.x + 3.4, c.y + sgn * 1.1, GH2 - 0.35), (c.x, c.y - sgn * 0.35, c.z - 0.1), 520, 42)
 
 # ---------------------------------------------------------------- Concepts: pools of sun under the wells
 D_CON = travel(168.5, 68.0)
@@ -1575,10 +1747,12 @@ for nm, a, b, w in (("s", (-HX + SLIT, -HY + I), (HX - SLIT, -HY + I), (0, 1)),
 straight_cove("xl_cove_gallery_glass", (GX1 + 0.3, GY1 - 0.12), (GX0 - 0.3, GY1 - 0.12), (0, -1), 6.0)
 straight_cove("xl_cove_passage_s", (XO + 0.2, OPY[0] + I), (PX0 - 0.2, OPY[0] + I), (0, 1), 5.0)
 straight_cove("xl_cove_passage_n", (XO + 0.2, OPY[1] - I), (PX0 - 0.2, OPY[1] - I), (0, -1), 5.0)
+straight_cove("xl_cove_mezz", (GX1 + 0.3, GY0 + I), (MZX0 - 0.3, GY0 + I), (0, 1), 4.0)
+straight_cove("xl_cove_stair", (SX0, STAIR_Y[1] - 0.05), (MZX0 + 0.3, STAIR_Y[1] - 0.05), (0, -1), 3.0)
 # the courtyard at night: a warm uplight at the foot of each tree, so the garden behind the glass is a lit landscape, not
 # a black wall (the trees themselves are lit by the site; the bake keeps the light on the moss and the stones)
 for k, (tx, ty) in enumerate(TRUNKS):
-    bpy.ops.object.light_add(type="SPOT", location=(tx + 0.7, ty - 0.9, 0.15))
+    bpy.ops.object.light_add(type="SPOT", location=(tx + 0.55, ty - 0.55, 0.42))
     o = bpy.context.object
     o.name = f"xl_tree_{k}"
     o.data.energy = 420.0
@@ -1586,7 +1760,7 @@ for k, (tx, ty) in enumerate(TRUNKS):
     o.data.spot_size = math.radians(70)
     o.data.spot_blend = 0.8
     o.data.shadow_soft_size = 0.15
-    o.rotation_euler = (Vector((tx, ty, 6.0)) - Vector((tx + 0.7, ty - 0.9, 0.15))).to_track_quat("-Z", "Y").to_euler()
+    o.rotation_euler = (Vector((tx, ty, 6.0)) - Vector((tx + 0.55, ty - 0.55, 0.42))).to_track_quat("-Z", "Y").to_euler()
 
 LIGHT_STATE = {
     # material: (day colour, day strength, exhibition colour, exhibition strength)
@@ -1594,6 +1768,11 @@ LIGHT_STATE = {
     "crown_glow": ((1.0, 0.97, 0.92), 6.0, (1.0, 0.84, 0.64), 1.3),
     "crown_glow_end": ((1.0, 0.975, 0.95), 52.0, (1.0, 0.86, 0.68), 7.0),
     "slot_glow": ((1.0, 0.975, 0.94), 16.0, (1.0, 0.85, 0.66), 3.6),
+    "ante_glow_s": ((1.0, 0.97, 0.92), 7.0, (1.0, 0.84, 0.62), 1.2),
+    "ante_glow_n": ((1.0, 0.97, 0.92), 7.0, (1.0, 0.84, 0.62), 1.2),
+    "pond_glow_s": ((1.0, 0.78, 0.5), 0.15, (1.0, 0.74, 0.45), 9.0),
+    "pond_glow_n": ((1.0, 0.78, 0.5), 0.15, (1.0, 0.74, 0.45), 9.0),
+    **{f"uplight_{i}_{j}": ((1.0, 0.8, 0.55), 0.6, (1.0, 0.8, 0.55), 14.0) for i in range(4) for j in range(2)},
     "glow_sculpt_mat": ((0.16, 0.62, 0.60), 2.2, (0.16, 0.66, 0.64), 3.6),
     "glow_sculpt_warm_mat": ((1.0, 0.52, 0.22), 2.0, (1.0, 0.55, 0.25), 3.0),
 }
@@ -1648,7 +1827,7 @@ STATIONS = {
     "g1": st((-31.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g2": st((-43.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g3": st((-54.0, 2.5), (DC[0], DC[1], 2.0), 56, 0.45, "art"),
-    "d0": st((DC[0] + 5.2, DC[1] - 0.6), (DC[0], DC[1], SC_Z), 58, 0.25, "art"),
+    "d0": st((DC[0] + 5.2, DC[1] - 0.6), (DC[0], DC[1], SC_Z - 1.2), 58, 0.25, "art"),
     "d1": st((DC[0] + 0.5, DC[1] - 3.0), (DC[0] + 0.5, DC[1] - DR, 2.2), 58, 0.25, "art"),   # inside the drum, facing its works
     "c0": st((19.5, 3.0), (CX1, 3.0, 2.6), 56, 0.25, "vision"),
     "c1": st((32.0, -4.0), (32.0, CY0, 2.5), 56, 0.25, "vision"),
@@ -1749,7 +1928,7 @@ glows = [o for o in bpy.data.objects if o.name.startswith("glow")]
 meta = {"version": 4, "stations": {}, "frames": FRAMES, "lines": LINES, "depth_range": DEPTH_RANGE, "face_fov": FOV_FACE,
         "face": FACE, "sun_dir": list(sun_d), "units": "metres, z up, y north (Blender); three.js = (x, z, -y)",
         "rooms": {"pavilion": ["hero", "hc"], "architecture": seq, "art": gseq, "vision": ["c0", "c1", "c2"]},
-        "room_boxes": {"pavilion": [-HX, HX, -HY, HY, HZ], "architecture": [-AW, AW, AY0, AY1, AH], "art": [GX1, GX0, GY0, KY1, GH],
+        "room_boxes": {"pavilion": [-HX, HX, -HY, HY, HZ], "architecture": [-AW, AW, AY0, AY1, AH], "art": [GX1, GX0, GY0, KY1, GH2],
                        "vision": [CX0, CX1, CY0, CY1, CH]},
         "signs": {"architecture": [0, HY, PN[1] + 1.1], "art": [-HX, (PSY[0] + PSY[1]) / 2, PSH_W + 1.0], "vision": [HX, (PSY[0] + PSY[1]) / 2, PSH_E + 1.0]},
         "line_cams": {"c0": wp((0, -HY + 0.25, 0.16), (0, AY1, 0.0), 52), "c1": wp((0, -14.6, 0.9), (0, AY1, 2.6), 54)},

@@ -34,12 +34,23 @@ export class Walker {
   private eyeY = EYE;
   moving = false;
   baseVfov = 56;
+  /** the level the body stands on (1 January 2027): 0 the ground, 1 the mezzanine, its stair, the bridge and balcony */
+  lv = 0;
+  private foot() { return this.grid.floorAt(this.pos.x, this.pos.z, this.lv); }
+  /** may the body stand at (x, z) coming from where it is: the level it would be on there, or -1 */
+  private stepTo(x: number, z: number, r = RADIUS - 0.04) {
+    const L = this.grid.step(x, z, this.lv, this.foot(), r);
+    if (L >= 0) return L;
+    // easing out of a tight spot: allowed on the same level if it gives more room than here
+    return this.grid.clearance(x, z, this.lv) > 0 && this.grid.clearance(x, z, this.lv) >= this.grid.clearance(this.pos.x, this.pos.z, this.lv) && !Number.isNaN(this.grid.h(x, z, this.lv)) ? this.lv : -1;
+  }
 
   constructor(private grid: Grid) {}
 
-  place(x: number, z: number, f: Facing) {
+  place(x: number, z: number, f: Facing, lv = 0) {
     this.stop();
-    this.pos.set(x, this.grid.floorAt(x, z) + EYE, z);
+    this.lv = lv < this.grid.levels ? lv : 0;
+    this.pos.set(x, this.grid.floorAt(x, z, this.lv) + EYE, z);
     this.eyeY = this.pos.y;
     this.view.yaw = this.viewT.yaw = f.yaw; this.view.pitch = this.viewT.pitch = f.pitch;
     if (f.vfov) this.view.vfov = this.viewT.vfov = f.vfov;
@@ -49,20 +60,26 @@ export class Walker {
 
   /** moved along a route (the scroll tour): the body is set on the route, the gaze eased toward f; never into a wall */
   tracking = false;
-  track(x: number, z: number, f?: Facing) {
+  track(x: number, z: number, f?: Facing, lv?: number) {
     this.path = null; this.face = undefined; this.onArrive = undefined;
     this.tracking = true;
-    if (this.grid.clearance(x, z) >= RADIUS - 0.05 || this.grid.clearance(x, z) >= this.grid.clearance(this.pos.x, this.pos.z)) { this.pos.x = x; this.pos.z = z; }
+    // on the route, the route's own level (above the gallery's floor the mezzanine and the floor below share x and z);
+    // a point where that level has no room is skipped
+    let L = -1;
+    if (lv !== undefined && lv < this.grid.levels && !Number.isNaN(this.grid.h(x, z, lv)) && this.grid.clearance(x, z, lv) >= RADIUS - 0.12) L = lv;
+    else if (lv === undefined) L = this.stepTo(x, z, RADIUS - 0.05);
+    if (L >= 0) { this.pos.x = x; this.pos.z = z; this.lv = L; }
     if (f && !this.dragging) { this.viewT.yaw = this.view.yaw + wrap(f.yaw - this.view.yaw); this.viewT.pitch = f.pitch; if (f.vfov) this.viewT.vfov = f.vfov; }
   }
 
   get walking() { return !!this.path; }
 
   /** walk to a floor point around whatever is in the way; false if it cannot be reached */
-  goTo(x: number, z: number, opts: { face?: Facing; onArrive?: () => void; cruise?: number } = {}) {
-    const goal = this.grid.nearestFree(x, z, RADIUS + 0.02, 2.5);
+  goTo(x: number, z: number, opts: { face?: Facing; onArrive?: () => void; cruise?: number; lv?: number } = {}) {
+    const lv = opts.lv ?? this.lv;
+    const goal = this.grid.nearestFree(x, z, RADIUS + 0.02, 2.5, lv);
     if (!goal) return false;
-    const p = this.grid.path(this.pos.x, this.pos.z, goal.x, goal.z, RADIUS + 0.02);
+    const p = this.grid.path(this.pos.x, this.pos.z, goal.x, goal.z, RADIUS + 0.02, this.lv, lv);
     if (!p || p.length < 2) {
       if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.05 && opts.face) { this.face = opts.face; this.faceNow(opts.face); opts.onArrive?.(); return true; }
       return false;
@@ -132,7 +149,7 @@ export class Walker {
       const step = Math.min(rem, Math.max(this.speed, 0.04) * dt);
       if (dir.lengthSq() > 1e-8) {
         dir.normalize();
-        const can = (x: number, z: number) => this.grid.clearance(x, z) >= RADIUS - 0.04 || this.grid.clearance(x, z) >= this.grid.clearance(this.pos.x, this.pos.z);
+        const can = (x: number, z: number) => this.stepTo(x, z) >= 0;
         let nx = this.pos.x + dir.x * step, nz = this.pos.z + dir.y * step;
         if (!can(nx, nz)) {
           // the look-ahead cut a corner: head for the path's next corner itself, and failing that slide along the edge
@@ -145,7 +162,7 @@ export class Walker {
             else { nx = this.pos.x; nz = this.pos.z; }
           }
         }
-        if (nx !== this.pos.x || nz !== this.pos.z) { this.pos.x = nx; this.pos.z = nz; moved = true; }
+        if (nx !== this.pos.x || nz !== this.pos.z) { const L = this.stepTo(nx, nz); if (L >= 0) this.lv = L; this.pos.x = nx; this.pos.z = nz; moved = true; }
       }
       // advance along the path's corners as they are passed
       const p = this.path;
@@ -184,7 +201,7 @@ export class Walker {
       moved = this.slide(this.vel.x * dt, this.vel.y * dt);
     }
     // the floor under the feet (stepping stones, the garden's moss), followed softly
-    const fy = this.grid.floorAt(this.pos.x, this.pos.z) + EYE;
+    const fy = this.foot() + EYE;
     this.eyeY += (fy - this.eyeY) * (1 - Math.exp(-dt * 8));
     this.pos.y = this.eyeY;
     this.moving = moved || !!this.path;
@@ -193,26 +210,39 @@ export class Walker {
 
   /** move by (dx, dz), sliding along walls rather than stopping at them */
   private slide(dx: number, dz: number) {
-    const g = this.grid, r = RADIUS;
     const x = this.pos.x, z = this.pos.z;
-    if (g.clearance(x + dx, z + dz) >= r) { this.pos.x += dx; this.pos.z += dz; return true; }
-    if (g.clearance(x + dx, z) >= r) { this.pos.x += dx; this.vel.y *= 0.3; return true; }
-    if (g.clearance(x, z + dz) >= r) { this.pos.z += dz; this.vel.x *= 0.3; return true; }
+    let L = this.stepTo(x + dx, z + dz, RADIUS);
+    if (L >= 0) { this.pos.x += dx; this.pos.z += dz; this.lv = L; return true; }
+    L = this.stepTo(x + dx, z, RADIUS);
+    if (L >= 0) { this.pos.x += dx; this.vel.y *= 0.3; this.lv = L; return true; }
+    L = this.stepTo(x, z + dz, RADIUS);
+    if (L >= 0) { this.pos.z += dz; this.vel.x *= 0.3; this.lv = L; return true; }
     this.vel.multiplyScalar(0.2);
     return false;
   }
 
-  /** where a ray from the eye meets the floor before it meets a wall (null if nowhere within reach) */
-  pick(ray: THREE.Ray, maxD = 70) {
+  /** where a ray from the eye meets a floor (of either level) before it meets a wall (null if nowhere within reach); the
+   *  point carries its level. A floor is met only from above: looking up at the mezzanine's soffit picks nothing there */
+  pick(ray: THREE.Ray, maxD = 70): (THREE.Vector3 & { lv: number }) | null {
     const p = new THREE.Vector3();
-    let last: THREE.Vector3 | null = null;
+    const mk = (x: number, y: number, z: number, lv: number) => Object.assign(new THREE.Vector3(x, y, z), { lv });
+    let last: (THREE.Vector3 & { lv: number }) | null = null;
+    const above = [true, false];
     for (let d = 0.3; d < maxD; d += 0.08) {
       ray.at(d, p);
-      const floor = this.grid.floorAt(p.x, p.z);
+      for (let L = this.grid.levels - 1; L >= 0; L--) {
+        const hh = this.grid.h(p.x, p.z, L);
+        if (Number.isNaN(hh)) { above[L] = L === 0; continue; }
+        const floor = this.grid.floorAt(p.x, p.z, L);
+        if (above[L] && p.y <= floor + 0.02) {
+          const c = this.grid.clearance(p.x, p.z, L);
+          return c > 0 ? mk(p.x, floor, p.z, L) : last;
+        }
+        above[L] = p.y > floor + 0.02;
+        if (this.grid.clearance(p.x, p.z, L) > RADIUS && p.y > floor && p.y < floor + 2.4) last = mk(p.x, floor, p.z, L);
+      }
       const c = this.grid.clearance(p.x, p.z);
-      if (p.y <= floor + 0.02) return c > 0 ? new THREE.Vector3(p.x, floor, p.z) : last;
       if (c === 0 && p.y < 2.4 && this.grid.floor(p.x, p.z) === 0 && !this.overFloor(p.x, p.z)) return last;   // a wall
-      if (c > RADIUS) last = new THREE.Vector3(p.x, floor, p.z);
     }
     return null;
   }
@@ -230,11 +260,16 @@ export class Walker {
         const d = d0 + dd;
         if (d < 1.0) continue;
         const p = centre.clone().addScaledVector(n, d).addScaledVector(side, lat);
-        if (this.grid.clearance(p.x, p.z) >= RADIUS + 0.05) {
-          const eye = this.grid.floorAt(p.x, p.z) + EYE;
+        // the level from which the work is seen: a floor below it by eye height or so (the mezzanine's works from the
+        // mezzanine, the portrait above it from the mezzanine too)
+        for (let L = this.grid.levels - 1; L >= 0; L--) {
+          const hh = this.grid.h(p.x, p.z, L);
+          if (Number.isNaN(hh) || centre.y - hh < -0.2 || centre.y - hh > 4.2) continue;
+          if (this.grid.clearance(p.x, p.z, L) < RADIUS + 0.05) continue;
+          const eye = this.grid.floorAt(p.x, p.z, L) + EYE;
           const look = centre.clone().sub(new THREE.Vector3(p.x, eye, p.z));
           const a = anglesOf(look);
-          return { x: p.x, z: p.z, face: { yaw: a.yaw, pitch: THREE.MathUtils.clamp(a.pitch, -0.35, 0.42) } };
+          return { x: p.x, z: p.z, lv: L, face: { yaw: a.yaw, pitch: THREE.MathUtils.clamp(a.pitch, -0.35, 0.42) } };
         }
       }
     }

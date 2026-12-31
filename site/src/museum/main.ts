@@ -27,6 +27,7 @@ import { World, U as WU, type WorldDef } from './world';
 import { Walker, RADIUS, anglesOf, dirOf } from './nav';
 import { Tour, type TourStop } from './tour';
 import { Synaptic, SYNAPTIC } from './synaptic';
+import { Entrance } from './entrance';
 import { Plaques, type PlaqueText } from './plaques';
 import { Dust } from './dust';
 import { Beams, type BeamDef } from './beams';
@@ -172,10 +173,19 @@ let walker!: Walker;
 let busy = false;                           // a work is opening or closing
 let sculpture: Synaptic | undefined;
 let plaques: Plaques | undefined;
+let entrance: Entrance | undefined;
+const BIO_ID = 'biography-plaque';
+// (1 January 2027) the Javits Center model on its plinth in the Architecture Gallery: chosen through its volume, it brings
+// the visitor to it; chosen again, it opens the Javits project (its plinth at Blender (0, 29), 0.86 m high)
+const MODEL_ID = 'model-javits';
+const MODEL = { c: [0.0, 29.0, 0.86], half: [0.78, 1.3, 0.16] };
+const modelProxy = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false }));
+{ const c = b2t([MODEL.c[0], MODEL.c[1], MODEL.c[2] + MODEL.half[2]]); modelProxy.position.copy(c); modelProxy.scale.set(MODEL.half[0] * 2, MODEL.half[2] * 2 + 0.1, MODEL.half[1] * 2); modelProxy.updateMatrixWorld(true); }
+const modelCorners = () => { const out: THREE.Vector3[] = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [0, 1]) out.push(b2t([MODEL.c[0] + sx * MODEL.half[0], MODEL.c[1] + sy * MODEL.half[1], MODEL.c[2] + sz * MODEL.half[2] * 2])); return out; };
 const AIR_ID = 'installation-synaptic';
 // the sculpture's centre (Blender coordinates): the middle of the dark chamber, 3.3 m up (tools/museum/museum4.py DC, SC_Z)
-const SC = { x: -75.0, y: 2.5, z: 3.3 };
-const SC_HALF = [2.0, 2.0, 2.2];
+const SC = { x: -75.0, y: 2.5, z: 5.0 };                  // (1 January 2027) it rises with the 11 m chamber
+const SC_HALF = [2.45, 2.45, 3.4];                        // its extent, monumental since 1 January 2027
 let content: Content;
 let exhibits: Exhibits;
 let pictures: Pictures;
@@ -273,7 +283,7 @@ function placePose(r: Room) {
   if (r === 'art') return at('g0');
   if (r === 'vision') return at('c0');
   // SYNAPTIC CONVERGENCE: just inside the chamber, facing the sculpture
-  if (r === 'installation') { const p = b2t([SC.x + 6.2, SC.y + 0.4, 1.6]), t = b2t([SC.x, SC.y, SC.z]); return { x: p.x, z: p.z, face: anglesOf(t.clone().sub(p)) }; }
+  if (r === 'installation') { const p = b2t([SC.x + 6.6, SC.y + 0.4, 1.6]), t = b2t([SC.x, SC.y, SC.z - 0.6]); return { x: p.x, z: p.z, face: anglesOf(t.clone().sub(p)) }; }
   return at('hero');
 }
 /** go to a place: a continuous walk from wherever the visitor stands, around everything in the way */
@@ -313,7 +323,7 @@ document.body.appendChild(fadeEl);
 let jumping = false;
 const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 const GROUP: Record<string, string> = { pavilion: 'pavilion', architecture: 'architecture', art: 'gallery', vision: 'vision', installation: 'drum' };
-async function fadeJump(x: number, z: number, face: { yaw: number; pitch: number; vfov?: number }) {
+async function fadeJump(x: number, z: number, face: { yaw: number; pitch: number; vfov?: number }, lv = 0) {
   if (jumping) return;
   jumping = true;
   leaveTour();
@@ -322,7 +332,7 @@ async function fadeJump(x: number, z: number, face: { yaw: number; pitch: number
   fadeEl.classList.add('on');
   world.focus(world.roomAt(x, z) || 'pavilion');             // the destination's full light map starts loading now
   await sleep(360);
-  walker.place(x, z, { yaw: face.yaw, pitch: face.pitch, vfov: face.vfov ?? 56 });
+  walker.place(x, z, { yaw: face.yaw, pitch: face.pitch, vfov: face.vfov ?? 56 }, lv);
   walker.baseVfov = 56;
   const r = world.roomAt(x, z);
   if (r) { exposureEV = targetEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; setPlace(placeOf(r)); }
@@ -395,7 +405,7 @@ function placeOverlays() {
     const show = HUD && !project && phase === 'museum' && (hoverId === id || (focusId === id && (!hoverId || hoverId === id))) && !(walker.walking && focusId !== id);
     if (!show) { el.classList.remove('on'); continue; }
     // beside the frame, on whichever side has room; never over the work
-    const corners = id === AIR_ID ? airCorners() : pictures.items.get(id)!.def.outer.map((c) => b2t(c));
+    const corners = id === AIR_ID ? airCorners() : id === MODEL_ID ? modelCorners() : pictures.items.get(id)!.def.outer.map((c) => b2t(c));
     const o = corners.map((c) => v3.copy(c).project(camera).clone());
     if (o.some((p) => p.z > 1)) { el.classList.remove('on'); continue; }
     const xs = o.map((p) => (p.x * 0.5 + 0.5) * W), ys = o.map((p) => (0.5 - p.y * 0.5) * H);
@@ -432,6 +442,9 @@ const ray = new THREE.Raycaster();
 /** the work under the pointer, if it is the nearest thing there (not seen through a wall) */
 function frameAt(x: number, y: number) {
   ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
+  // (1 January 2027) the biography plaque at the entrance
+  if (entrance) { const ph = ray.intersectObject(entrance.plaque, false)[0]; if (ph && ph.distance < 22) return BIO_ID; }
+  { const mh = ray.intersectObject(modelProxy, false)[0]; if (mh && mh.distance < 26 && here0 === 'architecture') return MODEL_ID; }
   const hit = ray.intersectObjects([...pictures.items.values()].map((it) => it.mesh))[0];
   if (!hit || hit.distance > 32) {
     // the suspended installation: chosen through the volume it occupies
@@ -456,6 +469,9 @@ function sightClear(a: THREE.Vector3, b: THREE.Vector3) {
     // the grid knows where things stand, not how tall they are: between 1.15 and 2.4 m only walls and glass remain
     // (tables, benches and plinths stay below; a line of sight from the eye to a hung work is above them)
     if (p.y > 1.15 && p.y < 2.4 && world.grid.clearance(p.x, p.z) === 0 && world.grid.floor(p.x, p.z) === 0) return false;
+    // (1 January 2027) the upper level's slab, stair and bridge deck: solid from their soffit to their floor
+    const hu = world.grid.h(p.x, p.z, 1);
+    if (!Number.isNaN(hu) && p.y > hu - 0.42 && p.y < hu + 0.02) return false;
   }
   return true;
 }
@@ -475,6 +491,7 @@ let wheelT = 0;
 let tour: Tour | undefined, touring = false, tourS = 0, tourT = 0;
 let tourHold: number | undefined, tourHoldAcc = 0;          // the stop the body rests at, and the scroll since arriving
 let tourJoin: THREE.Vector3 | undefined;
+let tourJoinS = 0;                       // the route point being joined (held until the visitor is on it)
 function leaveTour() { if (touring) { touring = false; walker.tracking = false; tourJoin = undefined; tourHold = undefined; } lookOff.yaw = lookOff.pitch = 0; }
 // (1 January 2027) the visitor's own look while on the scroll route: added to the route's gaze, so dragging turns the view
 // anywhere on screen at any time (the route used to take the gaze back every frame, so a drag did nothing after a scroll)
@@ -494,9 +511,9 @@ function routeScroll(dy: number) {
   if (!tour?.ready) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
   if (!touring) {
     // join the route at its nearest point in plain sight; the first moments glide onto it
-    const n = tour.nearest(walker.pos.x, walker.pos.z, walker.view.yaw);
+    const n = tour.nearest(walker.pos.x, walker.pos.z, walker.view.yaw, walker.lv);
     if (!n) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
-    touring = true; tourS = tourT = n.s; tourJoin = walker.pos.clone();
+    touring = true; tourS = tourT = tourJoinS = n.s; tourJoin = walker.pos.clone();
     walker.stop();
   }
   wheelT = now;
@@ -521,12 +538,15 @@ function stepAlong(d: number) {
   let best: { x: number; z: number } | null = null;
   const base = walker.walking ? null : walker.pos;
   const from = base ?? walker.pos;
+  let lv = walker.lv, y = world.grid.floorAt(from.x, from.z, lv);
   for (let k = 1; k <= 8; k++) {
     const p = from.clone().addScaledVector(fw, (d * k) / 8);
-    if (world.grid.clearance(p.x, p.z) < RADIUS + 0.02) break;
+    const L = world.grid.step(p.x, p.z, lv, y, RADIUS + 0.02);
+    if (L < 0) break;
+    lv = L; y = world.grid.floorAt(p.x, p.z, lv);
     best = { x: p.x, z: p.z };
   }
-  if (best) walker.goTo(best.x, best.z, { cruise: 2.4, face: d < 0 ? { yaw: walker.view.yaw, pitch: walker.view.pitch } : undefined });
+  if (best) walker.goTo(best.x, best.z, { cruise: 2.4, lv, face: d < 0 ? { yaw: walker.view.yaw, pitch: walker.view.pitch } : undefined });
 }
 
 // drag to look around (mouse, pen, touch); a tap or click walks or chooses a work; a quick vertical swipe steps
@@ -591,7 +611,8 @@ canvas.addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) 
 addEventListener('keydown', (e) => {
   if ((e.target as Element | null)?.closest?.('input,textarea')) return;
   if (e.key === 'Escape') {
-    if (sheetOpen) closeSheet(); else if (project) closeProject(); else if (focusId) { focusId = undefined; walker.viewT.pitch = 0; walker.viewT.vfov = walker.baseVfov; }
+    if (readingOpen) closeReading();
+    else if (sheetOpen) closeSheet(); else if (project) closeProject(); else if (focusId) { focusId = undefined; walker.viewT.pitch = 0; walker.viewT.vfov = walker.baseVfov; }
     return;
   }
   if (sheetOpen || phase !== 'museum') return;
@@ -612,7 +633,7 @@ addEventListener('pointermove', (e) => {
   if (phase !== 'museum' || project || drag || e.pointerType === 'touch') return;
   const id = frameAt(e.clientX, e.clientY);
   if (id !== hoverId) {
-    const was = hoverId ? pictures.items.get(hoverId) : undefined;
+    const was = hoverId && hoverId !== BIO_ID ? pictures.items.get(hoverId) : undefined;
     if (was && hoverId !== focusId) was.target = 0;
     hoverId = id;
     const now = id ? pictures.items.get(id) : undefined;
@@ -621,19 +642,58 @@ addEventListener('pointermove', (e) => {
   canvas.style.cursor = id ? 'pointer' : 'crosshair';
 });
 /** a click or tap: on a work, stand before it (and on the work already before you, open it); elsewhere, walk there */
+// the biography in a larger reading view (1 January 2027): the plaque's text, set as on the stone, at a size to read
+let readingOpen = false;
+const readingEl = document.createElement('div');
+readingEl.id = 'reading';
+readingEl.hidden = true;
+readingEl.setAttribute('role', 'dialog');
+readingEl.setAttribute('aria-modal', 'true');
+readingEl.setAttribute('aria-labelledby', 'reading-title');
+document.body.appendChild(readingEl);
+function openReading() {
+  if (!content?.about) return;
+  readingEl.innerHTML = `<div class="r-stone"><button class="r-close" type="button" aria-label="Close">Close</button>
+    <h2 id="reading-title">${esc(content.about.title)}</h2>${content.about.body.map((b) => `<p>${esc(b)}</p>`).join('')}</div>`;
+  (readingEl.querySelector('.r-close') as HTMLButtonElement).onclick = closeReading;
+  readingEl.onclick = (e) => { if (e.target === readingEl) closeReading(); };
+  readingEl.hidden = false;
+  readingOpen = true;
+  requestAnimationFrame(() => readingEl.classList.add('on'));
+  (readingEl.querySelector('.r-close') as HTMLButtonElement).focus({ preventScroll: true });
+}
+function closeReading() {
+  readingEl.classList.remove('on');
+  readingOpen = false;
+  setTimeout(() => { if (!readingOpen) readingEl.hidden = true; }, 500);
+}
 function select(x: number, y: number) {
-  if (phase !== 'museum' || project) return;
+  if (phase !== 'museum' || project || readingOpen) return;
   leaveTour();
   const id = frameAt(x, y);
   if (id === AIR_ID) { focusAir(); return; }
+  if (id === BIO_ID) { openReading(); return; }
+  if (id === MODEL_ID) {
+    const jav = content.projects.find((q) => q.id === 'javits');
+    if (focusId === MODEL_ID && !walker.walking && jav) { openItem(jav.frame); return; }
+    { const f = focusId ? pictures.items.get(focusId) : undefined; if (f) f.target = 0; }
+    focusId = MODEL_ID;
+    const c = b2t(MODEL.c), st = b2t([MODEL.c[0] + 1.7, MODEL.c[1] - 2.9, 0]);
+    const a = anglesOf(c.clone().sub(new THREE.Vector3(st.x, 1.65, st.z)));
+    walker.goTo(st.x, st.z, { lv: 0, face: { yaw: a.yaw, pitch: THREE.MathUtils.clamp(a.pitch, -0.45, 0.1), vfov: 56 } });
+    return;
+  }
   if (id) { if (id === focusId && !walker.walking) openItem(id); else focusFrame(id); return; }
   ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
-  const p = walker.pick(ray.ray);
+  // (1 January 2027) the first solid surface along the ray bounds the search for a floor (a wall above head height, the
+  // mezzanine's soffit seen from below); glass lets it through, to the garden beyond the gallery's glazing
+  const hit = world.raycastSolid(ray.ray);
+  const p = walker.pick(ray.ray, hit ? hit.distance + 0.3 : 70);
   if (p) {
     if (focusId) { const f = pictures.items.get(focusId); if (f) f.target = 0; focusId = undefined; }
     walker.baseVfov = 56;
     walker.viewT.vfov = 56;
-    walker.goTo(p.x, p.z);
+    walker.goTo(p.x, p.z, { lv: p.lv });
     marker(p);
   }
 }
@@ -661,10 +721,17 @@ function focusAir() {
   { const f = focusId ? pictures.items.get(focusId) : undefined; if (f) f.target = 0; }
   focusId = AIR_ID;
   const c = b2t([SC.x, SC.y, SC.z]);
+  if (walker.lv === 1 && world.roomAt(walker.pos.x, walker.pos.z) === 'drum') {
+    // on the balcony: turn to it, where one stands
+    const a = anglesOf(c.clone().sub(walker.pos));
+    walker.viewT.yaw = walker.view.yaw + Math.atan2(Math.sin(a.yaw - walker.view.yaw), Math.cos(a.yaw - walker.view.yaw));
+    walker.viewT.pitch = THREE.MathUtils.clamp(a.pitch, -0.6, 0.5);
+    return;
+  }
   const from = Math.atan2(walker.pos.z - c.z, walker.pos.x - c.x);
   const p = new THREE.Vector3(c.x + 4.9 * Math.cos(from), 1.65, c.z + 4.9 * Math.sin(from));
   const a = anglesOf(c.clone().sub(p));
-  walker.goTo(p.x, p.z, { face: { yaw: a.yaw, pitch: THREE.MathUtils.clamp(a.pitch, -0.2, 0.5), vfov: 62 } });
+  walker.goTo(p.x, p.z, { lv: 0, face: { yaw: a.yaw, pitch: THREE.MathUtils.clamp(a.pitch, -0.2, 0.6), vfov: 62 } });
 }
 /** bring a work into focus: walk to stand before it at eye level, far enough for the whole frame to fill the view */
 function focusFrame(id: string): Promise<void> {
@@ -684,9 +751,9 @@ function focusFrame(id: string): Promise<void> {
   if (W / H < 1) st.face.pitch -= 0.07;              // and sits a little high, the label beneath it
   // far away (another room, or more than about 28 m): the view fades to the work instead of a long walk
   const far = Math.hypot(st.x - walker.pos.x, st.z - walker.pos.z) > 28 || world.roomAt(st.x, st.z) !== world.roomAt(walker.pos.x, walker.pos.z);
-  if (far) return fadeJump(st.x, st.z, { ...st.face, vfov: 56 });
+  if (far) return fadeJump(st.x, st.z, { ...st.face, vfov: 56 }, st.lv);
   return new Promise<void>((res) => {
-    const ok = walker.goTo(st.x, st.z, { face: { ...st.face, vfov: 56 }, onArrive: () => res() });
+    const ok = walker.goTo(st.x, st.z, { lv: st.lv, face: { ...st.face, vfov: 56 }, onArrive: () => res() });
     if (!ok) { walker.viewT.yaw = walker.view.yaw + wrap(st.face.yaw - walker.view.yaw); walker.viewT.pitch = st.face.pitch; res(); }
   });
 }
@@ -876,7 +943,7 @@ async function openItemInner(id: string) {
   await focusFrame(id);
   if (busy || project) return;
   busy = true;
-  if (hoverId) { pictures.items.get(hoverId)!.target = 0; hoverId = undefined; }
+  if (hoverId) { const hv = pictures.items.get(hoverId); if (hv) hv.target = 0; hoverId = undefined; }
   sfx('open');
   const key = item.kind === 'project' ? item.p.id : item.kind === 'art' ? item.a.id : item.kind === 'house' ? item.h.id : id;
   history.pushState({ item: key }, '', `#works-${key}`);
@@ -1382,12 +1449,17 @@ function tourStep(dt: number) {
   if (tourHold === undefined) { const st = T.stopNear(tourS, 0.12); if (st && Math.abs(tourT - st.stop.s) < 0.15) { tourHold = st.stop.s; tourHoldAcc = 0; } }
   const diff = tourT - tourS;
   const v = THREE.MathUtils.clamp(diff * 2.6, -5.5, 5.5);          // m/s, eased: no jolt at the start or the end (1 January 2027: quicker)
-  tourS += v * dt;
-  let p = T.at(tourS);
-  if (tourJoin) {                                                  // gliding from where the visitor stood onto the route
-    const k = Math.min(1, Math.abs(tourS - tourT) < 0.05 ? 1 : (walker.pos.distanceTo(new THREE.Vector3(p.x, walker.pos.y, p.y)) < 0.15 ? 1 : 0.12));
-    p = new THREE.Vector2(walker.pos.x + (p.x - walker.pos.x) * k, walker.pos.z + (p.y - walker.pos.z) * k);
+  let p: THREE.Vector2;
+  if (tourJoin) {
+    // gliding from where the visitor stood onto the route (1 January 2027): the route waits at the point being joined
+    // until the visitor is on it, so the glide never chases a point that has climbed a stair out of reach
+    tourS = tourJoinS;
+    const q = T.at(tourJoinS), d = Math.hypot(q.x - walker.pos.x, q.y - walker.pos.z), k = d < 0.15 ? 1 : 1 - Math.exp(-dt * 7);
+    p = new THREE.Vector2(walker.pos.x + (q.x - walker.pos.x) * k, walker.pos.z + (q.y - walker.pos.z) * k);
     if (k >= 1) tourJoin = undefined;
+  } else {
+    tourS += v * dt;
+    p = T.at(tourS);
   }
   const back = diff < -0.05;
   const near = T.stopNear(tourS, 3.2);
@@ -1407,7 +1479,7 @@ function tourStep(dt: number) {
   }
   // the visitor's own look rides on the route's gaze; while the body moves it drifts slowly back to the route's
   if (Math.abs(v) > 0.4) { const kd = Math.exp(-dt * 0.3); lookOff.yaw *= kd; lookOff.pitch *= kd; }
-  walker.track(p.x, p.y, { yaw: yaw + lookOff.yaw, pitch: THREE.MathUtils.clamp(pitch + lookOff.pitch, -PITCH, PITCH), vfov });
+  walker.track(p.x, p.y, { yaw: yaw + lookOff.yaw, pitch: THREE.MathUtils.clamp(pitch + lookOff.pitch, -PITCH, PITCH), vfov }, tourJoin ? undefined : T.lvAt(tourS));
 }
 const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -1419,13 +1491,18 @@ function tourStops(): TourStop[] {
     const f = fr(id); if (!f) return;
     const o = f.outer, fh = Math.abs(o[2][2] - o[1][2]), fw = b2t(o[0]).distanceTo(b2t(o[1]));
     const st = walker.standFor(b2t(f.centre), b2t(f.normal).sub(b2t([0, 0, 0])), fw, fh, W / H < 1 ? (W / H) * 0.72 : W / H);
-    if (st) out.push({ id, x: st.x, z: st.z, face: { ...st.face, vfov: 56 }, work: id });
+    if (st) out.push({ id, x: st.x, z: st.z, lv: st.lv, face: { ...st.face, vfov: 56 }, work: id });
   };
-  const view = (id: string, at: number[], look: number[], vfov = 56) => { const a = b2t([at[0], at[1], 1.65]), b = b2t(look); out.push({ id, x: a.x, z: a.z, face: { ...anglesOf(b.clone().sub(a)), vfov } }); };
+  const view = (id: string, at: number[], look: number[], vfov = 56, lv = 0) => {
+    const z0 = lv ? world.grid.floorAt(b2t([at[0], at[1], 0]).x, b2t([at[0], at[1], 0]).z, 1) : 0;
+    const a = b2t([at[0], at[1], z0 + 1.65]), b = b2t(look);
+    out.push({ id, x: a.x, z: a.z, lv, face: { ...anglesOf(b.clone().sub(a)), vfov } });
+  };
   const ids = (pre: string) => def.frames.filter((f) => f.id.startsWith(pre));
   const by = (pre: string, key: (f: { centre: number[] }) => number) => ids(pre).sort((a, b) => key(a) - key(b)).map((f) => f.id);
   // the atrium, then the Architecture hall: up its east wall, Javits at the end, down the west wall
   view('atrium', [0, -12], [0, 17, 6.4]);
+  view('biography', [11.6, 11.2], [14, 11.2, 1.7], 56);
   by('arch_e', (f) => f.centre[1]).forEach(atWork);
   atWork('arch_end');
   by('arch_w', (f) => -f.centre[1]).forEach(atWork);
@@ -1433,6 +1510,14 @@ function tourStops(): TourStop[] {
   view('atrium-w', [-4, 2.5], [-30, 2.5, 2.2]);
   atWork('art_x1');
   by('art_s', (f) => -f.centre[0]).forEach(atWork);
+  // (1 January 2027) up the stair to the mezzanine: its two works, the portrait face to face, then over the bridge to
+  // the balcony in the chamber, and back down to the antechamber
+  view('stair', [-38.6, 2.6], [-50, 5.4, 4.4], 60);
+  view('mezzanine', [-51.4, 1.0], [-20, 1.0, 3.0], 64, 1);
+  by('art_m', (f) => -f.centre[0]).forEach(atWork);
+  atWork('art_c');
+  view('bridge', [-60.5, 2.5], [-75, 2.5, 5.0], 62, 1);
+  view('balcony', [-70.2, 2.5], [-75, 2.5, 4.6], 64, 1);
   atWork('art_x2');
   // the antechamber, westward (its two walls in turn), then into the chamber and once round the sculpture
   for (const id of ['art_d1', 'art_d4', 'art_d2', 'art_d3']) atWork(id);
@@ -1442,7 +1527,11 @@ function tourStops(): TourStop[] {
     const x = SC.x + ORB * Math.cos(a), y = SC.y + ORB * Math.sin(a);
     view(`orbit-${k}`, [x, y], [SC.x, SC.y, SC.z + 0.15], 58);
   }
-  view('courtyard', [-38, 3.6], [-38, 14, 2.6], 60);
+  // out through the garden door, across the water to the olives, along the pond, and back in
+  view('garden-door', [-30.75, 5.2], [-30.75, 14, 1.8], 62);
+  view('garden-slab', [-30.75, 9.4], [-44, 13.4, 2.6], 64);
+  view('garden-platform', [-46.5, 8.6], [-20, 9.4, 1.0], 66);
+  view('garden-in', [-30.75, 5.0], [-30.75, -4, 1.8], 60);
   // through the atrium east to Concepts: round its walls, then beneath the installation
   view('atrium-e', [4, 2.5], [30, 2.5, 2.2]);
   by('con_s', (f) => f.centre[0]).forEach(atWork);
@@ -1499,10 +1588,14 @@ function frame() {
     // the room underfoot: the place, its sound, and the eye adapting to its light
     const r = world.roomAt(walker.pos.x, walker.pos.z);
     if (r) { setPlace(placeOf(r)); targetEV = (EXPOSURE[r] ?? targetEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? targetEV) * lightMix; world.focus(r); }
+    // (1 January 2027) the pond's reflections are drawn only while it can be seen: in the garden, or in the Art gallery
+    // (whose glass wall looks onto it)
+    world.reflect = r === 'court' || r === 'gallery';
     // a work stays in focus while the visitor stays with it; walking on (or turning away) lets it go, label and all
     if (focusId && !walker.walking) {
       let away = false;
       if (focusId === AIR_ID) away = r !== 'drum';
+      else if (focusId === MODEL_ID) { const c = b2t(MODEL.c); away = Math.hypot(walker.pos.x - c.x, walker.pos.z - c.z) > 7; }
       else {
         const f = pictures.items.get(focusId)?.def;
         if (f) { const c = b2t(f.centre); away = Math.hypot(walker.pos.x - c.x, walker.pos.z - c.z) > focusReach || v3.copy(c).project(camera).z > 1; }
@@ -1516,7 +1609,7 @@ function frame() {
     const was = lightMix;
     lightMix += (goal - lightMix) * (1 - Math.exp(-dt * 0.8));
     if (Math.abs(goal - lightMix) < 0.002) lightMix = goal;
-    if (lightMix !== was) { world.setMix(lightMix); plaques?.setMix(lightMix); }
+    if (lightMix !== was) { world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); }
     if (xHeld && lightMode === 0 && lightMix === 0) { world.dropExhibition(); xHeld = false; }
   }
   exposureEV += (targetEV - exposureEV) * (1 - Math.exp(-dt * 1.1));
@@ -1737,11 +1830,11 @@ const RESUME = 'museum-resume';
 function saveResume() {
   try {
     if (!walker) return;
-    sessionStorage.setItem(RESUME, JSON.stringify({ t: Date.now(), x: walker.pos.x, z: walker.pos.z, yaw: walker.view.yaw, pitch: walker.view.pitch,
+    sessionStorage.setItem(RESUME, JSON.stringify({ t: Date.now(), x: walker.pos.x, z: walker.pos.z, lv: walker.lv, yaw: walker.view.yaw, pitch: walker.view.pitch,
       mode: lightMode, hash: location.hash }));
   } catch { /* private mode: the reload starts at the atrium */ }
 }
-function takeResume(): { x: number; z: number; yaw: number; pitch: number; mode?: number; hash?: string } | undefined {
+function takeResume(): { x: number; z: number; lv?: number; yaw: number; pitch: number; mode?: number; hash?: string } | undefined {
   try {
     const r = JSON.parse(sessionStorage.getItem(RESUME) ?? 'null');
     sessionStorage.removeItem(RESUME);
@@ -1797,6 +1890,8 @@ async function boot() {
     fetch(BASE + exhibits.concepts.source).then((r) => r.json()).then((j) => (Array.isArray(j) ? j : j.items) as HouseItem[]).catch(() => []),
   ]);
   if (def.signs) SIGN_AT = def.signs;
+  // (1 January 2027) the inscriptions now sit just above the portals: each gallery's name hangs above its inscription
+  SIGN_AT = { ...SIGN_AT, architecture: [0, 17.0, 12.55], art: [-14.0, 3.0, 7.85], vision: [14.0, 3.0, 9.85] };
   if (def.line_cams) {
     const c0 = def.line_cams.c0;
     C0 = P(c0.loc, c0.target, c0.vfov, 0);
@@ -1844,6 +1939,15 @@ async function boot() {
       body: [SYNAPTIC.text],
     });
     world.scene.add(plaques.group);
+    // (1 January 2027) the entrance: the biography plaque on the atrium's east wall, on the right on the way to the
+    // Architecture Gallery; the inscriptions above the three galleries' entrances (atrium: walls at x = +-14, y = 17)
+    entrance = new Entrance(content.about, { centre: [14.0, 11.2, 1.62], normal: [-1, 0, 0], w: 2.2, h: 1.26 }, [
+      { text: 'Architecture gives physical form to the invisible relationships between human existence, space, and time.', at: [0, 17.0, 11.45], normal: [0, -1, 0], width: 10.0, cap: 0.2 },
+      { text: 'Art is not an explanation of reality, but an invitation to perceive what reality alone cannot reveal.', at: [-14.0, 3.0, 6.95], normal: [1, 0, 0], width: 7.4, cap: 0.16 },
+      { text: 'Every act of creation begins in the space between what is known and what the mind refuses to accept as impossible.', at: [14.0, 3.0, 8.95], normal: [-1, 0, 0], width: 7.4, cap: 0.16 },
+    ]);
+    entrance.setMix(lightMix);
+    world.scene.add(entrance.group);
   }
   {
     const el = document.createElement('p');
@@ -1853,10 +1957,16 @@ async function boot() {
     el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">${touch ? 'Swipe up to move around it · drag to look up and down' : 'Scroll to move around it · drag to look up and down'}</span>`;
     labelsEl.appendChild(el);
     labelEls.set(AIR_ID, el);
+    const mel = document.createElement('p');
+    mel.className = 'label';
+    mel.dataset.work = MODEL_ID;
+    mel.innerHTML = `<span class="l-kick">Model</span><b>Javits Center Expansion</b>New York · massing model, about 1:200<span class="l-desc">An interpretive model, made from the project's photographs. ${touch ? 'Tap again' : 'Select again'} to open the project.</span>`;
+    labelsEl.appendChild(mel);
+    labelEls.set(MODEL_ID, mel);
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); } return lightMix; } };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');
@@ -1907,7 +2017,7 @@ async function boot() {
   }
   if (!intro) {
     $('gate').classList.add('gone'); arrive(); if (!reduced) revealQuick();
-    if (resume) { walker.place(resume.x, resume.z, { yaw: resume.yaw, pitch: resume.pitch, vfov: walker.baseVfov }); if (resume.mode) setLightMode(1, true); }
+    if (resume) { walker.place(resume.x, resume.z, { yaw: resume.yaw, pitch: resume.pitch, vfov: walker.baseVfov }, resume.lv ?? 0); if (resume.mode) setLightMode(1, true); }
   }
 }
 

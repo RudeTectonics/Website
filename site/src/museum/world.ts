@@ -32,6 +32,7 @@ export interface WorldDef {
   luminous: { colour: number[]; strength: number };
   veg: { file: string; instances: { a: string; m: number[] }[] };
   grid: { file: string; cell: number; x0: number; y0: number; w: number; h: number };
+  grid_up?: { file: string; hmax: number };
 }
 
 // AgX (Blender's default view transform), with its "Medium High Contrast" look approximated by a gentle contrast
@@ -93,7 +94,9 @@ varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 // dithers the maps when it encodes them
 vec4 cubicW(float v){ vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v; vec4 s = n * n * n; float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
   return vec4(x, y, z, 6.0 - x - y - z) * (1.0 / 6.0); }
-vec3 bicubic(sampler2D t, vec2 uv){
+// the four reads take the gradients of the light-map coordinates themselves (textureGrad): computed coordinates jump at
+// texel borders, and with their own derivatives the GPU would pick a far mip level there and draw thin seams
+vec3 bicubic(sampler2D t, vec2 uv, vec2 gx, vec2 gy){
   vec2 ts = vec2(textureSize(t, 0)), its = 1.0 / ts;
   uv = uv * ts - 0.5;
   vec2 f = fract(uv); uv -= f;
@@ -101,16 +104,17 @@ vec3 bicubic(sampler2D t, vec2 uv){
   vec4 c = uv.xxyy + vec2(-0.5, 1.5).xyxy;
   vec4 sm = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
   vec4 o = (c + vec4(xc.yw, yc.yw) / sm) * its.xxyy;
-  vec3 s0 = texture2D(t, o.xz).rgb, s1 = texture2D(t, o.yz).rgb, s2 = texture2D(t, o.xw).rgb, s3 = texture2D(t, o.yw).rgb;
+  vec3 s0 = textureGrad(t, o.xz, gx, gy).rgb, s1 = textureGrad(t, o.yz, gx, gy).rgb, s2 = textureGrad(t, o.xw, gx, gy).rgb, s3 = textureGrad(t, o.yw, gx, gy).rgb;
   float sx = sm.x / (sm.x + sm.y), sy = sm.z / (sm.z + sm.w);
   return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy);
 }
 void main(){
+  vec2 gx = dFdx(vUv), gy = dFdy(vUv);                    // before any discard: derivatives need the whole quad
   if (uMirror > 0.5 && vW.y < -0.02) discard;
-  vec3 v = bicubic(lm, vUv);
+  vec3 v = bicubic(lm, vUv, gx, gy);
   vec3 r = uR0 * (exp2(max(v, 0.0) * uLogMax) - 1.0);
   if (uMix > 0.0) {
-    vec3 x = bicubic(lmx, vUv);
+    vec3 x = bicubic(lmx, vUv, gx, gy);
     r = r * mix(1.0, uDayK, uMix) + uR0 * (exp2(max(x, 0.0) * uLogMax) - 1.0) * uMix;
   }
   float dist = length(uCam - vW);
@@ -215,7 +219,7 @@ function waterMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
-uniform float uExposure, uMirror, uTime, uHasRefl, uMix; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam;
+uniform float uExposure, uMirror, uTime, uHasRefl, uMix; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam; uniform vec4 uBox;
 varying vec2 vUv; varying vec3 vW;
 void main(){
   vec3 V = normalize(uCam - vW);
@@ -225,10 +229,17 @@ void main(){
   vec3 Rd = reflect(-V, normalize(vec3(rip.x * 18.0, 1.0, rip.y * 18.0)));
   vec3 sky = mix(vec3(0.62, 0.66, 0.68), vec3(0.3, 0.45, 0.72), smoothstep(0.0, 0.7, Rd.y));
   vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + rip, 0.6).rgb : sky * 1.1;
-  vec3 r = vec3(0.012, 0.016, 0.015) + refl * max(F, 0.18) * mix(1.0, 0.05, uMix);
+  vec3 r = vec3(0.010, 0.013, 0.013) + refl * max(F, 0.2) * mix(1.0, 0.35, uMix);
+  // (1 January 2027) the pond's underwater light, in The Dark: a warm line under each long edge, glowing softly through
+  // the dark water, and the faintest warmth across it
+  if (uMix > 0.0 && uBox.y > uBox.x) {
+    float dz = min(abs(vW.z - uBox.z), abs(vW.z - uBox.w));
+    float inside = step(uBox.x, vW.x) * step(vW.x, uBox.y);
+    r += vec3(1.0, 0.7, 0.4) * uMix * inside * (exp(-dz / 0.22) * 0.55 + 0.025);
+  }
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
-    uniforms: { ...U },
+    uniforms: { ...U, uBox: { value: new THREE.Vector4(0, 0, 0, 0) } },
   });
 }
 
@@ -247,11 +258,12 @@ void main(){ vec3 r = uCol; gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1
  *  31 December 2026 (pre-launch): leaves let the sun through (a soft glow where a leaf stands against the light), every
  *  plant differs a little in tone (no two clumps alike), foliage darkens toward the ground (the contact shade a scan
  *  carries in its own lighting), and far planting takes on a trace of the air between */
-function patchPlant(m: THREE.MeshStandardMaterial) {
+function patchPlant(m: THREE.MeshStandardMaterial, uplight = false) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uExposure = U.uExposure; sh.uniforms.uMirror = U.uMirror; sh.uniforms.uTime = U.uTime; sh.uniforms.uCam = U.uCam;
     sh.uniforms.uMix = U.uMix;
-    sh.vertexShader = 'uniform float uTime;\nvarying vec3 vPW; varying float vTint;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */`
+    sh.uniforms.uUp = { value: uplight ? 1 : 0 };
+    sh.vertexShader = 'uniform float uTime;\nvarying vec3 vPW; varying float vTint; varying vec3 vBase;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */`
 #include <begin_vertex>
 {
   vec4 wp = modelMatrix * vec4(transformed, 1.0);
@@ -259,8 +271,10 @@ function patchPlant(m: THREE.MeshStandardMaterial) {
   wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
   vec3 o = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vTint = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+  vBase = o;
 #else
   vTint = 0.5;
+  vBase = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 #endif
   float h = max(0.0, transformed.y);
   float k = 0.012 * h * h / (1.0 + 0.08 * h * h);
@@ -270,18 +284,37 @@ function patchPlant(m: THREE.MeshStandardMaterial) {
   transformed.z += g * (k * 0.7 * cos(uTime * 0.9 + wp.x * 0.27) + 0.003 * h * cos(uTime * 3.1 + wp.y * 1.7));
   vPW = wp.xyz;
 }`);
-    sh.fragmentShader = 'uniform float uExposure, uMirror, uMix; uniform vec3 uCam; varying vec3 vPW; varying float vTint;\n' + AGX + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uExposure, uMirror, uMix, uUp; uniform vec3 uCam; varying vec3 vPW; varying float vTint; varying vec3 vBase;\n' + AGX + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
   diffuseColor.rgb *= mix(vec3(0.86, 0.9, 0.84), vec3(1.1, 1.06, 0.95), vTint);`)
+      // (1 January 2027) leaves are alpha-tested cards: in the texture's smaller mipmaps their alpha averages away and
+      // distant foliage thinned to bare branches. Alpha is raised with the mip level, so a crown keeps its density
+      .replace('#include <alphatest_fragment>', /* glsl */`
+#ifdef USE_MAP
+  {
+    vec2 ts = vec2(textureSize(map, 0));
+    vec2 ddx = dFdx(vMapUv * ts), ddy = dFdy(vMapUv * ts);
+    float lod = max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy))));
+    diffuseColor.a *= 1.0 + lod * 0.32;
+  }
+#endif
+#include <alphatest_fragment>`)
       .replace('#include <opaque_fragment>', /* glsl */`
 #if NUM_DIR_LIGHTS > 0
   {
     vec3 Vv = normalize(vViewPosition);
     float back = pow(clamp(-dot(Vv, directionalLights[0].direction), 0.0, 1.0), 3.0);   // the light behind the leaf
-    outgoingLight += diffuseColor.rgb * vec3(0.9, 1.0, 0.55) * directionalLights[0].color * back * 0.22;
+    outgoingLight += diffuseColor.rgb * mix(vec3(0.9, 1.0, 0.55), vec3(0.86, 0.9, 0.8), uUp) * directionalLights[0].color * back * 0.22;
   }
 #endif
   outgoingLight *= mix(0.62, 1.0, smoothstep(0.0, 0.9, vPW.y));
+  // (1 January 2027) The Dark: the discreet uplights at each olive's foot: a warm wash up the trunk and the crown's
+  // underside, falling off with height and with distance from the trunk
+  if (uUp > 0.5 && uMix > 0.0) {
+    float hh = max(0.0, vPW.y - vBase.y), rr = length(vPW.xz - vBase.xz);
+    float up = uMix * exp(-hh * 0.32) * exp(-rr * rr * 0.12);
+    outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * up * 2.4;
+  }
   {
     float d = length(vPW - uCam);
     vec3 air = mix(vec3(0.70, 0.74, 0.80), vec3(0.012, 0.016, 0.028), uMix);
@@ -296,17 +329,74 @@ function patchPlant(m: THREE.MeshStandardMaterial) {
 
 // ------------------------------------------------------------------------------------------------ the collision grid
 
+async function gridPixels(url: string) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = new OffscreenCanvas(bm.width, bm.height);
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(bm, 0, 0);
+  const d = g.getImageData(0, 0, bm.width, bm.height).data;
+  bm.close();
+  return d;
+}
+
+/**
+ * The collision grid. Since 1 January 2027 it has two levels on one lattice: the ground (level 0) and the upper level
+ * (level 1: the Art gallery's mezzanine, its stair, the bridge and the balcony in the installation chamber). Where the
+ * two meet (the stair's foot) both have floor at the same height, and a body passes from one to the other by keeping
+ * to the floor nearest its feet. Every query takes the level (0 by default).
+ */
 export class Grid {
   data!: Uint8ClampedArray;
+  up?: Uint8ClampedArray;
+  upMax = 7.6;
   constructor(readonly d: WorldDef['grid']) {}
-  async load(url: string) {
-    const r = await fetch(url);
-    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const c = new OffscreenCanvas(bm.width, bm.height);
-    const g = c.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(bm, 0, 0);
-    this.data = g.getImageData(0, 0, bm.width, bm.height).data;
-    bm.close();
+  async load(url: string, upUrl?: string, upMax?: number) {
+    const [a, b] = await Promise.all([gridPixels(url), upUrl ? gridPixels(upUrl).catch((e) => { console.warn('[grid] upper level', e); return undefined; }) : Promise.resolve(undefined)]);
+    this.data = a;
+    this.up = b;
+    if (upMax) this.upMax = upMax;
+  }
+  get levels() { return this.up ? 2 : 1; }
+  private L(lv: number) { return lv && this.up ? this.up : this.data; }
+  /** floor height of a level at the cell, NaN where that level has no floor */
+  h(x: number, z: number, lv = 0) {
+    const k = this.idx(x, z);
+    if (k < 0) return NaN;
+    if (lv) { const u = this.up; return u && u[k + 1] ? ((u[k + 1] - 1) / 254) * this.upMax : NaN; }
+    return this.data[k + 1] ? this.data[k + 1] / 255 - 0.3 : NaN;
+  }
+  /** the level a body with its feet at height y, on level lv, stands on at (x, z): its own if that has floor near its
+   *  feet there with room for radius r, else the other one; -1 if neither (a wall, an edge, a drop) */
+  step(x: number, z: number, lv: number, y: number, r: number) {
+    for (const L of lv ? [1, 0] : [0, 1]) {
+      if (L >= this.levels) continue;
+      const hh = this.h(x, z, L);
+      if (!Number.isNaN(hh) && Math.abs(hh - y) < 0.5 && this.clearance(x, z, L) >= r) return L;
+    }
+    return -1;
+  }
+  /** the level whose floor at (x, z) lies nearest height y (0 where neither has floor) */
+  levelNear(x: number, z: number, y: number) {
+    let best = 0, bd = Infinity;
+    for (let L = 0; L < this.levels; L++) { const hh = this.h(x, z, L); if (!Number.isNaN(hh) && Math.abs(hh - y) < bd) { bd = Math.abs(hh - y); best = L; } }
+    return best;
+  }
+  /** a straight walk from a (on level la) to b keeps r from every edge, climbing stairs from level to level as the floor
+   *  under the feet leads: the level it ends on, or -1 if it cannot be walked */
+  trace(ax: number, az: number, la: number, bx: number, bz: number, r: number) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / (this.d.cell * 0.7)));
+    let lv = la, y = this.floorAt(ax, az, la);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      const nl = this.step(x, z, lv, y, r);
+      if (nl < 0) return -1;
+      lv = nl;
+      const hh = this.h(x, z, lv);
+      if (!Number.isNaN(hh)) y = hh;
+    }
+    return lv;
   }
   /** index of the cell under a three.js point (x, -z are Blender x, y) */
   idx(x: number, z: number) {
@@ -314,7 +404,7 @@ export class Grid {
     if (i < 0 || j < 0 || i >= this.d.w || j >= this.d.h) return -1;
     return ((this.d.h - 1 - j) * this.d.w + i) * 4;
   }
-  clearance(x: number, z: number) { const k = this.idx(x, z); return k < 0 ? 0 : this.data[k] * 0.02; }
+  clearance(x: number, z: number, lv = 0) { const k = this.idx(x, z); return k < 0 ? 0 : this.L(lv)[k] * 0.02; }
   /** a round obstacle the bake does not know (the suspended sculpture): the clearance around it is cut to the distance to
    *  its edge, exactly as the distance transform would have made it */
   addObstacle(x: number, z: number, r: number) {
@@ -328,127 +418,171 @@ export class Grid {
     }
   }
   floor(x: number, z: number) { const k = this.idx(x, z); return k < 0 || !this.data[k + 1] ? 0 : this.data[k + 1] / 255 - 0.3; }
-  room(x: number, z: number) { const k = this.idx(x, z); return k < 0 ? 0 : this.data[k + 2]; }
+  room(x: number, z: number, lv = 0) { const k = this.idx(x, z); return k < 0 ? 0 : this.L(lv)[k + 2]; }
 
   /** smooth floor height (bilinear over the cells that are floor) */
-  floorAt(x: number, z: number) {
+  floorAt(x: number, z: number, lv = 0): number {
     const c = this.d.cell;
     let s = 0, n = 0;
     for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
-      const k = this.idx(x + dx * c, z + dz * c);
-      if (k >= 0 && this.data[k + 1]) { s += this.data[k + 1] / 255 - 0.3; n++; }
+      const hh = this.h(x + dx * c, z + dz * c, lv);
+      if (!Number.isNaN(hh)) { s += hh; n++; }
     }
-    return n ? s / n : 0;
+    if (n) return s / n;
+    return lv ? this.floorAt(x, z, 0) : 0;
   }
 
   /** a straight walk from a to b keeps at least r from every wall */
-  clear(ax: number, az: number, bx: number, bz: number, r: number) {
+  clear(ax: number, az: number, bx: number, bz: number, r: number, lv = 0) {
+    if (this.levels > 1) return this.trace(ax, az, lv, bx, bz, r) >= 0;
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / (this.d.cell * 0.7)));
     for (let k = 0; k <= n; k++) { const t = k / n; if (this.clearance(ax + (bx - ax) * t, az + (bz - az) * t) < r) return false; }
     return true;
   }
 
   /** the nearest point to (x, z) with clearance >= r, searching outward (null if none within maxR) */
-  nearestFree(x: number, z: number, r: number, maxR = 6) {
-    if (this.clearance(x, z) >= r) return { x, z };
+  nearestFree(x: number, z: number, r: number, maxR = 6, lv = 0) {
+    if (this.clearance(x, z, lv) >= r) return { x, z };
     const c = this.d.cell;
     for (let rad = c; rad <= maxR; rad += c) {
       const n = Math.max(8, Math.round((2 * Math.PI * rad) / c));
       let best: { x: number; z: number } | null = null, bd = 1e9;
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2, px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
-        if (this.clearance(px, pz) >= r) { const d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = { x: px, z: pz }; } }
+        if (this.clearance(px, pz, lv) >= r) { const d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = { x: px, z: pz }; } }
       }
       if (best) return best;
     }
     return null;
   }
 
-  /** A* on a 0.2 m lattice over the cells with clearance >= r, then pulled taut by line of sight */
+  /** A* on a 0.2 m lattice over the cells with clearance >= r (on both levels, a node per cell and level; a step may
+   *  change level where the floors meet), then pulled taut by line of sight */
   private comp?: { r: number; lab: Int32Array };
-  /** connected walkable areas of the lattice (for a body of radius r), labelled once */
+  private lat() {
+    const S = 2, c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S), N = W * H;
+    return { S, c, W, H, N };
+  }
+  private nodeXZ(n: number) { const { c, W, N } = this.lat(), m = n % N; return [this.d.x0 + (m % W) * c, -(this.d.y0 + Math.floor(m / W) * c)]; }
+  /** heights and clearances of every node, both levels (NaN height: no floor) */
+  private nodes?: { r: number; h: Float32Array; ok: Uint8Array };
+  private nodeData(r: number) {
+    if (this.nodes && Math.abs(this.nodes.r - r) < 1e-3) return this.nodes;
+    const { N } = this.lat(), lv = this.levels;
+    const h = new Float32Array(N * lv), ok = new Uint8Array(N * lv);
+    for (let L = 0; L < lv; L++) for (let m = 0; m < N; m++) {
+      const [x, z] = this.nodeXZ(m), hh = this.h(x, z, L);
+      h[L * N + m] = hh;
+      ok[L * N + m] = !Number.isNaN(hh) && this.clearance(x, z, L) >= r ? 1 : 0;
+    }
+    this.nodes = { r, h, ok };
+    return this.nodes;
+  }
+  /** neighbours of node n (cell and level) a body can step to: the 8 cells around on the same level, or on the other
+   *  level where its floor is within a step of this one */
+  private around(n: number, r: number, out: number[]) {
+    const { W, H, N } = this.lat(), { h, ok } = this.nodeData(r), lv = this.levels;
+    out.length = 0;
+    const m = n % N, L = (n - m) / N, x = m % W, y = (m - x) / W, h0 = h[n];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      const mm = yy * W + xx;
+      for (let L2 = 0; L2 < lv; L2++) {
+        if ((dx === 0 && dy === 0) && L2 === L) continue;
+        const k = L2 * N + mm;
+        if (ok[k] && Math.abs(h[k] - h0) < 0.4) out.push(k);
+      }
+    }
+    return out;
+  }
+  /** connected walkable areas (for a body of radius r), labelled once */
   private components(r: number) {
     if (this.comp && Math.abs(this.comp.r - r) < 1e-3) return this.comp.lab;
-    const S = 2, c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
-    const lab = new Int32Array(W * H).fill(-1), free = new Uint8Array(W * H);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) free[j * W + i] = this.clearance(this.d.x0 + i * c, -(this.d.y0 + j * c)) >= r ? 1 : 0;
-    const stack = new Int32Array(W * H);
+    const { N } = this.lat(), T = N * this.levels, { ok } = this.nodeData(r);
+    const lab = new Int32Array(T).fill(-1), stack = new Int32Array(T), nb: number[] = [];
     let next = 0;
-    for (let n0 = 0; n0 < W * H; n0++) {
-      if (!free[n0] || lab[n0] >= 0) continue;
+    for (let n0 = 0; n0 < T; n0++) {
+      if (!ok[n0] || lab[n0] >= 0) continue;
       let sp = 0; stack[sp++] = n0; lab[n0] = next;
       while (sp) {
-        const n = stack[--sp], x = n % W, y = (n - x) / W;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const xx = x + dx, yy = y + dy;
-          if ((dx || dy) && xx >= 0 && yy >= 0 && xx < W && yy < H) { const m = yy * W + xx; if (free[m] && lab[m] < 0) { lab[m] = next; stack[sp++] = m; } }
-        }
+        const n = stack[--sp];
+        for (const k of this.around(n, r, nb)) if (lab[k] < 0) { lab[k] = next; stack[sp++] = k; }
       }
       next++;
     }
     this.comp = { r, lab };
     return lab;
   }
+  private toNode(x: number, z: number, lv: number) {
+    const { c, W, H, N } = this.lat();
+    const i = Math.round((x - this.d.x0) / c), j = Math.round((-z - this.d.y0) / c);
+    return i < 0 || j < 0 || i >= W || j >= H ? -1 : lv * N + j * W + i;
+  }
   /** whether two points lie in the same walkable area (no glass, wall or garden bed between them, by any route) */
-  connected(ax: number, az: number, bx: number, bz: number, r: number) {
-    const S = 2, c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
-    const toN = (x: number, z: number) => { const i = Math.round((x - this.d.x0) / c), j = Math.round((-z - this.d.y0) / c); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
-    const lab = this.components(r), a = toN(ax, az), b = toN(bx, bz);
+  connected(ax: number, az: number, bx: number, bz: number, r: number, la = 0, lb = 0) {
+    const lab = this.components(r), a = this.toNode(ax, az, la), b = this.toNode(bx, bz, lb);
     return a >= 0 && b >= 0 && lab[a] >= 0 && lab[a] === lab[b];
   }
 
-  path(ax: number, az: number, bx: number, bz: number, r: number): THREE.Vector2[] | null {
-    const S = 2;                                   // lattice step in cells
-    const c = this.d.cell * S, W = Math.ceil(this.d.w / S), H = Math.ceil(this.d.h / S);
-    const toN = (x: number, z: number) => { const i = Math.round((x - this.d.x0) / c), j = Math.round((-z - this.d.y0) / c); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
-    const pos = (n: number) => [this.d.x0 + (n % W) * c, -(this.d.y0 + Math.floor(n / W) * c)];
-    const ok = (n: number) => { const [x, z] = pos(n); return this.clearance(x, z) >= r; };
-    let s = toN(ax, az), g = toN(bx, bz);
+  path(ax: number, az: number, bx: number, bz: number, r: number, la = 0, lb = 0): THREE.Vector2[] | null {
+    const { c, W, N } = this.lat();
+    if (la >= this.levels) la = 0;
+    if (lb >= this.levels) lb = 0;
+    const { ok, h } = this.nodeData(r);
+    let s = this.toNode(ax, az, la);
+    const g = this.toNode(bx, bz, lb);
     if (s < 0 || g < 0) return null;
-    if (!ok(g)) return null;
-    if (!ok(s)) {                                  // standing a little too close to something: start from the nearest free node
-      const f = this.nearestFree(ax, az, r, 1.5); if (!f) return null; s = toN(f.x, f.z);
+    if (!ok[g]) return null;
+    if (!ok[s]) {                                  // standing a little too close to something: start from the nearest free node
+      const f = this.nearestFree(ax, az, r, 1.5, la); if (!f) return null; s = this.toNode(f.x, f.z, la);
+      if (s < 0 || !ok[s]) return null;
     }
     { const lab = this.components(r); if (lab[s] < 0 || lab[s] !== lab[g]) return null; }   // unreachable: say so at once
-    const gs = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), closed = new Uint8Array(W * H);
+    const T = N * this.levels;
+    const gs = new Float32Array(T).fill(Infinity), from = new Int32Array(T).fill(-1), closed = new Uint8Array(T);
     const heap: [number, number][] = [];
     const push = (n: number, f: number) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const top = heap[0], end = heap.pop()!; if (heap.length) { heap[0] = end; let i = 0; for (;;) { const l = 2 * i + 1, rr = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    const gx = g % W, gy = Math.floor(g / W);
-    const hf = (n: number) => { const dx = Math.abs((n % W) - gx), dy = Math.abs(Math.floor(n / W) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * c; };
+    const gm = g % N, gx = gm % W, gy = Math.floor(gm / W);
+    const hf = (n: number) => { const m = n % N, dx = Math.abs((m % W) - gx), dy = Math.abs(Math.floor(m / W) - gy); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * c + Math.abs(h[n] - h[g]) * 0.5; };
     gs[s] = 0; push(s, hf(s));
-    const nb = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+    const nb: number[] = [];
     let found = false, iter = 0;
-    while (heap.length && iter++ < 250000) {
+    while (heap.length && iter++ < 400000) {
       const [, n] = pop();
       if (closed[n]) continue;
       closed[n] = 1;
       if (n === g) { found = true; break; }
-      const x = n % W, y = Math.floor(n / W);
-      for (const [dx, dy, w] of nb) {
-        const xx = x + dx, yy = y + dy;
-        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-        const m = yy * W + xx;
-        if (closed[m] || !ok(m)) continue;
+      const nm = n % N, nxl = nm % W, nyl = (nm - nxl) / W;
+      for (const m of this.around(n, r, nb)) {
+        if (closed[m]) continue;
+        const mm = m % N, mx = mm % W, my = (mm - mx) / W;
+        const w = (mx !== nxl && my !== nyl) ? 1.4142 : (mx !== nxl || my !== nyl ? 1 : 0.05);
         // a walk keeps to the middle of a doorway and away from walls: steps with less than a metre of room cost more
-        const [mx, mz] = pos(m), cl = this.clearance(mx, mz);
+        const [px, pz] = this.nodeXZ(m), cl = this.clearance(px, pz, m >= N ? 1 : 0);
         const ng = gs[n] + w * c * (1 + 2.5 * Math.max(0, (0.9 - cl) / 0.9));
         if (ng < gs[m]) { gs[m] = ng; from[m] = n; push(m, ng + hf(m)); }
       }
     }
     if (!found) return null;
-    const raw: THREE.Vector2[] = [];
-    for (let n = g; n >= 0; n = from[n]) { const [x, z] = pos(n); raw.push(new THREE.Vector2(x, z)); if (n === s) break; }
-    raw.reverse();
+    const raw: THREE.Vector2[] = [], rawL: number[] = [];
+    for (let n = g; n >= 0; n = from[n]) { const [x, z] = this.nodeXZ(n); raw.push(new THREE.Vector2(x, z)); rawL.push(n >= N ? 1 : 0); if (n === s) break; }
+    raw.reverse(); rawL.reverse();
     raw[0] = new THREE.Vector2(ax, az);
     raw[raw.length - 1] = new THREE.Vector2(bx, bz);
-    // pull taut: from each kept point, jump to the farthest point still in plain sight
+    // pull taut: from each kept point, jump to the farthest point still in plain sight (and walkable from level to level
+    // the same way: a line from the mezzanine never "sees" the floor below it)
     const out = [raw[0]];
     let i = 0;
     while (i < raw.length - 1) {
       let j = raw.length - 1;
       // taut, but with room to spare (0.6 m where the way allows it), so the line does not graze door jambs and corners
-      while (j > i + 1 && !this.clear(raw[i].x, raw[i].y, raw[j].x, raw[j].y, Math.max(r * 0.98, 0.6))) j--;
+      const sight = (a: number, b: number) => {
+        const lvEnd = this.levels > 1 ? this.trace(raw[a].x, raw[a].y, rawL[a], raw[b].x, raw[b].y, Math.max(r * 0.98, 0.6)) : (this.clear(raw[a].x, raw[a].y, raw[b].x, raw[b].y, Math.max(r * 0.98, 0.6)) ? 0 : -1);
+        return lvEnd >= 0 && lvEnd === rawL[b];
+      };
+      while (j > i + 1 && !sight(i, j)) j--;
       out.push(raw[j]);
       i = j;
     }
@@ -469,8 +603,23 @@ export class World {
   loaded = 0;                                  // light maps on the GPU
   total = 1;
   private mirrorRT?: THREE.WebGLRenderTarget;
+  /** (1 January 2027) the mirror pass, for the garden's pond only: on while the visitor can see the water */
+  reflect = false;
   private mirrorCam = new THREE.PerspectiveCamera();
   private floors: THREE.Object3D[] = [];
+  /** every wall, floor and ceiling (for a click's ray to know where it first meets something solid) */
+  readonly solids: THREE.Mesh[] = [];
+  private rc = new THREE.Raycaster();
+  /** how far along a ray the first solid surface lies (glass and water let it through), and whether that is a floor */
+  raycastSolid(ray: THREE.Ray, far = 120) {
+    this.rc.ray.copy(ray);
+    this.rc.near = 0.05; this.rc.far = far;
+    this.rc.layers.enableAll();
+    const hit = this.rc.intersectObjects(this.solids, false)[0];
+    if (!hit) return undefined;
+    const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3();
+    return { distance: hit.distance, point: hit.point, floor: n.y > 0.6 };
+  }
   readonly rooms = new Map<number, string>();
   private roomJobs = new Map<string, Promise<void>>();
   // light maps by room (25 December 2026): every room has its half-size map; only the room the visitor is in holds its
@@ -604,7 +753,7 @@ export class World {
 
   private async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const [glb] = await Promise.all([loader.loadAsync(this.base + 'museum.glb'), this.grid.load(this.base + this.def.grid.file)]);
+    const [glb] = await Promise.all([loader.loadAsync(this.base + 'museum.glb'), this.grid.load(this.base + this.def.grid.file, this.def.grid_up ? this.base + this.def.grid_up.file : undefined, this.def.grid_up?.hmax)]);
     // the model keeps its own hierarchy: the compressed meshes carry their de-quantising transforms on their nodes
     this.scene.add(glb.scene);
     glb.scene.updateMatrixWorld(true);
@@ -623,6 +772,7 @@ export class World {
     const jobs: Promise<void>[] = [];
     for (const g of groups) {
       const meshes = g.meshes.flatMap((n) => find(n).map((m) => ({ m, floor: n.startsWith('F_') })));
+      for (const { m } of meshes) this.solids.push(m);
       const mats = meshes.map(({ m, floor }) => {
         const mat = lmMaterial(black, this.def.encode, floor ? (g.name === 'architecture' ? 0.55 : 1.0) : 0, black);
         m.material = mat;
@@ -648,7 +798,13 @@ export class World {
     const vmat = vertexLitMaterial(this.def.encode);
     for (const o of (this.def as WorldDef & { organic?: { mesh: string }[] }).organic ?? []) for (const m of find(o.mesh)) m.material = vmat;
     for (const m of find('glass')) { m.material = glassMaterial(); m.renderOrder = 5; m.layers.set(2); }
-    for (const m of find('water')) { m.material = waterMaterial(); m.layers.set(2); this.floors.push(m); }
+    for (const m of find('water')) {
+      const wm = waterMaterial();
+      m.material = wm; m.layers.set(2); this.floors.push(m);
+      m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld);
+      wm.uniforms.uBox.value.set(bb.min.x, bb.max.x, bb.min.z, bb.max.z);
+    }
     for (const m of find('luminous')) m.material = emissiveMaterial(this.def.luminous.colour, this.def.luminous.strength);
     if (this.opts.vegetation) jobs.push(this.loadVegetation().catch((e) => console.warn('[world] vegetation', e)));
     await Promise.all(jobs);
@@ -662,7 +818,7 @@ export class World {
     this.vSun = sun; this.vHemi = hemi;
     // The Dark: a warm uplight at the foot of each courtyard tree (as baked on the ground around them)
     for (const it of this.def.veg.instances) {
-      if (!/^island_tree/.test(it.a) || it.m[7] > 17.5 || it.m[7] < 7) continue;
+      if (!/^island_tree/.test(it.a) || it.m[7] > 17.5 || it.m[7] < 7) continue;     // (olives: lit in their own shader)
       const l = new THREE.PointLight(new THREE.Color(1.0, 0.8, 0.58), 0, 11, 2);
       l.position.set(it.m[3] + 0.7, 1.2, -(it.m[7] - 0.9));
       l.visible = false;
@@ -685,7 +841,7 @@ export class World {
         sm.side = THREE.DoubleSide;
         if (sm.transparent || sm.alphaTest > 0 || sm.map?.format === THREE.RGBAFormat) { sm.transparent = false; sm.alphaTest = Math.max(sm.alphaTest, 0.45); }
         sm.envMapIntensity = 0;
-        patchPlant(sm);
+        patchPlant(sm, /^olive_/.test(a));
       }
       protos.set(a, [...(protos.get(a) ?? []), m]);
     });
@@ -714,8 +870,9 @@ export class World {
     U.uCam.value.copy(camera.position);
     this.sky.position.copy(camera.position);
     U.uRes.value.set(w, h);
-    if (!this.opts.reflections) { U.uHasRefl.value = 0; return; }
-    const rw = Math.max(2, Math.round(w / 2)), rh = Math.max(2, Math.round(h / 2));
+    if (!this.opts.reflections && !this.reflect) { U.uHasRefl.value = 0; return; }
+    const div = this.opts.small ? 3 : 2;
+    const rw = Math.max(2, Math.round(w / div)), rh = Math.max(2, Math.round(h / div));
     if (!this.mirrorRT || this.mirrorRT.width !== rw || this.mirrorRT.height !== rh) {
       this.mirrorRT?.dispose();
       this.mirrorRT = new THREE.WebGLRenderTarget(rw, rh, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: true });

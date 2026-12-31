@@ -32,6 +32,10 @@ function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525
 const PAL = {
   teal: new THREE.Color(0.05, 0.30, 0.31), aqua: new THREE.Color(0.30, 0.82, 0.73), cyan: new THREE.Color(0.52, 0.93, 0.98),
   copper: new THREE.Color(0.72, 0.43, 0.24), amber: new THREE.Color(0.80, 0.40, 0.13), ivory: new THREE.Color(0.94, 0.91, 0.84),
+  // (1 January 2027) hints of orange and purple, set by the form itself: the warm family gathers low in the sculpture,
+  // where the strands converge on its lowest node; the violet family high, about its two upper nodes; the teal between
+  burnt: new THREE.Color(0.70, 0.29, 0.09), mamber: new THREE.Color(0.80, 0.55, 0.24),
+  violet: new THREE.Color(0.58, 0.44, 0.88), purple: new THREE.Color(0.36, 0.14, 0.58),
 };
 
 const COMMON = /* glsl */`
@@ -62,6 +66,9 @@ export class Synaptic {
   private gainT = 1;
   constructor(centre: THREE.Vector3, small = false) {
     this.group.position.copy(centre);
+    // (1 January 2027) monumental: half as tall again, a fifth broader, in the 11 m chamber; the lines stay hair-fine,
+    // so it remains as open and permeable as before
+    this.group.scale.set(1.22, 1.55, 1.22);
     const U = { uTime: { value: 0 }, uGain: { value: 1 }, uBreath: { value: 0 } };
     const mk = (vs: string, fs: string, extra: Record<string, THREE.IUniform> = {}, side: THREE.Side = THREE.DoubleSide) => {
       const m = new THREE.ShaderMaterial({ vertexShader: COMMON + vs, fragmentShader: COMMON + fs, uniforms: { ...U, ...extra },
@@ -119,23 +126,27 @@ vec3 fragPos(vec3 p0, vec3 cen, vec2 aux, out mat2 r){
       g.setAttribute('aCen', new THREE.Float32BufferAttribute(cen, 3));
       g.setAttribute('aAux', new THREE.Float32BufferAttribute(aux, 2));
       const mat = mk(FRAG + /* glsl */`
-attribute vec3 aCen; attribute vec2 aAux; varying vec3 vN; varying vec3 vV; varying float vS; varying float vR;
+attribute vec3 aCen; attribute vec2 aAux; varying vec3 vN; varying vec3 vV; varying float vS; varying float vR; varying float vY;
 void main(){
   mat2 r; vec3 p = fragPos(position, aCen, aAux, r);
   vec3 n = normal; n.xz = r * n.xz;
   vec4 w = modelMatrix * vec4(p, 1.0);
-  vN = normalize(mat3(modelMatrix) * n); vV = normalize(cameraPosition - w.xyz); vS = aAux.y; vR = length(p);
+  vN = normalize(mat3(modelMatrix) * n); vV = normalize(cameraPosition - w.xyz); vS = aAux.y; vR = length(p); vY = p.y;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`, /* glsl */`
-varying vec3 vN; varying vec3 vV; varying float vS; varying float vR;
-uniform vec3 cTeal, cAqua, cCyan;
+varying vec3 vN; varying vec3 vV; varying float vS; varying float vR; varying float vY;
+uniform vec3 cTeal, cAqua, cCyan, cBurnt, cViolet;
 void main(){
   float f = 1.0 - abs(dot(vN, vV));
   float edge = pow(f, 2.0);
   vec3 col = mix(cTeal, cAqua, 0.25 + 0.75 * edge) + cCyan * pow(f, 6.0) * 0.5;
+  // the lower fragments warm toward burnt orange, the upper toward violet; restrained, strongest at the edges
+  float lo = smoothstep(-0.35, -1.25, vY), hi = smoothstep(0.45, 1.45, vY);
+  col = mix(col, cBurnt * (0.6 + 0.8 * edge), lo * 0.5);
+  col = mix(col, cViolet * (0.6 + 0.8 * edge), hi * 0.45);
   float pulse = 0.85 + 0.15 * sin(uTime * 0.7 + vS * 9.0 + vR * 3.0);
   gl_FragColor = vec4(col * (0.075 + 0.26 * edge) * pulse * uGain, 1.0);
-}`, { cTeal: { value: PAL.teal }, cAqua: { value: PAL.aqua }, cCyan: { value: PAL.cyan } });
+}`, { cTeal: { value: PAL.teal }, cAqua: { value: PAL.aqua }, cCyan: { value: PAL.cyan }, cBurnt: { value: PAL.burnt }, cViolet: { value: PAL.violet } });
       const core = new THREE.Mesh(g, mat);
       core.renderOrder = 12;
       this.group.add(core);
@@ -170,8 +181,12 @@ void main(){ vec3 c = vS > 0.86 ? cIvory : cAqua; gl_FragColor = vec4(c * (0.2 +
         const u2 = R() * 2 - 1, th2 = R() * Math.PI * 2;
         const exit = new THREE.Vector3(Math.sqrt(1 - u2 * u2) * Math.cos(th2) * 2.5, u2 * 2.8, Math.sqrt(1 - u2 * u2) * Math.sin(th2) * 2.5);
         const targets = [NODES[n1], NODES[n2], exit];
-        const warm = R() < 0.07, ivory = !warm && R() < 0.1;
-        const c = warm ? (R() < 0.5 ? PAL.copper : PAL.amber) : ivory ? PAL.ivory : PAL.teal.clone().lerp(R() < 0.5 ? PAL.aqua : PAL.cyan, 0.35 + 0.65 * R());
+        const low = n1 === 3 || n2 === 3, high = n1 === 4 || n2 === 4 || n1 === 5 || n2 === 5;
+        const rr2 = R();
+        const warm = (low && rr2 < 0.42) || rr2 < 0.04, violet = !warm && high && rr2 < 0.4, ivory = !warm && !violet && R() < 0.1;
+        const c = warm ? (R() < 0.45 ? PAL.burnt : R() < 0.6 ? PAL.mamber : PAL.copper)
+          : violet ? (R() < 0.55 ? PAL.violet : PAL.purple)
+          : ivory ? PAL.ivory : PAL.teal.clone().lerp(R() < 0.5 ? PAL.aqua : PAL.cyan, 0.35 + 0.65 * R());
         const step = 0.045 + R() * 0.02, seed = R(), wob = 0.35 + R() * 0.4;
         let prev = p.clone(), ti = 0;
         const S2 = 160;
@@ -283,9 +298,11 @@ void main(){
   float f = 0.35 + 0.65 * (1.0 - abs(dot(vN, vV)));
   vec3 c = mix(cA, cB, vUv.y) * (0.06 + 0.07 * rule) * f + cB * rim * 0.16;
   gl_FragColor = vec4(c * edge * uGain, 1.0);
-}`, { cA: { value: PAL.teal }, cB: { value: R() < 0.2 ? PAL.amber : PAL.aqua }, uSeed: { value: R() } });
+}`, { cA: { value: PAL.teal }, cB: { value: PAL.aqua }, uSeed: { value: R() } });
         const m = new THREE.Mesh(g, mat);
         m.position.set((R() - 0.5) * 2.2, (R() - 0.5) * 2.6, (R() - 0.5) * 1.8);
+        if (m.position.y > 0.55) { mat.uniforms.cA.value = PAL.purple; mat.uniforms.cB.value = PAL.violet; }
+        else if (m.position.y < -0.6) { mat.uniforms.cB.value = PAL.mamber; }
         m.rotation.set((R() - 0.5) * 1.2, R() * Math.PI, (R() - 0.5) * 0.8);
         m.renderOrder = 10;
         this.group.add(m);
@@ -322,9 +339,11 @@ void main(){ float k = 0.5 + 0.5 * sin(vP.y * 4.0 + uTime * 0.3); gl_FragColor =
     // ------------------------------------------------------------------ particles, nodes, the nucleus
     {
       const N = small ? 1100 : 2600;
-      const pos: number[] = [], aS: number[] = [], aK: number[] = [];
+      const pos: number[] = [], aS: number[] = [], aK: number[] = [], aF: number[] = [];
       for (let i = 0; i < N; i++) {
         const node = i < 70;
+        const ni = i % NODES.length;
+        aF.push(node ? (ni === 3 ? 1 : ni === 4 || ni === 5 ? 2 : 0) : 0);
         let x: number, y: number, z: number;
         if (node) {                                         // gathered about the synaptic nodes
           const nd = NODES[i % NODES.length], r = i < NODES.length ? 0 : 0.05 + R() * 0.25;
@@ -337,34 +356,36 @@ void main(){ float k = 0.5 + 0.5 * sin(vP.y * 4.0 + uTime * 0.3); gl_FragColor =
         pos.push(x, y, z);
         aS.push(R()); aK.push(node ? 1 : R() < 0.06 ? 2 : 0);
       }
-      pos.push(0.0, 0.2, 0.0); aS.push(0.3); aK.push(4);              // the inner glow
-      pos.push(0.12, -0.15, 0.05); aS.push(0.5); aK.push(3);         // the nucleus
+      pos.push(0.0, 0.2, 0.0); aS.push(0.3); aK.push(4); aF.push(0);              // the inner glow
+      pos.push(0.12, -0.15, 0.05); aS.push(0.5); aK.push(3); aF.push(0);         // the nucleus
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1));
       g.setAttribute('aK', new THREE.Float32BufferAttribute(aK, 1));
+      g.setAttribute('aF', new THREE.Float32BufferAttribute(aF, 1));
       const mat = mk(/* glsl */`
-attribute float aS; attribute float aK; varying float vK; varying float vS; varying float vA;
+attribute float aS; attribute float aK; attribute float aF; varying float vK; varying float vS; varying float vA; varying float vF;
 uniform float uPx;
 void main(){
   vec3 p = position + (aK < 0.5 ? drift(position * 0.7, aS) * 0.12 : drift(position, aS) * 0.02);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float size = aK > 3.5 ? 4.2 : aK > 2.5 ? 1.0 : aK > 0.5 && aK < 1.5 ? 0.07 : 0.016 + 0.014 * aS;
   gl_PointSize = clamp(size * uPx / -mv.z, 1.0, aK > 3.5 ? 900.0 : aK > 2.5 ? 220.0 : 40.0);
-  vK = aK; vS = aS;
+  vK = aK; vS = aS; vF = aF;
   vA = aK > 0.5 && aK < 1.5 ? 0.5 + 0.5 * sin(uTime * (0.6 + aS) + aS * 30.0) : 0.6 + 0.4 * sin(uTime * 1.3 + aS * 50.0);
   if (aK > 3.5) vA = 0.9 + 0.1 * sin(uTime * 0.3);
   gl_Position = projectionMatrix * mv;
 }`, /* glsl */`
-varying float vK; varying float vS; varying float vA; uniform vec3 cCyan, cIvory, cAmber, cAqua;
+varying float vK; varying float vS; varying float vA; varying float vF; uniform vec3 cCyan, cIvory, cAmber, cAqua, cBurnt, cViolet;
 void main(){
   vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0;
   if (r > 1.0) discard;
   float soft = exp(-r * r * (vK > 3.5 ? 3.0 : vK > 2.5 ? 5.0 : 3.5));
   vec3 c = vK > 3.5 ? cAqua * 0.5 : vK > 2.5 ? mix(cAmber, cIvory, 0.35) : vK > 1.5 ? cAmber : vK > 0.5 ? mix(cAqua, cCyan, vS) : mix(cCyan, cIvory, vS * 0.6);
+  if (vF > 1.5) c = mix(cViolet, cIvory, vS * 0.3) * 1.15; else if (vF > 0.5) c = mix(cBurnt, cAmber, vS) * 1.2;
   float a = vK > 3.5 ? 0.14 : vK > 2.5 ? 0.55 : vK > 0.5 && vK < 1.5 ? 0.5 : 0.5;
   gl_FragColor = vec4(c * soft * a * vA * uGain, 1.0);
-}`, { cCyan: { value: PAL.cyan }, cIvory: { value: PAL.ivory }, cAmber: { value: PAL.amber }, cAqua: { value: PAL.aqua }, uPx: { value: 900 } });
+}`, { cCyan: { value: PAL.cyan }, cIvory: { value: PAL.ivory }, cAmber: { value: PAL.amber }, cAqua: { value: PAL.aqua }, cBurnt: { value: PAL.burnt }, cViolet: { value: PAL.violet }, uPx: { value: 900 } });
       const pts = new THREE.Points(g, mat);
       pts.renderOrder = 14;
       this.group.add(pts);
@@ -373,6 +394,7 @@ void main(){
 
     // picking: the volume it occupies
     this.proxy = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
+    this.proxy.scale.set(1.22, 1.55, 1.22);
     this.proxy.position.copy(centre);
     this.proxy.updateMatrixWorld(true);
     for (const o of this.group.children) o.frustumCulled = false;

@@ -53,7 +53,7 @@ sc = bpy.context.scene
 GLASS_OBJ, HAZE_OBJ, FRAMES = M["GLASS_OBJ"], M["HAZE_OBJ"], M["FRAMES"]
 VEG_ASSETS = {"island_tree_01", "island_tree_02", "island_tree_03", "tree_small_02", "jacaranda_tree", "searsia_lucida", "fern_02",
               "shrub_01", "shrub_02", "shrub_03", "shrub_04", "grass_medium_01", "grass_medium_02", "shrub_sorrel_01", "celandine_01",
-              "periwinkle_plant", "moss_01"}
+              "periwinkle_plant", "moss_01", "olive_0", "olive_1", "olive_2"}
 ROCKS = {"boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_04", "rock_moss_set_01", "rock_moss_set_02", "mountainside"}
 WEB_TRIS = {"island_tree_01": 70000, "island_tree_02": 60000, "island_tree_03": 60000, "tree_small_02": 50000,
             "searsia_lucida": 24000, "fern_02": 5000, "shrub_01": 9000, "shrub_02": 9000, "shrub_03": 9000, "shrub_04": 9000,
@@ -204,10 +204,13 @@ def join_group(name, objs):
     bm.from_mesh(g.data)
     mw = g.matrix_world
     kill = []
+    # (1 January 2027) except the upper level's floors (the mezzanine, the stair, the bridge, the balcony): seen from above
+    up = M.get("UPPER", [])
+    walked = lambda c: any(min(r[1], r[2]) - 0.3 <= c.x <= max(r[1], r[2]) + 0.3 and r[3] - 0.3 <= c.y <= r[4] + 0.3 and c.z < max(r[5], r[6]) + 0.6 for r in up)
     for f in bm.faces:
         n = (mw.to_3x3() @ f.normal).normalized()
         c = mw @ f.calc_center_median()
-        if (n.z < -0.9 and c.z < 0.05) or (n.z > 0.9 and c.z > 3.2 and name != "exterior"):
+        if (n.z < -0.9 and c.z < 0.05) or (n.z > 0.9 and c.z > 3.2 and name != "exterior" and not walked(c)):
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context="FACES")
     bm.to_mesh(g.data)
@@ -609,7 +612,7 @@ for o in solid + ([water_obj] if water_obj else []):
                 block[r[0], r[1]] = True
     o.evaluated_get(deps).to_mesh_clear()
 # plants with trunks block a small circle; ferns and grass do not
-RAD = {"island_tree_01": 0.45, "island_tree_02": 0.45, "island_tree_03": 0.45, "tree_small_02": 0.3, "searsia_lucida": 0.5,
+RAD = {"olive_0": 0.5, "olive_1": 0.5, "olive_2": 0.5, "island_tree_01": 0.45, "island_tree_02": 0.45, "island_tree_03": 0.45, "tree_small_02": 0.3, "searsia_lucida": 0.5,
        "shrub_01": 0.45, "shrub_02": 0.45,
        "shrub_03": 0.45, "shrub_04": 0.45, "jacaranda_tree": 0.4}
 for o in veg:
@@ -623,6 +626,33 @@ for o in veg:
         for di in range(-k, k + 1):
             if (di * di + dj * dj) * CELL * CELL <= rr * rr and 0 <= j0 + dj < NY and 0 <= i0 + di < NX:
                 block[j0 + dj, i0 + di] = True
+# (1 January 2027) the stair: closed on the ground but for its first treads (a ramp there, as on the upper level)
+def rect_cells(x0, x1, y0, y1):
+    i0, i1 = int((min(x0, x1) - GX0_) / CELL), int((max(x0, x1) - GX0_) / CELL)
+    j0, j1 = int((min(y0, y1) - GY0_) / CELL), int((max(y0, y1) - GY0_) / CELL)
+    return slice(max(0, j0), min(NY, j1 + 1)), slice(max(0, i0), min(NX, i1 + 1)), i0, j0
+
+
+def ramp(x, x0, x1, za, zb):
+    return za + (zb - za) * np.clip((x - x0) / (x1 - x0), 0, 1) if abs(x1 - x0) > 1e-6 else np.full_like(x, za)
+
+
+# the garden's floating slabs cross the pond: floor over the water
+for (nm, a0, a1, b0, b1) in M["SLABS"]:
+    js, is_, _, _ = rect_cells(a0 + 0.05, a1 - 0.05, b0 + 0.05, b1 - 0.05)
+    walk[js, is_] = True
+    height[js, is_] = 0.12
+    block[js, is_] = False
+js, is_, _, _ = rect_cells(*M["STAIR_BLOCK0"])
+block[js, is_] = True
+x0f, x1f, y0f, y1f = M["STAIR_FOOT0"]
+js, is_, i0, _ = rect_cells(x0f, x1f, y0f, y1f)
+xs_ = GX0_ + (np.arange(is_.start, is_.stop) + 0.5) * CELL
+up = {r[0]: r for r in M["UPPER"]}
+_, a0, a1, _, _, za, zb, _ = up["stair1"]
+walk[js, is_] = True
+height[js, is_] = np.maximum(0.0, ramp(xs_, a0, a1, za, zb))[None, :]
+block[js, is_] = False
 from scipy.ndimage import distance_transform_edt  # noqa: E402
 free = walk & ~block
 clear = distance_transform_edt(free) * CELL                       # metres to the nearest wall or edge
@@ -636,6 +666,30 @@ Image.fromarray(np.flipud(rgba)).save(os.path.join(OUT, "grid.png"), optimize=Tr
 meta["grid"] = {"file": "grid.png", "cell": CELL, "x0": GX0_, "y0": GY0_, "w": NX, "h": NY,
                 "r": "clearance in 2 cm units", "g": "floor height (v / 255 - 0.3 m)", "b": "room id",
                 "note": "row 0 of the image is the north edge (y = y0 + h * cell)"}
+# (1 January 2027) the upper level: the mezzanine, the stair, the bridge and the balcony, as a second layer of the same
+# lattice. Its floors are museum4's UPPER rectangles (flat, or ramps along x for the flights); their edges are the guards
+# and walls, so clearance is the distance to the nearest edge. The stair's foot is on both layers: there the walker
+# hands from one to the other
+walk1 = np.zeros((NY, NX), bool)
+height1 = np.zeros((NY, NX), np.float32)
+room1 = np.zeros((NY, NX), np.uint8)
+for (nm, x0, x1, y0, y1, za, zb, rid) in M["UPPER"]:
+    js, is_, _, _ = rect_cells(x0, x1, y0, y1)
+    xs_ = GX0_ + (np.arange(is_.start, is_.stop) + 0.5) * CELL
+    walk1[js, is_] = True
+    height1[js, is_] = ramp(xs_, x0, x1, za, zb)[None, :]
+    room1[js, is_] = rid
+clear1 = distance_transform_edt(walk1) * CELL
+H1MAX = 7.6
+rgba = np.zeros((NY, NX, 4), np.uint8)
+rgba[:, :, 0] = np.clip(np.round(clear1 / 0.02), 0, 255)
+rgba[:, :, 1] = np.where(walk1, 1 + np.clip(np.round(height1 / H1MAX * 254.0), 0, 254), 0)
+rgba[:, :, 2] = room1
+rgba[:, :, 3] = 255
+Image.fromarray(np.flipud(rgba)).save(os.path.join(OUT, "grid_up.png"), optimize=True)
+meta["grid_up"] = {"file": "grid_up.png", "hmax": H1MAX, "r": "clearance in 2 cm units",
+                   "g": "0: no floor; else floor height (v - 1) / 254 * hmax m", "b": "room id", "note": "same lattice as grid"}
 json.dump(meta, open(os.path.join(OUT, "world.json"), "w"), separators=(",", ":"))
+print(f"[bake] upper level {int(walk1.sum())} cells", flush=True)
 print(f"[bake] grid {NX}x{NY}, walkable {int(free.sum())} cells; world.json written; total {time.time() - t0:.0f} s", flush=True)
 print("[done]", flush=True)
