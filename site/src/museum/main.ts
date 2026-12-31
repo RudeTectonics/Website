@@ -221,7 +221,7 @@ const modelCorners = () => { const out: THREE.Vector3[] = []; for (const sx of [
 const AIR_ID = 'installation-synaptic';
 // the sculpture's centre (Blender coordinates): the middle of the dark chamber, 3.3 m up (tools/museum/museum4.py DC, SC_Z)
 const SC = { x: -75.0, y: 2.5, z: 5.0 };                  // (1 January 2027) it rises with the 11 m chamber
-const SC_HALF = [2.45, 2.45, 3.4];                        // its extent, monumental since 1 January 2027
+const SC_HALF = [3.0, 3.0, 4.6];                          // its extent (2 January 2027: the column, the vault, the dome)
 let content: Content;
 let exhibits: Exhibits;
 let pictures: Pictures;
@@ -687,10 +687,16 @@ readingEl.setAttribute('role', 'dialog');
 readingEl.setAttribute('aria-modal', 'true');
 readingEl.setAttribute('aria-labelledby', 'reading-title');
 document.body.appendChild(readingEl);
-function openReading() {
-  if (!content?.about) return;
-  readingEl.innerHTML = `<div class="r-stone"><button class="r-close" type="button" aria-label="Close">Close</button>
+function openReading(kind: 'bio' | 'air' = 'bio') {
+  if (kind === 'air') {
+    // (2 January 2027) the installation's curatorial text, in a quieter reading view of its own
+    readingEl.innerHTML = `<div class="r-stone r-air"><button class="r-close" type="button" aria-label="Close">Close</button>
+    <p class="r-kick">${esc(SYNAPTIC.subtitle)}</p><h2 id="reading-title">${esc(SYNAPTIC.title)}</h2><p>${esc(SYNAPTIC.text)}</p></div>`;
+  } else {
+    if (!content?.about) return;
+    readingEl.innerHTML = `<div class="r-stone"><button class="r-close" type="button" aria-label="Close">Close</button>
     <h2 id="reading-title">${esc(content.about.title)}</h2>${content.about.body.map((b) => `<p>${esc(b)}</p>`).join('')}</div>`;
+  }
   (readingEl.querySelector('.r-close') as HTMLButtonElement).onclick = closeReading;
   readingEl.onclick = (e) => { if (e.target === readingEl) closeReading(); };
   readingEl.hidden = false;
@@ -707,7 +713,8 @@ function select(x: number, y: number) {
   if (phase !== 'museum' || project || readingOpen) return;
   leaveTour();
   const id = frameAt(x, y);
-  if (id === AIR_ID) { focusAir(); return; }
+  // the installation: chosen once, the visitor is brought to it (and moves around it); chosen again, its text opens
+  if (id === AIR_ID) { if (focusId === AIR_ID) openReading('air'); else focusAir(); return; }
   if (id === BIO_ID) { openReading(); return; }
   if (id === MODEL_ID) {
     const jav = content.projects.find((q) => q.id === 'javits');
@@ -2031,7 +2038,7 @@ async function boot() {
     el.className = 'label label-wide';
     el.dataset.work = AIR_ID;
     const touch = matchMedia('(pointer: coarse)').matches;
-    el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">${touch ? 'Swipe up to move around it · drag to look up and down' : 'Scroll to move around it · drag to look up and down'}</span>`;
+    el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">${touch ? 'Swipe up to move around it · tap again to read' : 'Scroll to move around it · select again to read'}</span>`;
     labelsEl.appendChild(el);
     labelEls.set(AIR_ID, el);
     const mel = document.createElement('p');
@@ -2043,7 +2050,7 @@ async function boot() {
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading,
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading: (k?: 'bio' | 'air') => openReading(k),
     gfx: () => ({ profile: GFX, canHDR, hdr: HDRU.uHDR.value, finish: finishK, dof: dofK, samples: rts[0].samples, type: rts[0].texture.type, probeRooms: probes?.rooms }),
     // luminance percentiles of the scene's linear radiance (HDR profiles): for tuning the bloom threshold
     hdrStats: () => {

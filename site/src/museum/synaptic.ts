@@ -1,408 +1,604 @@
 /**
- * SYNAPTIC CONVERGENCE (31 December 2026): the suspended sculpture in the dark chamber at the end of the Art wing.
- * "An inquiry into the space between human imagination and machine intelligence."
+ * THE ARCHITECTURE OF AIR (2 January 2027; replaces Synaptic Convergence of 31 December 2026), the installation in the
+ * dark chamber at the end of the Art wing. A dialogue between antiquity, geometry and the digital mind.
  *
- * An original, procedural composition, generated here from fixed seeds (the same piece for every visitor):
- *   - a fractured core: the faces of a noise-shaped ellipsoid, a little over half of them kept, each shrunk about its
- *     centre and pushed out by its own amount, so the shell reads as fragments of one form; translucent, lit at its
- *     edges in deep teal and aquamarine;
- *   - filaments: several hundred fine strands traced through a slow swirling flow field that draws them through the
- *     core and splays them out again, each carrying a faint signal along its length; a few in copper and amber;
- *   - architectural fragments: incomplete wireframe volumes and stacked floor plates in ivory, at several scales and
- *     turns, intersecting the form (order against the organic);
- *   - translucent layers: thin planes of tinted glass crossing it at different angles, ruled with fine lines;
- *   - copper arcs, an ember-warm nucleus within the core, luminous nodes where strands converge, and fine particles
- *     drifting in the air around it.
- * Everything is drawn as light (additive, no bloom pass): colours are kept low so that only where strands gather does
- * the light build. All movement is in the shaders and slow: the core breathes and turns, fragments drift out and back
- * over a minute, signals travel, particles drift. The Dark raises its own light a little.
- * Coordinates: three.js; the caller gives the centre.
+ * One composition in three architectural voices, all drawn as fine light (additive, linear radiance in the HDR image,
+ * so dense places bloom a little), generated here from fixed seeds (the same piece for every visitor):
+ *
+ *   1. A monumental Corinthian column in luminous blue wireframe, 8.6 m tall (about ten diameters): a fluted shaft
+ *      of 24 flutes with entasis, an astragal, a bell with two tiers of eight acanthus leaves (lobed, veined, their
+ *      tips curling out), sixteen volutes (eight corner helices, eight inner), a concave-sided abacus with fleurons.
+ *      From its middle downward it deliberately returns to the information that defined it: the flutes break into
+ *      measured segments that step outward and down, the plan's construction appears (circles of the shaft divided
+ *      into 24, the radii of the flutes), points mark the vertices, and the base never arrives at the floor.
+ *   2. A fragment of a Roman coffered barrel vault in warm ivory, amber and white, crossing the column where its
+ *      dissolution begins, with a groin (a transverse vault) at the column: complete at one end, coming apart at the
+ *      other (ribs unfinished, coffers lifted out of the surface along their normals, lines running on into space).
+ *   3. The geometry of an oculus: an incomplete coffered dome (28 ribs, five rings of coffers, as the Pantheon's) in
+ *      violet with restrained orange, cradling the capital. Its oculus is turned toward the balcony, so that from
+ *      there (and only there) the opening is a true circle framing the capital; radial construction lines and
+ *      golden-ratio circles extend beyond it.
+ *
+ * Connective geometry: white lines of varied length, curvature and brightness run between the three (volutes to the
+ * dome's ribs, the vault's springings to the column's fragments, long verticals through the chamber), a few in
+ * champagne. Anamorphosis: sixteen white arcs scattered in depth align into a single Roman arch only from the chamber's
+ * entrance; from the balcony the oculus frames the capital; elsewhere both come apart. Embedded mathematics: small thin
+ * numerals (coordinates of the geometry's own vertices, the column's ratios, the flutes' angles, the golden ratio,
+ * levels in metres) set into the geometry, legible only from close by; a few slowly recompute.
+ *
+ * Movement is restrained: the fragments of the dissolution drift a few centimetres over a minute, a faint signal
+ * travels along the connective lines, the numerals breathe. The visitor's own movement is what transforms it.
+ * Draw calls: column lines, vault lines, dome lines, connective lines, points, numerals (six).
+ * Coordinates: three.js metres; the caller gives the centre (the chamber floor is 5 m below it, the ceiling 6 m above).
  */
 import * as THREE from 'three';
 import { sceneFS, HDRU } from './post';
 
-// (1 January 2027) the installation's title and curatorial text, as the owner wrote them
+// the installation's title and curatorial text, as the owner wrote them (narrative of 2 January 2027)
 export const SYNAPTIC = {
   title: 'The Architecture of Air',
   subtitle: 'Conceptual Art Installation',
-  text: 'The installation occupies the threshold between presence and absence, suggesting that form is not necessarily defined by the matter it contains, but by the relationships between its fragments. Suspended in apparent defiance of gravity, each element exists independently while contributing to a geometry that can only be understood collectively. Light becomes a material without permanence, continuously reconstructing the composition through movement and perception. What appears to be a physical object is, perhaps, a temporary arrangement of the invisible forces through which the mind gives order to the world.',
+  text: 'Civilizations leave behind fragments of their understanding of the world, yet the principles through which those fragments were conceived remain largely invisible. Here, classical architectural order begins to dissolve into the geometry, numbers, and relationships that precede its physical existence, questioning whether form is an object of matter or a temporary condition of thought. As the observer moves, recognizable structures surrender their certainty and reassemble into unfamiliar compositions, suggesting that perception itself participates in the construction of reality. What appears to be the disintegration of architecture may instead be its return to the abstract intelligence from which it emerged.',
 };
 
 function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const PAL = {
-  teal: new THREE.Color(0.05, 0.30, 0.31), aqua: new THREE.Color(0.30, 0.82, 0.73), cyan: new THREE.Color(0.52, 0.93, 0.98),
-  copper: new THREE.Color(0.72, 0.43, 0.24), amber: new THREE.Color(0.80, 0.40, 0.13), ivory: new THREE.Color(0.94, 0.91, 0.84),
-  // (1 January 2027) hints of orange and purple, set by the form itself: the warm family gathers low in the sculpture,
-  // where the strands converge on its lowest node; the violet family high, about its two upper nodes; the teal between
-  burnt: new THREE.Color(0.70, 0.29, 0.09), mamber: new THREE.Color(0.80, 0.55, 0.24),
-  violet: new THREE.Color(0.58, 0.44, 0.88), purple: new THREE.Color(0.36, 0.14, 0.58),
+// the palette (display values; decoded as light by sceneFS)
+const C = {
+  cobalt: [0.16, 0.34, 0.95], blue: [0.10, 0.22, 0.78], ice: [0.62, 0.78, 1.0],
+  white: [0.92, 0.93, 0.95], champagne: [0.96, 0.86, 0.66],
+  ivory: [0.95, 0.90, 0.80], amber: [0.92, 0.58, 0.24], burnt: [0.80, 0.33, 0.10],
+  violet: [0.58, 0.42, 0.95], purple: [0.40, 0.18, 0.72],
 };
+type RGB = number[];
 
-const COMMON = /* glsl */`
-uniform float uTime, uGain, uBreath;
-float h1(float n){ return fract(sin(n) * 43758.5453); }
-vec3 drift(vec3 p, float s){
-  return vec3(sin(uTime * 0.21 + p.y * 1.3 + s * 6.0), sin(uTime * 0.17 + p.z * 1.1 + s * 4.0), sin(uTime * 0.19 + p.x * 1.2 + s * 5.0));
-}`;
-
-/** a slow, divergence-light flow around the centre: a swirl about the vertical, a lift, a pull through the core */
-function flow(p: THREE.Vector3, out: THREE.Vector3) {
-  const r = Math.hypot(p.x, p.z) + 1e-4;
-  const swirl = new THREE.Vector3(-p.z / r, 0, p.x / r).multiplyScalar(0.9 / (0.6 + r));
-  const n = new THREE.Vector3(
-    Math.sin(p.y * 1.7 + p.z * 0.9) + Math.sin(p.z * 2.3 + 1.1) * 0.5,
-    Math.sin(p.z * 1.3 + p.x * 1.1 + 0.4) * 0.8,
-    Math.sin(p.x * 1.9 + p.y * 0.7 + 2.0) + Math.sin(p.y * 2.1) * 0.5);
-  const pull = p.clone().multiplyScalar(-0.35 / (0.4 + p.length()));
-  out.copy(swirl).add(n.multiplyScalar(0.42)).add(pull).add(new THREE.Vector3(0, 0.12, 0));
-  return out.normalize();
+/** a growing set of line segments with per-vertex colour, brightness and a drift (for the dissolving pieces) */
+class Lines {
+  p: number[] = []; c: number[] = []; d: number[] = []; s: number[] = [];
+  seg(a: THREE.Vector3, b: THREE.Vector3, col: RGB, ka = 1, kb = ka, drift?: THREE.Vector3, seed = 0) {
+    this.p.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    this.c.push(col[0] * ka, col[1] * ka, col[2] * ka, col[0] * kb, col[1] * kb, col[2] * kb);
+    const dv = drift ?? V3(0, 0, 0);
+    this.d.push(dv.x, dv.y, dv.z, dv.x, dv.y, dv.z);
+    this.s.push(seed, seed);
+  }
+  poly(pts: THREE.Vector3[], col: RGB, k = 1, closed = false) {
+    for (let i = 0; i + 1 < pts.length; i++) this.seg(pts[i], pts[i + 1], col, k);
+    if (closed && pts.length > 2) this.seg(pts[pts.length - 1], pts[0], col, k);
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('drift', new THREE.Float32BufferAttribute(this.d, 3));
+    g.setAttribute('seed', new THREE.Float32BufferAttribute(this.s, 1));
+    return g;
+  }
 }
+
+const LINE_VS = /* glsl */`
+uniform float uTime; attribute vec3 color; attribute vec3 drift; attribute float seed; varying vec3 vC; varying float vD; varying float vS;
+void main(){
+  // the dissolving pieces breathe along their own direction of departure, a few centimetres over a minute
+  vec3 p = position + drift * (0.5 + 0.5 * sin(uTime * 0.11 + seed * 6.2831));
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vC = color; vD = -mv.z; vS = seed;
+  gl_Position = projectionMatrix * mv;
+}`;
+const LINE_FS = /* glsl */`
+uniform float uGain, uTime, uSignal; varying vec3 vC; varying float vD; varying float vS;
+void main(){
+  // hairlines far off would crowd into a glare: the light of a line thins with distance beyond a few metres
+  float k = clamp(7.5 / max(vD, 0.5), 0.35, 1.25);
+  // a faint signal travelling the connective lines
+  float sig = uSignal > 0.0 ? 1.0 + uSignal * smoothstep(0.92, 1.0, sin(uTime * 0.35 + vS * 40.0)) : 1.0;
+  gl_FragColor = vec4(vC * k * sig * uGain, 1.0);
+}`;
 
 export class Synaptic {
   group = new THREE.Group();
   proxy: THREE.Mesh;
   private mats: THREE.ShaderMaterial[] = [];
+  private pointMat?: THREE.ShaderMaterial;
   private gain = 1;
   private gainT = 1;
+
   constructor(centre: THREE.Vector3, small = false) {
     this.group.position.copy(centre);
-    // (1 January 2027) monumental: half as tall again, a fifth broader, in the 11 m chamber; the lines stay hair-fine,
-    // so it remains as open and permeable as before
-    this.group.scale.set(1.22, 1.55, 1.22);
-    const U = { uTime: { value: 0 }, uGain: { value: 1 }, uBreath: { value: 0 } };
-    const mk = (vs: string, fs: string, extra: Record<string, THREE.IUniform> = {}, side: THREE.Side = THREE.DoubleSide) => {
-      const m = new THREE.ShaderMaterial({ vertexShader: COMMON + vs, fragmentShader: sceneFS(COMMON + fs, 2.5), uniforms: { ...U, ...HDRU, ...extra },
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side });
-      this.mats.push(m);
-      return m;
+    const R = rng(20270102);
+    const column = new Lines(), vault = new Lines(), dome = new Lines(), conn = new Lines();
+    const points: { p: THREE.Vector3; c: RGB; k: number; s: number }[] = [];
+    const labels: { t: string; p: THREE.Vector3; r: THREE.Vector3; u: THREE.Vector3; h: number; c: RGB; live: number }[] = [];
+    const anchors = { volute: [] as THREE.Vector3[], frag: [] as THREE.Vector3[], spring: [] as THREE.Vector3[], rib: [] as THREE.Vector3[] };
+    const f3 = (v: number) => v.toFixed(3);
+
+    // ============================================================================================ 1. the column
+    const FLOOR = -5.0, D = 0.86, R0 = D / 2;
+    const yBase = -4.95, yShaft0 = -4.5, yShaft1 = 2.55, yCap = 2.55, yAbacus = 3.55, yTop = 3.68;
+    // dissolution: 0 above y = 1.1 (just under half the shaft's height), rising to 1 at the base
+    const dis = (y: number) => smooth(1.1, -4.6, y);
+    const radiusAt = (y: number) => {                          // entasis: full to a third of the shaft, then tapering to 5/6
+      const t = (y - yShaft0) / (yShaft1 - yShaft0);
+      return R0 * (t < 0.33 ? 1 : 1 - (1 / 6) * Math.pow((t - 0.33) / 0.67, 1.25));
     };
-    const R = rng(20261231);
-
-    // ------------------------------------------------------------------ the fractured core
-    // (a shell of fragments: each a faint translucent plane with a fine outline, lit more strongly at its edges)
-    const FRAG = /* glsl */`
-vec3 fragPos(vec3 p0, vec3 cen, vec2 aux, out mat2 r){
-  float o = aux.x * (1.0 + 0.35 * sin(uTime * 0.1 + aux.y * 6.283));
-  vec3 p = p0 + normalize(cen) * o;
-  p *= 1.0 + 0.018 * sin(uTime * 0.6 + aux.y * 2.0);
-  float t = uTime * 0.012; r = mat2(cos(t), -sin(t), sin(t), cos(t)); p.xz = r * p.xz;
-  return p;
-}`;
-    const NODES = [[0.15, 0.55, 0.2], [-0.45, 0.1, -0.25], [0.5, -0.3, -0.1], [-0.1, -0.75, 0.35], [0.05, 1.15, -0.3], [-0.6, 0.85, 0.4], [0.7, 0.45, 0.45]]
-      .map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    {
-      const ico = new THREE.IcosahedronGeometry(1, 3).toNonIndexed();
-      const P = ico.getAttribute('position') as THREE.BufferAttribute;
-      const pos: number[] = [], nrm: number[] = [], cen: number[] = [], aux: number[] = [];
-      const lp: number[] = [], lc: number[] = [], la: number[] = [];
-      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3();
-      const shape = (v: THREE.Vector3) => {
-        const k = 1 + 0.22 * Math.sin(v.x * 3.1 + v.y * 1.7) + 0.16 * Math.sin(v.y * 4.3 - v.z * 2.2) + 0.1 * Math.sin(v.z * 5.7 + v.x * 3.3);
-        return v.set(v.x * 1.0 * k, v.y * 1.32 * k, v.z * 0.9 * k);
+    const NF = 24;
+    // a piece of the column: kept whole above, beyond the middle increasingly measured out, stepped and scattered
+    const piece = (a: THREE.Vector3, b: THREE.Vector3, col: RGB, k: number) => {
+      const ym = (a.y + b.y) / 2, dd = dis(ym);
+      if (dd <= 0.001) { column.seg(a, b, col, k); return; }
+      const keep = 1 - 0.9 * Math.pow(dd, 0.85);
+      if (R() > keep) return;
+      // the direction of departure: outward from the axis, turning slightly about it, settling downward
+      const m = a.clone().add(b).multiplyScalar(0.5);
+      const rad = V3(m.x, 0, m.z).normalize();
+      const tan = V3(-rad.z, 0, rad.x);
+      const mag = dd * dd * (0.35 + 1.4 * R());
+      const off = rad.multiplyScalar(mag).add(tan.multiplyScalar(mag * 0.45 * (R() - 0.3))).add(V3(0, -mag * 0.35, 0));
+      const len = a.distanceTo(b);
+      const shrink = 1 - 0.55 * dd * R();
+      // the piece turns as it leaves: from its place in the flute toward the horizontal of the plan's construction
+      const turn = V3(R() - 0.5, (R() - 0.5) * 0.35, R() - 0.5).normalize();
+      const mid = m.clone().add(off), dir = b.clone().sub(a).normalize().lerp(turn, Math.min(1, dd * 0.9)).normalize().multiplyScalar(len * shrink * 0.5);
+      const fade = 1 - 0.45 * dd;
+      column.seg(mid.clone().sub(dir), mid.clone().add(dir), col, k * fade, k * fade, off.clone().multiplyScalar(0.06), R());
+      if (R() < 0.18 * dd) points.push({ p: mid.clone().add(dir), c: C.ice, k: 0.8, s: R() });
+      if (R() < 0.05 * dd) anchors.frag.push(mid.clone());
+    };
+    // flutes: the fillets (arrises) and the flute bottoms, as fine vertical lines in segments of 12 cm
+    for (let i = 0; i < NF; i++) {
+      for (const [da, depth, k] of [[-0.5, 0, 0.55], [0.0, 0.085, 0.22]] as const) {
+        const ang = ((i + 0.5 + da) / NF) * Math.PI * 2;
+        let prev: THREE.Vector3 | null = null;
+        for (let y = yShaft0; y <= yShaft1 + 1e-6; y += 0.12) {
+          const r = radiusAt(y) * (1 - depth);
+          const p = V3(Math.cos(ang) * r, y, Math.sin(ang) * r);
+          if (prev) piece(prev, p, depth ? C.blue : C.cobalt, k);
+          prev = p;
+        }
+      }
+    }
+    // horizontal sections through the fluted shaft: every 0.5 m (closer near the capital), scalloped by the flutes
+    const section = (y: number, k: number) => {
+      const r = radiusAt(y), pts: THREE.Vector3[] = [];
+      for (let i = 0; i < NF; i++) for (let j = 0; j <= 6; j++) {
+        const t = j / 6, ang = ((i + t) / NF) * Math.PI * 2;
+        const rr = r * (1 - 0.085 * Math.sin(t * Math.PI) * (t > 0.08 && t < 0.92 ? 1 : 0));
+        pts.push(V3(Math.cos(ang) * rr, y, Math.sin(ang) * rr));
+      }
+      for (let i = 0; i + 1 < pts.length; i++) piece(pts[i], pts[i + 1], C.cobalt, k);
+      piece(pts[pts.length - 1], pts[0], C.cobalt, k);
+    };
+    for (let y = yShaft0 + 0.25; y < yShaft1 - 0.5; y += 0.5) section(y, 0.18);
+    for (const y of [yShaft1 - 0.3, yShaft1 - 0.12, yShaft1]) section(y, 0.45);
+    // the plan's construction where the column dissolves: circles of the shaft, divided into 24, stepping outward
+    for (const [y, grow] of [[-1.3, 1.25], [-2.4, 1.7], [-3.4, 2.3], [-4.3, 3.0]] as const) {
+      const r = radiusAt(Math.max(y, yShaft0)) * grow;
+      const ring: THREE.Vector3[] = [];
+      for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; ring.push(V3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+      for (let i = 0; i + 1 < ring.length; i++) if (R() < 0.82) column.seg(ring[i], ring[i + 1], C.ice, 0.32);
+      for (let i = 0; i < NF; i++) {
+        if (R() < 0.35) continue;
+        const a = (i / NF) * Math.PI * 2;
+        column.seg(V3(Math.cos(a) * r * 0.18, y, Math.sin(a) * r * 0.18), V3(Math.cos(a) * r * 1.06, y, Math.sin(a) * r * 1.06), C.blue, 0.22);
+        points.push({ p: V3(Math.cos(a) * r, y, Math.sin(a) * r), c: C.ice, k: 0.7, s: R() });
+      }
+      labels.push({ t: `15.00° × ${NF}`, p: V3(r * 1.1, y + 0.03, 0), r: V3(0, 0, -1), u: V3(0, 1, 0), h: 0.045, c: C.ice, live: 0 });
+      labels.push({ t: `r ${f3(r)}`, p: V3(-r * 0.7, y + 0.03, r * 0.72), r: V3(0.7, 0, 0.7).normalize(), u: V3(0, 1, 0), h: 0.04, c: C.ice, live: 1 });
+    }
+    // the Attic base, already mostly information: torus, scotia, torus, plinth, as meridians (dissolved)
+    const baseProfile: [number, number][] = [[0.72, 0], [0.72, 0.12], [0.64, 0.14], [0.66, 0.2], [0.6, 0.27], [0.55, 0.3], [0.57, 0.36], [0.53, 0.42], [0.5, 0.45]];
+    for (let m = 0; m < 32; m++) {
+      const a = (m / 32) * Math.PI * 2, pts = baseProfile.map(([r, h]) => V3(Math.cos(a) * r * D * 0.85, yBase + h, Math.sin(a) * r * D * 0.85));
+      for (let i = 0; i + 1 < pts.length; i++) piece(pts[i], pts[i + 1], C.cobalt, 0.5);
+    }
+    // the capital: astragal, bell (kalathos), two tiers of acanthus, volutes, abacus with fleurons
+    const rTop = radiusAt(yShaft1);
+    const bellR = (y: number) => rTop * (1 + 0.28 * Math.pow(Math.max(0, (y - yCap) / (yAbacus - yCap)), 1.6));
+    for (let m = 0; m < 48; m++) {
+      const a = (m / 48) * Math.PI * 2, pts: THREE.Vector3[] = [];
+      for (let y = yCap; y <= yAbacus + 1e-6; y += 0.1) pts.push(V3(Math.cos(a) * bellR(y), y, Math.sin(a) * bellR(y)));
+      column.poly(pts, C.blue, 0.28);
+    }
+    for (const y of [yCap + 0.02, yCap + 0.06]) {           // astragal
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2; pts.push(V3(Math.cos(a) * rTop * 1.07, y, Math.sin(a) * rTop * 1.07)); }
+      column.poly(pts, C.cobalt, 0.9, true);
+    }
+    // one acanthus leaf: a spine rising from the bell and curling out at its tip; lobed edges of five lobes a side; veins
+    const leaf = (ang: number, y0: number, hgt: number, wid: number, k: number) => {
+      const out = V3(Math.cos(ang), 0, Math.sin(ang)), side = V3(-out.z, 0, out.x);
+      const spine = (t: number) => {
+        const y = y0 + hgt * t;
+        const bulge = 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.1)) + (t > 0.72 ? 0.32 * Math.pow((t - 0.72) / 0.28, 2) * hgt : 0);
+        const droop = t > 0.82 ? -0.22 * hgt * Math.pow((t - 0.82) / 0.18, 2) : 0;
+        return out.clone().multiplyScalar(bellR(Math.min(y, yAbacus)) + bulge).add(V3(0, y + droop, 0));
       };
-      for (let i = 0; i < P.count; i += 3) {
-        a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2);
-        m.copy(a).add(b).add(c).divideScalar(3);
-        // a little over half kept, fewer on the flank facing the entrance (the form opens toward the visitor)
-        const keep = 0.5 + 0.25 * Math.sin(m.x * 2.0 + m.y * 1.3) - 0.2 * Math.max(0, m.x);
-        if (R() > keep) continue;
-        shape(a); shape(b); shape(c);
-        const mc = a.clone().add(b).add(c).divideScalar(3);
-        const sh = 0.72 + 0.2 * R();
-        const out = 0.04 + Math.pow(R(), 2.4) * 0.6;
-        const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-        const sd = R();
-        const q = [a, b, c].map((v) => v.clone().sub(mc).multiplyScalar(sh).add(mc));
-        for (const v of q) { pos.push(v.x, v.y, v.z); nrm.push(n.x, n.y, n.z); cen.push(mc.x, mc.y, mc.z); aux.push(out, sd); }
-        for (let e = 0; e < 3; e++) {
-          const u = q[e], w = q[(e + 1) % 3];
-          lp.push(u.x, u.y, u.z, w.x, w.y, w.z);
-          for (let j = 0; j < 2; j++) { lc.push(mc.x, mc.y, mc.z); la.push(out, sd); }
+      const N = 26, sp: THREE.Vector3[] = [];
+      for (let i = 0; i <= N; i++) sp.push(spine(i / N));
+      column.poly(sp, C.ice, k * 1.1);
+      for (const sgn of [-1, 1]) {
+        const edge: THREE.Vector3[] = [];
+        for (let i = 0; i <= N * 2; i++) {
+          const t = i / (N * 2);
+          const w = wid * Math.sin(Math.PI * Math.min(1, t * 1.05)) * (0.75 + 0.25 * Math.abs(Math.sin(t * Math.PI * 5.0)));   // five lobes
+          edge.push(spine(t).add(side.clone().multiplyScalar(sgn * w)).add(out.clone().multiplyScalar(-0.03 * w)));
+        }
+        column.poly(edge, C.cobalt, k);
+        for (let l = 1; l <= 5; l++) {                         // veins, from the spine to each lobe's point
+          const t = (l - 0.5) / 5.2;
+          column.seg(spine(t * 0.8), edge[Math.round(t * N * 2)], C.blue, k * 0.6);
         }
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-      g.setAttribute('aCen', new THREE.Float32BufferAttribute(cen, 3));
-      g.setAttribute('aAux', new THREE.Float32BufferAttribute(aux, 2));
-      const mat = mk(FRAG + /* glsl */`
-attribute vec3 aCen; attribute vec2 aAux; varying vec3 vN; varying vec3 vV; varying float vS; varying float vR; varying float vY;
-void main(){
-  mat2 r; vec3 p = fragPos(position, aCen, aAux, r);
-  vec3 n = normal; n.xz = r * n.xz;
-  vec4 w = modelMatrix * vec4(p, 1.0);
-  vN = normalize(mat3(modelMatrix) * n); vV = normalize(cameraPosition - w.xyz); vS = aAux.y; vR = length(p); vY = p.y;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`, /* glsl */`
-varying vec3 vN; varying vec3 vV; varying float vS; varying float vR; varying float vY;
-uniform vec3 cTeal, cAqua, cCyan, cBurnt, cViolet;
-void main(){
-  float f = 1.0 - abs(dot(vN, vV));
-  float edge = pow(f, 2.0);
-  vec3 col = mix(cTeal, cAqua, 0.25 + 0.75 * edge) + cCyan * pow(f, 6.0) * 0.5;
-  // the lower fragments warm toward burnt orange, the upper toward violet; restrained, strongest at the edges
-  float lo = smoothstep(-0.35, -1.25, vY), hi = smoothstep(0.45, 1.45, vY);
-  col = mix(col, cBurnt * (0.6 + 0.8 * edge), lo * 0.5);
-  col = mix(col, cViolet * (0.6 + 0.8 * edge), hi * 0.45);
-  float pulse = 0.85 + 0.15 * sin(uTime * 0.7 + vS * 9.0 + vR * 3.0);
-  gl_FragColor = vec4(col * (0.075 + 0.26 * edge) * pulse * uGain, 1.0);
-}`, { cTeal: { value: PAL.teal }, cAqua: { value: PAL.aqua }, cCyan: { value: PAL.cyan }, cBurnt: { value: PAL.burnt }, cViolet: { value: PAL.violet } });
-      const core = new THREE.Mesh(g, mat);
-      core.renderOrder = 12;
-      this.group.add(core);
-      // the fragments' outlines: fine aquamarine edges, a few in ivory
-      const lg = new THREE.BufferGeometry();
-      lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
-      lg.setAttribute('aCen', new THREE.Float32BufferAttribute(lc, 3));
-      lg.setAttribute('aAux', new THREE.Float32BufferAttribute(la, 2));
-      const lmat = mk(FRAG + /* glsl */`
-attribute vec3 aCen; attribute vec2 aAux; varying float vS; varying float vD;
-void main(){ mat2 r; vec3 p = fragPos(position, aCen, aAux, r); vS = aAux.y; vec4 w = modelMatrix * vec4(p, 1.0); vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */`
-varying float vS; varying float vD; uniform vec3 cAqua, cIvory;
-void main(){ vec3 c = vS > 0.86 ? cIvory : cAqua; gl_FragColor = vec4(c * (0.2 + 0.1 * sin(uTime * 0.5 + vS * 30.0)) * clamp(6.0 / vD, 0.7, 1.3) * uGain, 1.0); }`,
-      { cAqua: { value: PAL.aqua }, cIvory: { value: PAL.ivory } });
-      const outl = new THREE.LineSegments(lg, lmat);
-      outl.renderOrder = 12;
-      this.group.add(outl);
-    }
-
-    // ------------------------------------------------------------------ filaments
-    {
-      const N = small ? 200 : 460;
-      const pos: number[] = [], aT: number[] = [], aS: number[] = [], col: number[] = [];
-      const p = new THREE.Vector3(), d = new THREE.Vector3(), w = new THREE.Vector3();
-      for (let i = 0; i < N; i++) {
-        // a strand enters from the air around the form, passes through two of its synaptic nodes, and leaves again:
-        // many strands share nodes, so they gather into bundles where they converge and splay out between
-        const u = R() * 2 - 1, th = R() * Math.PI * 2, rr = 1.7 + R() * 0.6;
-        p.set(Math.sqrt(1 - u * u) * Math.cos(th) * rr, u * rr * 1.25, Math.sqrt(1 - u * u) * Math.sin(th) * rr);
-        const n1 = Math.floor(R() * NODES.length);
-        let n2 = Math.floor(R() * NODES.length); if (n2 === n1) n2 = (n2 + 1) % NODES.length;
-        const u2 = R() * 2 - 1, th2 = R() * Math.PI * 2;
-        const exit = new THREE.Vector3(Math.sqrt(1 - u2 * u2) * Math.cos(th2) * 2.5, u2 * 2.8, Math.sqrt(1 - u2 * u2) * Math.sin(th2) * 2.5);
-        const targets = [NODES[n1], NODES[n2], exit];
-        const low = n1 === 3 || n2 === 3, high = n1 === 4 || n2 === 4 || n1 === 5 || n2 === 5;
-        const rr2 = R();
-        const warm = (low && rr2 < 0.42) || rr2 < 0.04, violet = !warm && high && rr2 < 0.4, ivory = !warm && !violet && R() < 0.1;
-        const c = warm ? (R() < 0.45 ? PAL.burnt : R() < 0.6 ? PAL.mamber : PAL.copper)
-          : violet ? (R() < 0.55 ? PAL.violet : PAL.purple)
-          : ivory ? PAL.ivory : PAL.teal.clone().lerp(R() < 0.5 ? PAL.aqua : PAL.cyan, 0.35 + 0.65 * R());
-        const step = 0.045 + R() * 0.02, seed = R(), wob = 0.35 + R() * 0.4;
-        let prev = p.clone(), ti = 0;
-        const S2 = 160;
-        for (let k = 1; k < S2; k++) {
-          const tg = targets[ti];
-          w.copy(tg).sub(p);
-          if (ti < 2 && w.length() < 0.14) { ti++; continue; }
-          flow(p, d);
-          d.multiplyScalar(wob).add(w.normalize());
-          p.addScaledVector(d.normalize(), step);
-          if (ti === 2 && p.length() > 2.45) break;
-          pos.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
-          aT.push((k - 1) / S2, k / S2); aS.push(seed, seed);
-          for (let j = 0; j < 2; j++) col.push(c.r, c.g, c.b);
-          prev = p.clone();
-        }
+    };
+    for (let i = 0; i < 8; i++) leaf((i / 8) * Math.PI * 2 + Math.PI / 8, yCap + 0.08, 0.36, 0.13, 0.75);           // lower tier
+    for (let i = 0; i < 8; i++) leaf((i / 8) * Math.PI * 2, yCap + 0.3, 0.52, 0.12, 0.7);                              // upper tier
+    // volutes: from stalks (cauliculi) between the upper leaves, spirals rolling out under the abacus's corners
+    const spiral = (c: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, r0: number, turns: number, k: number, col: RGB) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 64; i++) {
+        const t = i / 64, a = t * turns * Math.PI * 2, r = r0 * Math.pow(0.32, t);
+        pts.push(c.clone().add(u.clone().multiplyScalar(Math.cos(a) * r)).add(v.clone().multiplyScalar(-Math.sin(a) * r)));
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('aT', new THREE.Float32BufferAttribute(aT, 1));
-      g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const mat = mk(/* glsl */`
-attribute float aT; attribute float aS; attribute vec3 color; varying float vT; varying float vS; varying vec3 vC; varying float vD;
-void main(){
-  vec3 p = position + drift(position, aS) * 0.025;
-  vT = aT; vS = aS; vC = color;
-  vec4 w = modelMatrix * vec4(p, 1.0); vD = distance(w.xyz, cameraPosition);
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`, /* glsl */`
-varying float vT; varying float vS; varying vec3 vC; varying float vD;
-void main(){
-  float ends = smoothstep(0.0, 0.06, vT) * (1.0 - smoothstep(0.55, 0.9, vT));
-  float sig = fract(uTime * (0.05 + 0.05 * vS) + vS * 7.0);
-  float pulse = exp(-pow((vT - sig) * 14.0, 2.0));
-  float a = ends * (0.14 + 0.62 * pulse) * (0.7 + 0.3 * sin(uTime * 0.4 + vS * 20.0));
-  gl_FragColor = vec4(vC * a * uGain * clamp(5.0 / vD, 0.6, 1.4), 1.0);
-}`);
-      const lines = new THREE.LineSegments(g, mat);
-      lines.renderOrder = 13;
-      this.group.add(lines);
+      column.poly(pts, col, k);
+      return pts[0];
+    };
+    for (let i = 0; i < 4; i++) {
+      const corner = (i / 4) * Math.PI * 2 + Math.PI / 4, cd = V3(Math.cos(corner), 0, Math.sin(corner));
+      for (const sgn of [-1, 1]) {
+        // corner helices: in the vertical plane through the corner, a pair meeting under it
+        const side = V3(-cd.z, 0, cd.x).multiplyScalar(sgn * 0.09);
+        const cc = cd.clone().multiplyScalar(bellR(yAbacus) * 1.18).add(side).add(V3(0, yAbacus - 0.14, 0));
+        const st = spiral(cc, cd, V3(0, 1, 0), 0.13, 2.1, 0.95, C.ice);
+        spiral(cc.clone().add(cd.clone().multiplyScalar(-0.012)), cd, V3(0, 1, 0), 0.115, 2.0, 0.5, C.cobalt);
+        // its stalk down to the bell between the leaves
+        const base = V3(Math.cos(corner + sgn * 0.35), 0, Math.sin(corner + sgn * 0.35)).multiplyScalar(bellR(yCap + 0.55)).add(V3(0, yCap + 0.55, 0));
+        column.seg(base, st, C.cobalt, 0.6);
+        anchors.volute.push(cc.clone());
+        // inner helices: smaller, on the face between the corners
+        const face = corner + sgn * (Math.PI / 4) * 0.55, fd = V3(Math.cos(face), 0, Math.sin(face));
+        spiral(fd.clone().multiplyScalar(bellR(yAbacus) * 1.04).add(V3(0, yAbacus - 0.16, 0)), V3(-fd.z, 0, fd.x).multiplyScalar(sgn), V3(0, 1, 0), 0.07, 1.6, 0.6, C.cobalt);
+      }
+    }
+    // the abacus: concave sides between chamfered corners, top and bottom edge, with a fleuron at the middle of each side
+    const ab = (y: number) => {
+      const pts: THREE.Vector3[] = [], half = bellR(yAbacus) * 1.42;
+      for (let s = 0; s < 4; s++) for (let j = 0; j <= 16; j++) {
+        const t = j / 16, an = (s / 4) * Math.PI * 2 + Math.PI / 4;
+        const p0 = V3(Math.cos(an), 0, Math.sin(an)).multiplyScalar(half), p1 = V3(Math.cos(an + Math.PI / 2), 0, Math.sin(an + Math.PI / 2)).multiplyScalar(half);
+        const p = p0.clone().lerp(p1, t);
+        p.multiplyScalar(1 - 0.16 * Math.sin(Math.PI * t));
+        pts.push(p.add(V3(0, y, 0)));
+      }
+      return pts;
+    };
+    const ab0 = ab(yAbacus), ab1 = ab(yTop);
+    column.poly(ab0, C.ice, 0.9, true); column.poly(ab1, C.ice, 0.9, true);
+    for (let i = 0; i < ab0.length; i += 17) column.seg(ab0[i], ab1[i], C.ice, 0.8);
+    for (let s = 0; s < 4; s++) {
+      const a = (s / 4) * Math.PI * 2 + Math.PI / 2, c = V3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(bellR(yAbacus) * 1.2).add(V3(0, (yAbacus + yTop) / 2, 0));
+      const u = V3(-Math.sin(a), 0, Math.cos(a)), v = V3(0, 1, 0);
+      const fl: THREE.Vector3[] = [];
+      for (let i = 0; i <= 48; i++) { const t = (i / 48) * Math.PI * 2, r = 0.05 * (0.6 + 0.4 * Math.abs(Math.cos(t * 3))); fl.push(c.clone().add(u.clone().multiplyScalar(Math.cos(t) * r)).add(v.clone().multiplyScalar(Math.sin(t) * r))); }
+      column.poly(fl, C.ice, 0.8);
+    }
+    // the column's own numbers, along it
+    const lv = (y: number) => (y + 5).toFixed(3);
+    labels.push({ t: `D ${D.toFixed(3)}`, p: V3(R0 * 1.25, 0.6, 0.05), r: V3(0, 0, -1), u: V3(0, 1, 0), h: 0.04, c: C.ice, live: 0 });
+    labels.push({ t: `H/D ${(8.63 / D).toFixed(2)}`, p: V3(-R0 * 1.3, 1.6, -0.2), r: V3(0, 0, 1), u: V3(0, 1, 0), h: 0.04, c: C.ice, live: 0 });
+    labels.push({ t: `+${lv(yAbacus)}`, p: V3(bellR(yAbacus) * 1.5, yAbacus + 0.02, 0), r: V3(0, 0, -1), u: V3(0, 1, 0), h: 0.035, c: C.ice, live: 0 });
+    labels.push({ t: `+${lv(yCap)}`, p: V3(rTop * 1.6, yCap + 0.02, 0.1), r: V3(0, 0, -1), u: V3(0, 1, 0), h: 0.035, c: C.ice, live: 0 });
+    labels.push({ t: `1/6 ENTASIS`, p: V3(0.05, 1.0, R0 * 1.25), r: V3(1, 0, 0), u: V3(0, 1, 0), h: 0.032, c: C.ice, live: 0 });
+    for (let i = 0; i < (small ? 10 : 22); i++) {             // coordinates of the scattered vertices, low in the column
+      const y = -0.5 - R() * 4.2, a = R() * Math.PI * 2, r = radiusAt(Math.max(y, yShaft0)) * (1.1 + dis(y) * 1.6 * R());
+      const p = V3(Math.cos(a) * r, y, Math.sin(a) * r), rr = V3(-Math.sin(a), 0, Math.cos(a));
+      labels.push({ t: `${f3(p.x)} ${f3(p.y + 5)} ${f3(-p.z)}`, p, r: rr, u: V3(0, 1, 0), h: 0.03 + 0.02 * R(), c: R() < 0.2 ? C.white : C.ice, live: R() < 0.35 ? 1 : 0 });
     }
 
-    // ------------------------------------------------------------------ architectural fragments (ivory wireframe)
+    // ============================================================================================ 2. the vault
+    // a barrel vault of radius 1.9 m springing at y = -2.6, its crown through the column at -0.7, its axis turned 35°
     {
-      const pos: number[] = [], aS: number[] = [];
-      const seg = (a: THREE.Vector3, b: THREE.Vector3, s: number) => { pos.push(a.x, a.y, a.z, b.x, b.y, b.z); aS.push(s, s); };
-      const boxes = [
-        [0.0, 0.1, 0.0, 2.2, 3.2, 1.6, 0.26], [0.5, 0.9, -0.3, 1.1, 1.3, 1.1, -0.52], [-0.7, -0.6, 0.4, 1.5, 0.9, 1.2, 0.78],
-        [0.2, -1.2, 0.1, 3.0, 0.5, 2.0, 0.0], [-0.3, 1.5, 0.2, 0.8, 1.8, 0.8, 1.05], [0.9, -0.2, 0.6, 0.6, 2.4, 0.6, -0.26],
-        [-1.1, 0.4, -0.5, 0.9, 0.9, 2.4, 0.39], [0.0, 0.0, 0.0, 3.6, 4.4, 3.0, -0.13],
-      ];
-      for (const [cx, cy, cz, sx, sy, sz, rot] of boxes) {
-        const s = R();
-        const M = new THREE.Matrix4().makeRotationY(rot).setPosition(cx, cy, cz);
-        const v = (x: number, y: number, z: number) => new THREE.Vector3(x * sx / 2, y * sy / 2, z * sz / 2).applyMatrix4(M);
-        const E: [number[], number[]][] = [];
-        for (const y of [-1, 1]) for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) E.push([[a[0], y, a[1]], [b[0], y, b[1]]]);
-        for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) E.push([[x, -1, z], [x, 1, z]]);
-        for (const [a, b] of E) if (R() > 0.32) seg(v(a[0], a[1], a[2]), v(b[0], b[1], b[2]), s);
-        // floor plates with fine mullions within some volumes
-        if (sy > 1.2 && R() < 0.75) {
-          const n = Math.max(2, Math.round(sy / 0.42));
-          for (let k = 1; k < n; k++) {
-            const y = -1 + (2 * k) / n;
-            if (R() < 0.45) continue;
-            for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) if (R() > 0.2) seg(v(a[0], y, a[1]), v(b[0], y, b[1]), s);
-            const m = 3 + Math.floor(R() * 5);
-            for (let j = 1; j < m; j++) if (R() < 0.6) { const x = -1 + (2 * j) / m; seg(v(x, y, -1), v(x, y - 2 / n * 0.9, -1), s); }
+      const VR = 1.9, ys = -2.6, L = 6.6, NB = 11, rot = THREE.MathUtils.degToRad(35);
+      const ax = V3(Math.cos(rot), 0, -Math.sin(rot)), cr = V3(Math.sin(rot), 0, Math.cos(rot));
+      const at = (s: number, th: number, r = VR) => ax.clone().multiplyScalar(s).add(cr.clone().multiplyScalar(Math.cos(th) * r)).add(V3(0, ys + Math.sin(th) * r, 0));
+      const s0 = -L * 0.42;
+      // fragmentation grows toward the far (+) end
+      const frag = (s: number) => smooth(-0.6, L * 0.58, s);
+      for (let b = 0; b <= NB; b++) {
+        const s = s0 + (b / NB) * L, f = frag(s);
+        // the rib: complete near, unfinished far (its arc stops short, at an angle of its own)
+        const th0 = f > 0.2 ? R() * f * 1.1 : 0, th1 = Math.PI - (f > 0.15 ? R() * f * 1.6 : 0);
+        const pts: THREE.Vector3[] = [], inner: THREE.Vector3[] = [];
+        for (let i = 0; i <= 40; i++) { const th = th0 + (th1 - th0) * (i / 40); pts.push(at(s, th)); inner.push(at(s, th, VR - 0.09)); }
+        vault.poly(pts, b % 2 ? C.ivory : C.white, 0.45 * (1 - 0.4 * f));
+        vault.poly(inner, C.amber, 0.25 * (1 - 0.5 * f));
+        anchors.spring.push(at(s, th0), at(s, th1));
+        if (b === 0 || b === NB) for (const th of [0, Math.PI]) labels.push({ t: `${f3(at(s, th).x)} ${f3(at(s, th).y + 5)}`, p: at(s, th).add(V3(0, 0.04, 0)), r: ax.clone(), u: V3(0, 1, 0), h: 0.035, c: C.champagne, live: 0 });
+      }
+      // longitudinal lines and coffers between the ribs: seven rows over the half circle, each a nest of three squares
+      const NR = 7;
+      for (let b = 0; b < NB; b++) {
+        const sA = s0 + (b / NB) * L, sB = s0 + ((b + 1) / NB) * L, f = frag((sA + sB) / 2);
+        for (let r = 0; r < NR; r++) {
+          if (R() < f * 0.55) continue;                       // coffers missing toward the far end
+          const tA = ((r + 0.08) / NR) * Math.PI, tB = ((r + 0.92) / NR) * Math.PI;
+          const lift = f > 0.3 ? f * f * (0.2 + 0.7 * R()) : 0;     // lifted out of the surface along its normal
+          const n = cr.clone().multiplyScalar(Math.cos((tA + tB) / 2)).add(V3(0, Math.sin((tA + tB) / 2), 0)).multiplyScalar(-lift);
+          for (let k = 0; k < 3; k++) {
+            const inset = k * 0.12, rr = VR + k * 0.045;
+            const q = [at(sA + 0.08 + inset * 0.6, tA + inset * 0.2, rr), at(sB - 0.08 - inset * 0.6, tA + inset * 0.2, rr), at(sB - 0.08 - inset * 0.6, tB - inset * 0.2, rr), at(sA + 0.08 + inset * 0.6, tB - inset * 0.2, rr)].map((p) => p.add(n));
+            const col = k === 2 ? C.amber : k === 1 ? C.ivory : C.white;
+            const kk = (0.42 - k * 0.1) * (1 - 0.3 * f);
+            for (let e = 0; e < 4; e++) vault.seg(q[e], q[(e + 1) % 4], col, kk, kk, n.clone().multiplyScalar(0.15), R());
+          }
+          if (lift > 0.25 && R() < 0.5) {                     // the lifted coffer's line of departure
+            const c0 = at((sA + sB) / 2, (tA + tB) / 2);
+            vault.seg(c0, c0.clone().add(n.clone().multiplyScalar(1.6)), C.amber, 0.25, 0.0);
+            if (R() < 0.4) labels.push({ t: `${f3(lift)}`, p: c0.clone().add(n.clone().multiplyScalar(1.1)), r: ax.clone(), u: V3(0, 1, 0), h: 0.03, c: C.amber, live: 1 });
           }
         }
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1));
-      const mat = mk(/* glsl */`
-attribute float aS; varying float vS; varying float vY;
-void main(){
-  float t = uTime * 0.006 * (aS > 0.5 ? 1.0 : -0.7); mat2 r = mat2(cos(t), -sin(t), sin(t), cos(t));
-  vec3 p = position; p.xz = r * p.xz;
-  vS = aS; vY = p.y;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}`, /* glsl */`
-uniform vec3 cIvory, cCyan; varying float vS; varying float vY;
-void main(){
-  float a = 0.27 + 0.07 * sin(uTime * 0.25 + vS * 11.0 + vY * 2.0);
-  gl_FragColor = vec4(mix(cIvory, cCyan, 0.25 * vS) * a * uGain, 1.0);
-}`, { cIvory: { value: PAL.ivory }, cCyan: { value: PAL.cyan } });
-      const lines = new THREE.LineSegments(g, mat);
-      lines.renderOrder = 11;
-      this.group.add(lines);
-    }
-
-    // ------------------------------------------------------------------ translucent layers
-    {
-      const planes = small ? 8 : 14;
-      for (let i = 0; i < planes; i++) {
-        const w = 0.7 + R() * 1.6, h = 0.5 + R() * 1.4;
-        const g = new THREE.PlaneGeometry(w, h);
-        const mat = mk(/* glsl */`
-varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */`
-varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform vec3 cA, cB; uniform float uSeed;
-void main(){
-  vec2 q = abs(vUv - 0.5) * 2.0;
-  float edge = smoothstep(1.0, 0.9, max(q.x, q.y));
-  float rule = smoothstep(0.82, 1.0, abs(fract(vUv.y * 26.0 + uSeed) - 0.5) * 2.0) * 0.6;
-  float rim = smoothstep(0.94, 1.0, max(q.x, q.y));
-  float f = 0.35 + 0.65 * (1.0 - abs(dot(vN, vV)));
-  vec3 c = mix(cA, cB, vUv.y) * (0.06 + 0.07 * rule) * f + cB * rim * 0.16;
-  gl_FragColor = vec4(c * edge * uGain, 1.0);
-}`, { cA: { value: PAL.teal }, cB: { value: PAL.aqua }, uSeed: { value: R() } });
-        const m = new THREE.Mesh(g, mat);
-        m.position.set((R() - 0.5) * 2.2, (R() - 0.5) * 2.6, (R() - 0.5) * 1.8);
-        if (m.position.y > 0.55) { mat.uniforms.cA.value = PAL.purple; mat.uniforms.cB.value = PAL.violet; }
-        else if (m.position.y < -0.6) { mat.uniforms.cB.value = PAL.mamber; }
-        m.rotation.set((R() - 0.5) * 1.2, R() * Math.PI, (R() - 0.5) * 0.8);
-        m.renderOrder = 10;
-        this.group.add(m);
+      for (let r = 0; r <= NR; r++) {
+        const th = (r / NR) * Math.PI, pts: THREE.Vector3[] = [];
+        const len = L * (1 - (r % 3 === 0 ? 0.35 * R() : 0));
+        for (let i = 0; i <= 44; i++) pts.push(at(s0 + (i / 44) * len, th));
+        vault.poly(pts, C.ivory, 0.32);
       }
+      // the groin at the column: a transverse vault of the same radius; its diagonals are half-ellipses
+      for (const sg of [-1, 1]) {
+        const pts: THREE.Vector3[] = [];
+        for (let i = 0; i <= 48; i++) {
+          const th = (i / 48) * Math.PI, xc = Math.cos(th) * VR;
+          pts.push(ax.clone().multiplyScalar(sg * xc).add(cr.clone().multiplyScalar(xc)).add(V3(0, ys + Math.sin(th) * VR, 0)));
+        }
+        vault.poly(pts, C.champagne, 0.7);
+      }
+      for (const s of [-0.95, 0.95]) {                        // the transverse vault's own ribs, either side of the column
+        const pts: THREE.Vector3[] = [];
+        for (let i = 0; i <= 40; i++) { const th = (i / 40) * Math.PI; pts.push(cr.clone().multiplyScalar(s).add(ax.clone().multiplyScalar(Math.cos(th) * VR)).add(V3(0, ys + Math.sin(th) * VR, 0))); }
+        vault.poly(pts, C.white, 0.4);
+      }
+      // lines running on from the unfinished end into the chamber
+      for (let i = 0; i < 18; i++) {
+        const th = R() * Math.PI, p = at(s0 + L, th), dir = ax.clone().add(V3((R() - 0.5) * 0.4, (R() - 0.4) * 0.3, (R() - 0.5) * 0.4)).normalize();
+        vault.seg(p, p.clone().add(dir.multiplyScalar(0.8 + R() * 1.8)), C.ivory, 0.22, 0.0);
+      }
+      labels.push({ t: `R ${VR.toFixed(3)}  π/7`, p: at(s0 - 0.1, Math.PI / 2).add(V3(0, 0.08, 0)), r: cr.clone().negate(), u: V3(0, 1, 0), h: 0.04, c: C.champagne, live: 0 });
     }
 
-    // ------------------------------------------------------------------ copper arcs
+    // ============================================================================================ 3. the oculus
     {
-      const pos: number[] = [];
-      for (let i = 0; i < 6; i++) {
-        const rx = 1.3 + R() * 1.3, ry = 0.9 + R() * 1.6, tilt = (R() - 0.5) * 1.6, rot = R() * Math.PI, a0 = R() * 6.28, span = 1.6 + R() * 2.6;
-        const M = new THREE.Matrix4().makeRotationY(rot).multiply(new THREE.Matrix4().makeRotationX(tilt));
-        let prev: THREE.Vector3 | undefined;
-        for (let k = 0; k <= 90; k++) {
-          const a = a0 + (span * k) / 90;
-          const v = new THREE.Vector3(Math.cos(a) * rx, Math.sin(a * 2.0) * 0.12, Math.sin(a) * ry).applyMatrix4(M);
-          if (prev) pos.push(prev.x, prev.y, prev.z, v.x, v.y, v.z);
-          prev = v;
+      // the capital's centre, and the balcony's eye in these coordinates (4.8 m east of the axis, 1.45 m above the centre)
+      const cap = V3(0, (yCap + yTop) / 2, 0), eye = V3(4.8, 1.45, 0);
+      const n = eye.clone().sub(cap).normalize();             // the dome's apex looks at the balcony
+      const DR = 1.75, OR = 0.56;
+      const dc = cap.clone().add(n.clone().multiplyScalar(-0.15));   // the dome's centre, just behind the capital
+      const u = V3(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u).normalize();
+      const sph = (phi: number, th: number, r = DR) => dc.clone().add(n.clone().multiplyScalar(Math.cos(phi) * r)).add(u.clone().multiplyScalar(Math.sin(phi) * Math.cos(th) * r)).add(v.clone().multiplyScalar(Math.sin(phi) * Math.sin(th) * r));
+      const phiO = Math.asin(OR / DR), phiE = Math.PI / 2;
+      // only part of the dome is built: a sector of about 230°, its rings thinning toward the open side
+      const thA = THREE.MathUtils.degToRad(-115), thB = THREE.MathUtils.degToRad(115);
+      const inSector = (th: number) => th >= thA && th <= thB;
+      const NRIB = 28, RINGS = 5;
+      for (let i = 0; i < NRIB; i++) {
+        const th = -Math.PI + (i / NRIB) * Math.PI * 2;
+        if (!inSector(th) && R() < 0.8) continue;
+        const end = phiE - (inSector(th) ? R() * 0.35 : 0.6 + R() * 0.3);
+        const pts: THREE.Vector3[] = [];
+        for (let j = 0; j <= 24; j++) pts.push(sph(phiO + (end - phiO) * (j / 24), th));
+        dome.poly(pts, i % 7 === 0 ? C.burnt : C.violet, 0.55);
+        anchors.rib.push(pts[pts.length - 1]);
+      }
+      for (let k = 0; k <= RINGS; k++) {
+        const phi = phiO + (phiE - phiO) * (k / RINGS) * 0.92;
+        const pts: THREE.Vector3[] = [];
+        for (let j = 0; j <= 80; j++) { const th = thA + (thB - thA) * (j / 80); pts.push(sph(phi, th)); }
+        dome.poly(pts, C.purple, 0.45);
+      }
+      // the coffers: in each of five rings, a recessed square within each bay, some in restrained orange, some missing
+      for (let k = 0; k < RINGS; k++) {
+        const pA = phiO + (phiE - phiO) * ((k + 0.15) / RINGS) * 0.92, pB = phiO + (phiE - phiO) * ((k + 0.85) / RINGS) * 0.92;
+        for (let i = 0; i < NRIB; i++) {
+          const tA = -Math.PI + ((i + 0.18) / NRIB) * Math.PI * 2, tB = -Math.PI + ((i + 0.82) / NRIB) * Math.PI * 2;
+          if (!inSector((tA + tB) / 2) || R() < 0.22 + k * 0.06) continue;
+          const orange = R() < 0.09;
+          for (let s = 0; s < 2; s++) {
+            const ip = s * 0.18, it = s * 0.2, r = DR + s * 0.05;
+            const q = [sph(pA + (pB - pA) * ip, tA + (tB - tA) * it, r), sph(pA + (pB - pA) * ip, tB - (tB - tA) * it, r), sph(pB - (pB - pA) * ip, tB - (tB - tA) * it, r), sph(pB - (pB - pA) * ip, tA + (tB - tA) * it, r)];
+            for (let e = 0; e < 4; e++) dome.seg(q[e], q[(e + 1) % 4], orange ? C.amber : C.violet, s ? 0.28 : 0.38);
+          }
         }
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      const mat = mk(/* glsl */`
-varying vec3 vP;
-void main(){ float t = -uTime * 0.01; mat2 r = mat2(cos(t), -sin(t), sin(t), cos(t)); vec3 p = position; p.xz = r * p.xz; vP = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`, /* glsl */`
-uniform vec3 cCopper, cAmber; varying vec3 vP;
-void main(){ float k = 0.5 + 0.5 * sin(vP.y * 4.0 + uTime * 0.3); gl_FragColor = vec4(mix(cCopper, cAmber, k) * 0.3 * uGain, 1.0); }`,
-      { cCopper: { value: PAL.copper }, cAmber: { value: PAL.amber } });
-      const arcs = new THREE.LineSegments(g, mat);
-      arcs.renderOrder = 13;
-      this.group.add(arcs);
+      // the oculus: a double ring, true from the balcony, and its geometry: radial lines and golden-ratio circles
+      for (const rr of [OR, OR * 1.06]) {
+        const pts: THREE.Vector3[] = [];
+        for (let j = 0; j <= 96; j++) { const th = (j / 96) * Math.PI * 2; pts.push(sph(phiO, th, Math.hypot(rr, Math.sqrt(DR * DR - OR * OR)))); }
+        dome.poly(pts, C.violet, 0.95);
+      }
+      const oc = sph(0, 0);                                   // the oculus's centre (on the axis, at the apex)
+      for (let g = 1; g <= 4; g++) {
+        const rr = OR * Math.pow(1.618, g), pts: THREE.Vector3[] = [];
+        const span = Math.PI * (0.5 + 0.35 * R());
+        const st = R() * Math.PI * 2;
+        for (let j = 0; j <= 64; j++) { const th = st + span * (j / 64); pts.push(oc.clone().add(u.clone().multiplyScalar(Math.cos(th) * rr)).add(v.clone().multiplyScalar(Math.sin(th) * rr))); }
+        dome.poly(pts, g === 2 ? C.burnt : C.purple, 0.28);
+        labels.push({ t: `φ^${g} ${(Math.pow(1.618034, g)).toFixed(4)}`, p: pts[64].clone(), r: u.clone(), u: v.clone(), h: 0.04, c: C.violet, live: 0 });
+      }
+      for (let i = 0; i < 28; i++) {
+        if (R() < 0.4) continue;
+        const th = (i / 28) * Math.PI * 2, dd = u.clone().multiplyScalar(Math.cos(th)).add(v.clone().multiplyScalar(Math.sin(th)));
+        dome.seg(oc.clone().add(dd.clone().multiplyScalar(OR * 1.1)), oc.clone().add(dd.clone().multiplyScalar(OR * (2.4 + R() * 3.2))), C.violet, 0.3, 0.0);
+      }
+      labels.push({ t: `360° / 28 = 12.857°`, p: sph(phiO + 0.25, 0.4).add(n.clone().multiplyScalar(0.05)), r: u.clone(), u: v.clone(), h: 0.035, c: C.violet, live: 0 });
+      labels.push({ t: `Ø ${(OR * 2).toFixed(3)}`, p: oc.clone().add(v.clone().multiplyScalar(OR * 1.3)), r: u.clone(), u: v.clone(), h: 0.04, c: C.violet, live: 0 });
     }
 
-    // ------------------------------------------------------------------ particles, nodes, the nucleus
+    // ============================================================================================ anamorphosis
+    // from the chamber's entrance (6.6 m east, eye height): sixteen arcs at different depths make one Roman arch
     {
-      const N = small ? 1100 : 2600;
-      const pos: number[] = [], aS: number[] = [], aK: number[] = [], aF: number[] = [];
-      for (let i = 0; i < N; i++) {
-        const node = i < 70;
-        const ni = i % NODES.length;
-        aF.push(node ? (ni === 3 ? 1 : ni === 4 || ni === 5 ? 2 : 0) : 0);
-        let x: number, y: number, z: number;
-        if (node) {                                         // gathered about the synaptic nodes
-          const nd = NODES[i % NODES.length], r = i < NODES.length ? 0 : 0.05 + R() * 0.25;
-          const u = R() * 2 - 1, th = R() * Math.PI * 2;
-          x = nd.x + Math.sqrt(1 - u * u) * Math.cos(th) * r; y = nd.y + u * r; z = nd.z + Math.sqrt(1 - u * u) * Math.sin(th) * r;
-        } else {
-          const r = 0.6 + Math.pow(R(), 0.7) * 2.8, u = R() * 2 - 1, th = R() * Math.PI * 2;
-          x = Math.sqrt(1 - u * u) * Math.cos(th) * r; y = u * r * 1.2; z = Math.sqrt(1 - u * u) * Math.sin(th) * r;
+      const eye = V3(6.6, -3.35, -0.4), P0 = V3(0, -0.2, 0);
+      const fw = P0.clone().sub(eye).normalize(), u = fw.clone().cross(V3(0, 1, 0)).normalize(), v = u.clone().cross(fw).normalize();
+      const AR = 3.1, N = 16;
+      for (let a = 0; a < N; a++) {
+        const s = 0.5 + (((a * 7) % N) / N) * 1.15;           // each arc's depth along its rays, scattered
+        const pts: THREE.Vector3[] = [];
+        for (let j = 0; j <= 10; j++) {
+          const th = Math.PI * ((a + (j / 10) * 0.86 + 0.07) / N);
+          const q = P0.clone().add(u.clone().multiplyScalar(Math.cos(th) * AR)).add(v.clone().multiplyScalar(Math.sin(th) * AR));
+          pts.push(eye.clone().add(q.sub(eye).multiplyScalar(s)));
         }
-        pos.push(x, y, z);
-        aS.push(R()); aK.push(node ? 1 : R() < 0.06 ? 2 : 0);
+        conn.poly(pts, C.white, 0.95);
       }
-      pos.push(0.0, 0.2, 0.0); aS.push(0.3); aK.push(4); aF.push(0);              // the inner glow
-      pos.push(0.12, -0.15, 0.05); aS.push(0.5); aK.push(3); aF.push(0);         // the nucleus
+      for (const sg of [-1, 1]) {                             // the arch's jambs, also in depth
+        const s = sg < 0 ? 0.72 : 1.38;
+        const q0 = P0.clone().add(u.clone().multiplyScalar(sg * AR)), q1 = q0.clone().add(v.clone().multiplyScalar(-2.6));
+        conn.seg(eye.clone().add(q0.sub(eye).multiplyScalar(s)), eye.clone().add(q1.sub(eye).multiplyScalar(s)), C.white, 0.6, 0.15);
+      }
+    }
+
+    // ============================================================================================ connective lines
+    {
+      const bez = (a: THREE.Vector3, b: THREE.Vector3, c1: THREE.Vector3, c2: THREE.Vector3, k0: number, k1: number, col: RGB, seed: number, n = 36) => {
+        let prev = a;
+        for (let i = 1; i <= n; i++) {
+          const t = i / n, it = 1 - t;
+          const p = a.clone().multiplyScalar(it * it * it).add(c1.clone().multiplyScalar(3 * it * it * t)).add(c2.clone().multiplyScalar(3 * it * t * t)).add(b.clone().multiplyScalar(t * t * t));
+          const k = (k0 + (k1 - k0) * t) * (0.6 + 0.4 * Math.sin(t * Math.PI));
+          conn.seg(prev, p, col, k, k, undefined, seed + t * 0.05);
+          prev = p;
+        }
+      };
+      const pick = <T,>(arr: T[]) => arr[Math.floor(R() * arr.length)];
+      const curl = (p: THREE.Vector3, k: number) => p.clone().add(V3(-p.z, 0, p.x).normalize().multiplyScalar(k)).add(V3(0, (R() - 0.5) * k, 0));
+      const nCurves = small ? 36 : 64;
+      for (let i = 0; i < nCurves; i++) {
+        const kind = R();
+        let a: THREE.Vector3, b: THREE.Vector3;
+        if (kind < 0.3 && anchors.volute.length && anchors.rib.length) { a = pick(anchors.volute); b = pick(anchors.rib); }
+        else if (kind < 0.6 && anchors.spring.length && anchors.frag.length) { a = pick(anchors.spring); b = pick(anchors.frag); }
+        else if (kind < 0.8 && anchors.rib.length && anchors.spring.length) { a = pick(anchors.rib); b = pick(anchors.spring); }
+        else { const t = R() * Math.PI * 2, r = 2.4 + R() * 1.4; a = V3(Math.cos(t) * r, FLOOR + 0.8 + R() * 1.6, Math.sin(t) * r); b = pick(anchors.frag.length ? anchors.frag : anchors.volute); }
+        const col = R() < 0.12 ? C.champagne : C.white;
+        bez(a, b, curl(a.clone().lerp(b, 0.33), 1.2 + R() * 2.2), curl(a.clone().lerp(b, 0.66), -(0.8 + R() * 2.0)), 0.07 + R() * 0.2, 0.05 + R() * 0.15, col, R(), 30);
+      }
+      // long verticals through the chamber, floor toward ceiling, broken where they cross the composition
+      for (let i = 0; i < (small ? 5 : 9); i++) {
+        const t = R() * Math.PI * 2, r = 1.2 + R() * 3.0, x = Math.cos(t) * r, z = Math.sin(t) * r;
+        let y = FLOOR + 0.2 + R() * 0.8;
+        while (y < 5.4) { const l = 0.4 + R() * 2.2; if (R() < 0.7) conn.seg(V3(x, y, z), V3(x, Math.min(5.4, y + l), z), C.white, 0.06 + R() * 0.08); y += l + R() * 0.6; }
+      }
+    }
+
+    // ============================================================================================ build
+    const mk = (L: Lines, emit: number, signal = 0, order = 12) => {
+      const m = new THREE.ShaderMaterial({
+        vertexShader: LINE_VS, fragmentShader: sceneFS(LINE_FS, emit),
+        uniforms: { uTime: { value: 0 }, uGain: { value: 1 }, uSignal: { value: signal }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(m);
+      const o = new THREE.LineSegments(L.geometry(), m);
+      o.renderOrder = order;
+      o.frustumCulled = false;
+      this.group.add(o);
+    };
+    mk(column, 2.6); mk(vault, 2.2); mk(dome, 2.4); mk(conn, 2.0, 0.8, 13);
+
+    // points: the vertices where the column becomes information
+    {
+      const g = new THREE.BufferGeometry(), P: number[] = [], Cc: number[] = [], S: number[] = [];
+      for (const q of points) { P.push(q.p.x, q.p.y, q.p.z); Cc.push(q.c[0] * q.k, q.c[1] * q.k, q.c[2] * q.k); S.push(q.s); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+      g.setAttribute('seed', new THREE.Float32BufferAttribute(S, 1));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`uniform float uPx, uTime; attribute vec3 color; attribute float seed; varying vec3 vC; varying float vA;
+void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vC = color; vA = 0.55 + 0.45 * sin(uTime * 0.4 + seed * 31.0);
+  gl_PointSize = clamp(uPx * 0.018 / -mv.z, 1.5, 6.0); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain; varying vec3 vC; varying float vA;
+void main(){ vec2 q = gl_PointCoord - 0.5; float d = dot(q, q); if (d > 0.25) discard; gl_FragColor = vec4(vC * vA * uGain * exp(-d * 14.0), 1.0); }`, 2.4),
+        uniforms: { uPx: { value: 900 }, uTime: { value: 0 }, uGain: { value: 1 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(m);
+      this.pointMat = m;
+      const o = new THREE.Points(g, m);
+      o.renderOrder = 14; o.frustumCulled = false;
+      this.group.add(o);
+    }
+
+    // numerals: one atlas of thin glyphs, one draw call of quads set into the geometry
+    {
+      const uniq = [...new Set('0123456789.,:-+=°/√φπθ×xyzrhDRØ^ ENTASI'.split(''))];
+      const COLS = 8, ROWS = Math.ceil(uniq.length / COLS), CELL = 64;
+      const cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = ROWS * CELL;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
+      const paint = () => {
+        const g = cv.getContext('2d')!;
+        g.clearRect(0, 0, cv.width, cv.height);
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = '200 46px Jost, "Helvetica Neue", Arial, sans-serif';
+        uniq.forEach((ch, i) => g.fillText(ch, (i % COLS + 0.5) * CELL, (Math.floor(i / COLS) + 0.54) * CELL));
+        tex.needsUpdate = true;
+      };
+      paint();
+      document.fonts.ready.then(paint);
+      const P: number[] = [], UV: number[] = [], Cc: number[] = [], L: number[] = [], idx: number[] = [];
+      let q = 0;
+      for (const lab of labels) {
+        const adv = lab.h * 0.6, seed = R();
+        lab.t.split('').forEach((ch, i) => {
+          const gi = uniq.indexOf(ch);
+          if (ch === ' ' || gi < 0) return;
+          const c0 = lab.p.clone().add(lab.r.clone().multiplyScalar(i * adv));
+          const hw = lab.r.clone().multiplyScalar(lab.h * 0.5), hh = lab.u.clone().multiplyScalar(lab.h * 0.5);
+          const corners = [c0.clone().sub(hw).sub(hh), c0.clone().add(hw).sub(hh), c0.clone().add(hw).add(hh), c0.clone().sub(hw).add(hh)];
+          const u0 = (gi % COLS) / COLS, v0 = 1 - (Math.floor(gi / COLS) + 1) / ROWS, du = 1 / COLS, dv = 1 / ROWS;
+          const uvs = [[u0, v0], [u0 + du, v0], [u0 + du, v0 + dv], [u0, v0 + dv]];
+          corners.forEach((c, k) => { P.push(c.x, c.y, c.z); UV.push(uvs[k][0], uvs[k][1]); Cc.push(...lab.c); L.push(gi < 8 && lab.live ? 1 : 0, seed, gi); });
+          idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
+          q += 4;
+        });
+      }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1));
-      g.setAttribute('aK', new THREE.Float32BufferAttribute(aK, 1));
-      g.setAttribute('aF', new THREE.Float32BufferAttribute(aF, 1));
-      const mat = mk(/* glsl */`
-attribute float aS; attribute float aK; attribute float aF; varying float vK; varying float vS; varying float vA; varying float vF;
-uniform float uPx;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+      g.setAttribute('live', new THREE.Float32BufferAttribute(L, 3));
+      g.setIndex(idx);
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`uniform float uTime; attribute vec3 color; attribute vec3 live; varying vec2 vUv; varying vec3 vC; varying float vA;
 void main(){
-  vec3 p = position + (aK < 0.5 ? drift(position * 0.7, aS) * 0.12 : drift(position, aS) * 0.02);
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  float size = aK > 3.5 ? 4.2 : aK > 2.5 ? 1.0 : aK > 0.5 && aK < 1.5 ? 0.07 : 0.016 + 0.014 * aS;
-  gl_PointSize = clamp(size * uPx / -mv.z, 1.0, aK > 3.5 ? 900.0 : aK > 2.5 ? 220.0 : 40.0);
-  vK = aK; vS = aS; vF = aF;
-  vA = aK > 0.5 && aK < 1.5 ? 0.5 + 0.5 * sin(uTime * (0.6 + aS) + aS * 30.0) : 0.6 + 0.4 * sin(uTime * 1.3 + aS * 50.0);
-  if (aK > 3.5) vA = 0.9 + 0.1 * sin(uTime * 0.3);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec2 st = uv;
+  // a few figures recompute, slowly: their digits step through the atlas's first row (the digits 0-7)
+  if (live.x > 0.5) { float d = mod(live.z + floor(uTime * 0.45 + live.y * 37.0), 8.0); st.x += (d - live.z) / ${COLS}.0; }
+  vUv = st; vC = color;
+  // legible only from close by, and breathing a little
+  vA = smoothstep(7.5, 2.5, -mv.z) * (0.65 + 0.35 * sin(uTime * 0.3 + live.y * 19.0));
   gl_Position = projectionMatrix * mv;
-}`, /* glsl */`
-varying float vK; varying float vS; varying float vA; varying float vF; uniform vec3 cCyan, cIvory, cAmber, cAqua, cBurnt, cViolet;
-void main(){
-  vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0;
-  if (r > 1.0) discard;
-  float soft = exp(-r * r * (vK > 3.5 ? 3.0 : vK > 2.5 ? 5.0 : 3.5));
-  vec3 c = vK > 3.5 ? cAqua * 0.5 : vK > 2.5 ? mix(cAmber, cIvory, 0.35) : vK > 1.5 ? cAmber : vK > 0.5 ? mix(cAqua, cCyan, vS) : mix(cCyan, cIvory, vS * 0.6);
-  if (vF > 1.5) c = mix(cViolet, cIvory, vS * 0.3) * 1.15; else if (vF > 0.5) c = mix(cBurnt, cAmber, vS) * 1.2;
-  float a = vK > 3.5 ? 0.14 : vK > 2.5 ? 0.55 : vK > 0.5 && vK < 1.5 ? 0.5 : 0.5;
-  gl_FragColor = vec4(c * soft * a * vA * uGain, 1.0);
-}`, { cCyan: { value: PAL.cyan }, cIvory: { value: PAL.ivory }, cAmber: { value: PAL.amber }, cAqua: { value: PAL.aqua }, cBurnt: { value: PAL.burnt }, cViolet: { value: PAL.violet }, uPx: { value: 900 } });
-      const pts = new THREE.Points(g, mat);
-      pts.renderOrder = 14;
-      this.group.add(pts);
-      this.pointMat = mat;
+}`,
+        fragmentShader: sceneFS(/* glsl */`uniform sampler2D map; uniform float uGain; varying vec2 vUv; varying vec3 vC; varying float vA;
+void main(){ float a = texture2D(map, vUv).r; if (a < 0.02) discard; gl_FragColor = vec4(vC * a * vA * 0.8 * uGain, 1.0); }`, 2.2),
+        uniforms: { map: { value: tex }, uTime: { value: 0 }, uGain: { value: 1 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      });
+      this.mats.push(m);
+      const o = new THREE.Mesh(g, m);
+      o.renderOrder = 15; o.frustumCulled = false;
+      this.group.add(o);
     }
 
-    // picking: the volume it occupies
-    this.proxy = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
-    this.proxy.scale.set(1.22, 1.55, 1.22);
+    // picking: the volume it occupies (the column, the vault's span, the dome)
+    this.proxy = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
+    this.proxy.scale.set(3.2, 4.6, 3.2);
     this.proxy.position.copy(centre);
     this.proxy.updateMatrixWorld(true);
-    for (const o of this.group.children) o.frustumCulled = false;
   }
-  private pointMat?: THREE.ShaderMaterial;
   /** The Dark raises its light a little */
-  setMode(m: number) { this.gainT = m ? 1.35 : 1; }
+  setMode(m: number) { this.gainT = m ? 1.3 : 1; }
   update(time: number, dt: number, viewportH: number, visible: boolean) {
     this.group.visible = visible;
     if (!visible) return;
