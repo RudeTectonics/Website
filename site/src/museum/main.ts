@@ -1538,7 +1538,7 @@ function tourStops(): TourStop[] {
   const by = (pre: string, key: (f: { centre: number[] }) => number) => ids(pre).sort((a, b) => key(a) - key(b)).map((f) => f.id);
   // the atrium, then the Architecture hall: up its east wall, Javits at the end, down the west wall
   view('atrium', [0, -12], [0, 17, 6.4]);
-  view('biography', [11.6, 11.2], [14, 11.2, 1.7], 56);
+  view('biography', [9.8, 11.2], [14, 11.2, 1.75], 56);
   by('arch_e', (f) => f.centre[1]).forEach(atWork);
   atWork('arch_end');
   by('arch_w', (f) => -f.centre[1]).forEach(atWork);
@@ -1965,7 +1965,8 @@ async function boot() {
   ]);
   if (def.signs) SIGN_AT = def.signs;
   // (1 January 2027) the inscriptions now sit just above the portals: each gallery's name hangs above its inscription
-  SIGN_AT = { ...SIGN_AT, architecture: [0, 17.0, 12.55], art: [-14.0, 3.0, 7.85], vision: [14.0, 3.0, 9.85] };
+  // (2 January 2027) the inscriptions moved beside the portals: each gallery's name hangs above its portal again
+  SIGN_AT = { ...SIGN_AT, architecture: [0, 17.0, 11.3], art: [-14.0, 3.0, 6.8], vision: [14.0, 3.0, 8.8] };
   if (def.line_cams) {
     const c0 = def.line_cams.c0;
     C0 = P(c0.loc, c0.target, c0.vfov, 0);
@@ -2015,10 +2016,12 @@ async function boot() {
     world.scene.add(plaques.group);
     // (1 January 2027) the entrance: the biography plaque on the atrium's east wall, on the right on the way to the
     // Architecture Gallery; the inscriptions above the three galleries' entrances (atrium: walls at x = +-14, y = 17)
-    entrance = new Entrance(content.about, { centre: [14.0, 11.2, 1.62], normal: [-1, 0, 0], w: 2.2, h: 1.26 }, [
-      { text: 'Architecture gives physical form to the invisible relationships between human existence, space, and time.', at: [0, 17.0, 11.45], normal: [0, -1, 0], width: 10.0, cap: 0.2 },
-      { text: 'Art is not an explanation of reality, but an invitation to perceive what reality alone cannot reveal.', at: [-14.0, 3.0, 6.95], normal: [1, 0, 0], width: 7.4, cap: 0.16 },
-      { text: 'Every act of creation begins in the space between what is known and what the mind refuses to accept as impossible.', at: [14.0, 3.0, 8.95], normal: [-1, 0, 0], width: 7.4, cap: 0.16 },
+    // (2 January 2027) the plaque at four times its area; each inscription on the wall to the right of its portal
+    // (as one faces it), its left edge 0.8 m from the opening, centred at eye level
+    entrance = new Entrance(content.about, { centre: [14.0, 11.2, 1.72], normal: [-1, 0, 0], w: 4.4, h: 2.5 }, [
+      { title: 'Architecture', text: '\u201CArchitecture gives physical form to the invisible relationships between human existence, space, and time.\u201D', at: [5.0, 17.0, 1.62], normal: [0, -1, 0], width: 2.4, cap: 0.05 },
+      { title: 'Art', text: '\u201CArt is not an explanation of reality, but an invitation to perceive what reality alone cannot reveal.\u201D', at: [-14.0, 8.0, 1.62], normal: [1, 0, 0], width: 2.4, cap: 0.05 },
+      { title: 'Concepts of the Mind', text: '\u201CEvery act of creation begins in the space between what is known and what the mind refuses to accept as impossible.\u201D', at: [14.0, -2.0, 1.62], normal: [-1, 0, 0], width: 2.4, cap: 0.05 },
     ]);
     entrance.setMix(lightMix);
     world.scene.add(entrance.group);

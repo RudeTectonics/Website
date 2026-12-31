@@ -6,8 +6,10 @@
  *   behind it washes the wall around its edges, so it floats on a fine line of light. The lettering is inlaid in white,
  *   set in two columns of a comfortable measure. The stone has a faint mineral grain and a controlled sheen: enough to
  *   read as polished, never enough to glare over the text. Selecting it opens the text in a larger reading view.
- * - An inscription above the entrance to each gallery, in dark bronze letters standing a few millimetres off the wall
- *   (their fine shadow beneath them), as letters fixed to the wall rather than words in the interface.
+ * - An inscription beside the entrance to each gallery, on the wall to its right (2 January 2027; they were above the
+ *   portals), as museum wall text: the gallery's name over a hairline, the sentence in light serif capitals and
+ *   lower case, graphite letters applied to the wall rather than words in the interface.
+ * - (2 January 2027) The plaque is now monumental, 4.4 x 2.5 m, its text in the site's light faces in three columns.
  *
  * Both are drawn once into textures (fonts loaded first) and kept for a lost-context restore (gpu.ts).
  */
@@ -18,7 +20,7 @@ import { sceneFS, SCENE_GLSL, HDRU, PROBE_U, PROBE_GLSL } from './post';
 const b2t = (v: number[]) => new THREE.Vector3(v[0], v[2], -v[1]);
 
 export interface Biography { title: string; body: string[] }
-export interface Inscription { text: string; at: number[]; normal: number[]; width: number; cap?: number }
+export interface Inscription { text: string; title?: string; at: number[]; normal: number[]; width: number; cap?: number }
 
 const SERIF = '"Cormorant Garamond", "Iowan Old Style", Georgia, serif';
 
@@ -38,7 +40,6 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number, spacing = 
 function spaced(g: CanvasRenderingContext2D, s: string, x: number, y: number, sp: number) {
   for (const ch of s) { g.fillText(ch, x, y); x += g.measureText(ch).width + sp; }
 }
-const spacedWidth = (g: CanvasRenderingContext2D, s: string, sp: number) => g.measureText(s).width + sp * s.length;
 
 export class Entrance {
   group = new THREE.Group();
@@ -54,7 +55,10 @@ export class Entrance {
 
   // ------------------------------------------------------------------------------------------------ the plaque
   private buildPlaque(bio: Biography, at: { centre: number[]; normal: number[]; w: number; h: number }) {
-    const PXM = 1700;                                            // texels per metre of stone
+    // (2 January 2027) monumental: about four times the stone of before (4.4 x 2.5 m). The text is set in the site's
+    // own light faces: the heading in letterspaced Jost, the biography in Cormorant Garamond Light, three columns of
+    // about fifty-five characters, generous margins, paragraphs separated by half a line
+    const PXM = 880;                                             // texels per metre of stone (a 3.9k x 2.2k mask)
     const CW = Math.round(at.w * PXM), CH = Math.round(at.h * PXM);
     const draw = async () => {
       const c = document.createElement('canvas'); c.width = CW; c.height = CH;
@@ -62,28 +66,35 @@ export class Entrance {
       g.fillStyle = '#000'; g.fillRect(0, 0, CW, CH);
       g.fillStyle = '#fff';
       g.textBaseline = 'alphabetic';
-      const M = 0.15 * PXM, GAP = 0.11 * PXM, colW = (CW - 2 * M - GAP) / 2;
-      // the heading, as the owner's text begins: letterspaced capitals
-      g.font = `500 ${Math.round(0.03 * PXM)}px ${SERIF}`;
-      const sp = 0.012 * PXM;
-      spaced(g, bio.title.toUpperCase(), M, M + 0.03 * PXM, sp);
-      g.fillRect(M, M + 0.058 * PXM, 0.06 * PXM, Math.max(2, 0.0012 * PXM));
-      // the text: two columns, a measure of about 70 characters, paragraphs set apart by a half line
-      const fs = Math.round(0.026 * PXM), lh = fs * 1.5;
-      g.font = `400 ${fs}px ${SERIF}`;
+      const M = 0.34 * PXM, GAP = 0.2 * PXM, NC = 3, colW = (CW - 2 * M - GAP * (NC - 1)) / NC;
+      const head = Math.round(0.03 * PXM);
+      g.font = `300 ${head}px Jost, "Helvetica Neue", Arial, sans-serif`;
+      const sp = 0.34 * head;
+      spaced(g, bio.title.toUpperCase(), M, M + head, sp);
+      g.fillRect(M, M + head * 2.1, 0.09 * PXM, Math.max(1, 0.0014 * PXM));
+      const fs = Math.round(0.047 * PXM), lh = fs * 1.55;
+      g.font = `300 ${fs}px ${SERIF}`;
       const lines: { t: string; gap: boolean }[] = [];
       for (const para of bio.body) { const ls = wrap(g, para, colW); ls.forEach((t, i) => lines.push({ t, gap: i === 0 && lines.length > 0 })); }
-      const top = M + 0.1 * PXM;
-      const total = lines.reduce((s, l) => s + lh + (l.gap ? lh * 0.5 : 0), 0);
-      // break the columns near the middle, at a paragraph's start where one is close
-      let acc = 0, split = lines.length;
-      for (let i = 0; i < lines.length; i++) {
-        acc += lh + (lines[i].gap ? lh * 0.5 : 0);
-        if (acc >= total / 2) { split = i + 1; for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) if (lines[j].gap) { split = j; break; } break; }
+      const hgt = (l: { gap: boolean }) => lh + (l.gap ? lh * 0.5 : 0);
+      const total = lines.reduce((s2, l) => s2 + hgt(l), 0);
+      // the columns' block centred in the stone below the heading
+      const room = CH - M - (M + head * 3.6);
+      const top = M + head * 3.6 + Math.max(0, (room - total / NC) * 0.42);
+      // columns of even length, each break moved to a paragraph's start where one is within three lines
+      const breaks: number[] = [];
+      let acc = 0;
+      for (let i = 0, k = 1; i < lines.length && k < NC; i++) {
+        acc += hgt(lines[i]);
+        if (acc >= (total * k) / NC) {
+          let br = i + 1;
+          for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) if (lines[j].gap) { br = j; break; }
+          breaks.push(br); k++;
+        }
       }
-      let x = M, y = top;
+      let col = 0, x = M, y = top;
       lines.forEach((l, i) => {
-        if (i === split) { x = M + colW + GAP; y = top; }
+        if (breaks.includes(i)) { col++; x = M + col * (colW + GAP); y = top; }
         else if (l.gap) y += lh * 0.5;
         y += lh;
         g.fillText(l.t, x, y - lh * 0.3);
@@ -120,12 +131,21 @@ void main(){
   float cloud = vnoise(m * 3.0) * 0.6 + vnoise(m * 9.0) * 0.4;
   float grain = vnoise(m * 260.0);
   float fleck = smoothstep(0.93, 0.985, hash(floor(m * 900.0))) * (0.5 + 0.5 * vnoise(m * 40.0));
-  vec3 stone = vec3(0.014, 0.0145, 0.016) * (0.8 + 0.4 * cloud) + vec3(0.006) * grain + vec3(0.07, 0.07, 0.075) * fleck;
+  // (2 January 2027) the depth of an absolute black: faint feldspar crystals a few millimetres across, darker veils
+  // within the cloud, and the quartz flecks catching the light only at some angles
+  float xtal = smoothstep(0.62, 0.8, vnoise(m * 140.0 + 3.1)) * smoothstep(0.35, 0.7, vnoise(m * 11.0 + 7.0));
+  float veil = smoothstep(0.45, 0.75, vnoise(m * 1.4 + 11.0));
+  vec3 stone = vec3(0.013, 0.0135, 0.015) * (0.8 + 0.4 * cloud) * (1.0 - 0.25 * veil) + vec3(0.005) * grain
+             + vec3(0.03, 0.03, 0.033) * xtal + vec3(0.07, 0.07, 0.075) * fleck;
   // the polish: a soft, controlled reflection of the bright room (stronger at grazing angles, never a mirror)
   vec3 V = normalize(cameraPosition - vW), N = normalize(vN);
   float F = 0.04 + 0.5 * pow(1.0 - max(dot(V, N), 0.0), 5.0);
   vec3 R = reflect(-V, N);
   vec3 env = mix(vec3(0.42, 0.41, 0.39), vec3(0.78, 0.77, 0.74), smoothstep(-0.3, 0.6, R.y)) * mix(1.0, 0.22, uMix);
+  // the arris: a hair of polished edge along the stone's perimeter catching the room's light
+  vec2 ed = min(vUv, 1.0 - vUv) * uSize;
+  float arris = uFront > 0.5 ? (1.0 - smoothstep(0.0, 0.0035, min(ed.x, ed.y))) : 0.0;
+  stone += vec3(0.16, 0.155, 0.15) * arris * mix(1.0, 0.45, uMix);
   vec3 col = stone + env * F * 0.32;
   float t = 0.0;
   vec3 ink = vec3(0.9, 0.885, 0.85) * mix(0.92, 0.8, uMix);         // the white inlay, lit by the room or the plaque's own light
@@ -182,40 +202,35 @@ void main(){
 
   // ------------------------------------------------------------------------------------------------ inscriptions
   private buildInscription(ins: Inscription) {
-    const PXM = 300;
+    // (2 January 2027) beside each entrance, on the wall to its right, as museum wall text: the gallery's name in
+    // letterspaced Jost Light over a hairline, then the sentence in Cormorant Garamond Light, ranged left in short
+    // lines; graphite letters applied to the wall, standing a millimetre or two proud (the faintest shadow beneath)
+    const PXM = 640;
     const draw = async () => {
       const probe = document.createElement('canvas').getContext('2d')!;
-      const cap = ins.cap ?? 0.15;                                  // cap height, metres
-      const fs = Math.round((cap / 0.64) * PXM);
-      const font = `500 ${fs}px ${SERIF}`;
+      const cap = ins.cap ?? 0.05;
+      const fs = Math.round((cap / 0.62) * PXM);
+      const font = `300 ${fs}px ${SERIF}`;
       probe.font = font;
-      const sp = fs * 0.13;
-      const text = ins.text.toUpperCase();
-      // two balanced lines (three if the width demands), words whole
-      let lines = [text];
-      for (const n of [1, 2, 3]) {
-        const words = text.split(' ');
-        const target = spacedWidth(probe, text, sp) / n;
-        const out: string[] = [];
-        let line = '';
-        for (const w of words) {
-          const t = line ? line + ' ' + w : w;
-          if (spacedWidth(probe, t, sp) > target * 1.08 && line && out.length < n - 1) { out.push(line); line = w; } else line = t;
-        }
-        out.push(line);
-        lines = out;
-        if (Math.max(...out.map((l) => spacedWidth(probe, l, sp))) <= ins.width * PXM) break;
-      }
-      const W = Math.ceil(Math.max(...lines.map((l) => spacedWidth(probe, l, sp))) + fs);
-      const lh = fs * 1.55, H = Math.ceil(lh * lines.length + fs * 0.6);
+      const W = Math.round(ins.width * PXM);
+      const lines = wrap(probe, ins.text, W - fs * 0.4);
+      const hs = Math.round(fs * 0.5), hsp = hs * 0.34;
+      const lh = fs * 1.36, top = ins.title ? hs * 3.4 : 0;
+      const H = Math.ceil(top + lh * lines.length + fs * 0.5);
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d')!;
-      g.font = font; g.textBaseline = 'alphabetic';
+      g.textBaseline = 'alphabetic';
+      const ink = 'rgb(52, 47, 42)';
+      if (ins.title) {
+        g.font = `300 ${hs}px Jost, "Helvetica Neue", Arial, sans-serif`;
+        g.fillStyle = ink; spaced(g, ins.title.toUpperCase(), 0, hs, hsp);
+        g.fillRect(0, hs * 1.9, Math.round(0.1 * PXM), Math.max(1, Math.round(0.0016 * PXM)));
+      }
+      g.font = font;
       lines.forEach((l, i) => {
-        const x = (W - spacedWidth(g, l, sp) + sp) / 2, y = fs * 0.3 + lh * (i + 0.72);
-        // the letters stand 6 mm off the wall: a fine soft shadow just beneath them, then the bronze
-        g.save(); g.filter = `blur(${Math.max(1, fs * 0.02)}px)`; g.fillStyle = 'rgba(40, 32, 24, 0.22)'; spaced(g, l, x + fs * 0.012, y + fs * 0.03, sp); g.restore();
-        g.fillStyle = 'rgb(46, 39, 32)'; spaced(g, l, x, y, sp);
+        const y = top + lh * (i + 0.78);
+        g.save(); g.filter = `blur(${Math.max(1, fs * 0.025)}px)`; g.fillStyle = 'rgba(40, 34, 28, 0.16)'; g.fillText(l, fs * 0.01, y + fs * 0.02); g.restore();
+        g.fillStyle = ink; g.fillText(l, 0, y);
       });
       return c;
     };
@@ -230,8 +245,8 @@ void main(){
 uniform sampler2D map; uniform float uMix; varying vec2 vUv;
 void main(){
   vec4 t = texture2D(map, vUv);
-  // bronze catches a little of the room's light; at night the letters keep a faint warm edge against the dimmer wall
-  vec3 c = t.rgb * mix(1.0, 0.55, uMix) + vec3(0.06, 0.045, 0.03) * uMix * t.a;
+  // graphite letters on the plaster: at night, under the museum's own light, a touch lighter against the dimmer wall
+  vec3 c = t.rgb * mix(1.0, 0.9, uMix) + vec3(0.03, 0.025, 0.02) * uMix * t.a;
   gl_FragColor = vec4(c, t.a);
 }`),
       uniforms: { map: { value: tex }, uMix: { value: 0 }, ...HDRU },

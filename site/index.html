@@ -55,15 +55,20 @@
   <!-- wall labels beside the frames -->
   <div id="labels" aria-hidden="true"></div>
 
-  <!-- the compass -->
+  <!-- the compass (2 January 2027): a square plan of the atrium, the galleries placed outside it where they lie -->
   <nav id="compass" hidden aria-label="Museum">
+    <span class="c-plan" aria-hidden="true"><svg viewBox="-171.43 -50 342.86 100" preserveAspectRatio="xMidYMid slice">
+      <rect class="c-sq" x="-34" y="-34" width="68" height="68" />
+      <path class="c-axis" d="M0-34V-39M-34 0H-44M34 0H44" /><path class="c-axis c-axis-g" d="M-75 0H-85" />
+      <path class="c-tick" d="M-34-34h5M-34-34v5M34-34h-5M34-34v5M-34 34h5M-34 34v-5M34 34h-5M34 34v-5" />
+      <rect class="c-mark" x="-2" y="-2" width="4" height="4" />
+    </svg></span>
     <button class="c-n" data-go="architecture">Architecture</button>
     <button class="c-w" data-go="art">Art</button>
     <button class="c-g" data-go="installation">Installation</button>
-    <button class="c-l" id="light" type="button" aria-pressed="false" aria-label="Lighting: The Light. Switch to The Dark"><span class="l-icon" aria-hidden="true"></span><span class="l-word">The Light</span></button>
-    <span class="c-ring" aria-hidden="true"><svg viewBox="-20 -20 40 40"><circle r="15" /><path class="c-tick" d="M0-15v-4M0 15v4M-15 0h-4M15 0h4" /><circle class="c-dot" r="2.4" /></svg></span>
     <button class="c-e" data-go="vision">Concepts</button>
     <button class="c-s" data-go="pavilion">Atrium</button>
+    <button class="c-l" id="light" type="button" aria-pressed="false" aria-label="Lighting: The Light. Switch to The Dark"><span class="l-icon" aria-hidden="true"></span><span class="l-word">The Light</span></button>
     <p class="c-here" aria-live="polite"></p>
   </nav>
   <p id="hint" hidden></p>
