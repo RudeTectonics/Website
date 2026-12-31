@@ -98,6 +98,14 @@ Each room has its own light; the walls stay one pristine matte white and the flo
   Poly Haven CC0 models). Leaves let the sun through, each plant differs a little in tone, foliage darkens toward
   the ground, far planting takes a trace of the air.
 
+### Phone (1 January 2027)
+- In the installation chamber a swipe up goes on round the sculpture, a swipe down goes back, one viewpoint at a time
+  (a phone has no wheel); the label says so on touch screens. Gestures are timed by their events' own timestamps, so
+  a busy phone no longer takes a quick swipe for a slow drag. The chamber uses the night interface (ivory on dark).
+- Measured on an iPhone 13 profile: pixel ratio 1.5, no multisampling, half-size light maps; 303 MB of textures at
+  arrival, 428 MB peak; drag to look, tap to walk, the wheel, a work opened and closed by touch, the lighting switch
+  and the swipe orbit (about 30° a swipe) all work, with no errors and no reload.
+
 ### Tests (Chromium with a software GPU, against a static production build; scripts in the session scratchpad)
 - **Stability and memory** (`mem.js`: every room, four Architecture works with their images, two artworks, the
   installation with its scroll orbit, Exhibition Mode on and off, a house; two rounds): no lost context and no
