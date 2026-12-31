@@ -446,8 +446,11 @@ addEventListener('wheel', (e) => {
   if (project) return;
   // sideways (a trackpad's two-finger swipe): look around; vertical: walk the museum's route forward or back
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { walker.viewT.yaw += e.deltaX * 0.0022; return; }
+  routeScroll(e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY);
+}, { passive: false });
+/** the museum's route, moved by a scroll (or, in the installation chamber on a touch screen, by a swipe) */
+function routeScroll(dy: number) {
   const now = performance.now();
-  const dy = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
   if (!tour?.ready) { if (now - wheelT > 60) { wheelT = now; stepAlong(dy > 0 ? 1.6 : -1.6); } return; }
   if (!touring) {
     // join the route at its nearest point in plain sight; the first moments glide onto it
@@ -470,7 +473,7 @@ addEventListener('wheel', (e) => {
   tourT = THREE.MathUtils.clamp(tourT, tourS - 6, tourS + 6);
   const nx = tour.next(tourS, Math.sign(step));
   tourT = step > 0 ? Math.min(tourT, nx) : Math.max(tourT, nx);
-}, { passive: false });
+}
 /** a few steps along the gaze (or back), stopping short of anything in the way */
 function stepAlong(d: number) {
   focusId = undefined;
@@ -490,7 +493,9 @@ function stepAlong(d: number) {
 let drag: { x: number; y: number; t: number; x0: number; y0: number; id: number; moved: boolean } | undefined;
 canvas.addEventListener('pointerdown', (e) => {
   if (phase !== 'museum' || project || sheetOpen) return;
-  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), id: e.pointerId, moved: false };
+  // the gesture is timed by the events' own timestamps (when the finger moved), not by when the handler ran: on a busy
+  // phone the handlers can run late, and a quick swipe would be taken for a slow drag (1 January 2027)
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp || performance.now(), id: e.pointerId, moved: false };
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -513,13 +518,20 @@ const endDrag = (e: PointerEvent) => {
   drag = undefined;
   walker.dragging = false;
   canvas.classList.remove('looking');
-  const dt = performance.now() - d.t, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
-  if (e.pointerType === 'touch' && dt < 380 && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.6) { stepAlong(dy < 0 ? 3 : -2); return; }
+  const dt = (e.timeStamp || performance.now()) - d.t, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+  lastSwipe = { dt, dx, dy, type: e.pointerType };
+  if (e.pointerType === 'touch' && dt < 380 && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.6) {
+    // (1 January 2027) a phone has no wheel: in the installation chamber a swipe up goes on round the sculpture, a swipe
+    // down goes back, one viewpoint at a time, exactly as scrolling does on a computer
+    if (world.roomAt(walker.pos.x, walker.pos.z) === 'drum' && tour?.ready) { routeScroll(dy < 0 ? 300 : -300); return; }
+    stepAlong(dy < 0 ? 3 : -2); return;
+  }
   if (!d.moved) select(e.clientX, e.clientY);
   // (31 December 2026) a look released in motion glides on and settles, as a turning head does, instead of stopping dead
   else if (performance.now() - lookV.t < 90) lookV.on = true;
 };
 const lookV = { yaw: 0, pitch: 0, t: 0, on: false };
+let lastSwipe: { dt: number; dx: number; dy: number; type: string } | undefined;
 function lookGlide(dt: number) {
   if (!lookV.on) return;
   if (drag || walker.walking || touring) { lookV.on = false; return; }
@@ -1789,13 +1801,14 @@ async function boot() {
     const el = document.createElement('p');
     el.className = 'label label-wide';
     el.dataset.work = AIR_ID;
-    el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">Scroll to move around it · drag to look up and down</span>`;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">${touch ? 'Swipe up to move around it · drag to look up and down' : 'Scroll to move around it · drag to look up and down'}</span>`;
     labelsEl.appendChild(el);
     labelEls.set(AIR_ID, el);
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); } return lightMix; } };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); } return lightMix; } };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');
