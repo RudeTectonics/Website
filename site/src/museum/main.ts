@@ -236,7 +236,7 @@ const placeOf = (r: string): Room => (r === 'gallery' || r === 'court' ? 'art' :
 let here0: Room = 'pavilion';            // the place the visitor is in
 const EXPOSURE: Record<string, number> = { pavilion: 0.72, architecture: 0.8, gallery: 0.45, court: 0.35, drum: 0.6, vision: 0.62, exterior: 0.4 };
 // Exhibition Mode: the eye adapts to the night museum (the works under their spots, the architecture receding)
-const EXPOSURE_X: Record<string, number> = { pavilion: 0.8, architecture: 0.85, gallery: 1.0, court: 1.2, drum: 0.9, vision: 0.85, exterior: 1.2 };
+const EXPOSURE_X: Record<string, number> = { pavilion: -0.65, architecture: -0.25, gallery: 0.15, court: 0.5, drum: 0.9, vision: -0.25, exterior: 0.5 };
 let lightMode = 0, lightMix = 0, lightReady = true, xHeld = false;
 let exposureEV = 0.8;
 
@@ -1795,7 +1795,7 @@ async function boot() {
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix }) };
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); } return lightMix; } };
   const hero = { ready: world.roomReady('pavilion') };
   hero.ready.then(() => { heroReady = true; }, () => { heroReady = true; });
   const v = $<HTMLVideoElement>('filmv');
