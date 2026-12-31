@@ -13,11 +13,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { FrameDef, StationDef } from './engine';
+import { track, releaseAfterUpload } from './gpu';
 
 export interface WorldDef {
   version: number;
   encode: { r0: number; rmax: number };
-  groups: { name: string; meshes: string[]; res: number; lightmap: string; lightmap_small: string; room: number }[];
+  groups: { name: string; meshes: string[]; res: number; lightmap: string; lightmap_small: string; room: number; lightmap_x?: string; lightmap_x_small?: string }[];
   frames: FrameDef[];
   lines: (number | string)[][];
   sun_dir: number[];
@@ -69,17 +70,21 @@ export const U = {
   tDetF: { value: null as THREE.Texture | null },
   tDetW: { value: null as THREE.Texture | null },
   uDet: { value: 0.0 },
+  // Exhibition Mode (31 December 2026): 0 daylight .. 1 the museum at night under its own lights. Every lit surface
+  // blends its daylight bake (kept at uDayK) with its exhibition bake; sky, glass, water and the plants follow
+  uMix: { value: 0.0 },
+  uDayK: { value: 0.05 },
 };
 
 const VS = /* glsl */`
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 
-function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number) {
+function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number, black: THREE.Texture) {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
-uniform sampler2D lm; uniform float uLogMax, uR0, uFloor; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
+uniform sampler2D lm, lmx; uniform float uLogMax, uR0, uFloor, uMix, uDayK; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
 uniform vec2 uRes; uniform vec3 uCam; uniform sampler2D tDetF, tDetW; uniform float uDet;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){
@@ -89,6 +94,10 @@ void main(){
   // dither turns those contours into grain finer than the eye resolves
   v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   vec3 r = uR0 * (exp2(max(v, 0.0) * uLogMax) - 1.0);
+  if (uMix > 0.0) {
+    vec3 x = texture2D(lmx, vUv).rgb;
+    r = r * mix(1.0, uDayK, uMix) + uR0 * (exp2(max(x, 0.0) * uLogMax) - 1.0) * uMix;
+  }
   float dist = length(uCam - vW);
   float near = uDet * (1.0 - smoothstep(16.0, 46.0, dist));      // detail fades out before it could shimmer
   if (uFloor > 0.0) {
@@ -111,7 +120,7 @@ void main(){
   }
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
-    uniforms: { lm: { value: lm }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, ...U },
+    uniforms: { lm: { value: lm }, lmx: { value: black }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, ...U },
     side: THREE.DoubleSide,
   });
 }
@@ -131,10 +140,10 @@ void main(){
 #endif
   vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: AGX + /* glsl */`
-uniform float uLogMax, uR0, uExposure, uMirror; varying vec3 vCol; varying vec3 vW;
+uniform float uLogMax, uR0, uExposure, uMirror, uMix, uDayK; varying vec3 vCol; varying vec3 vW;
 void main(){
   if (uMirror > 0.5 && vW.y < -0.02) discard;
-  vec3 r = uR0 * (exp2(vCol * uLogMax) - 1.0);
+  vec3 r = uR0 * (exp2(vCol * uLogMax) - 1.0) * mix(1.0, uDayK * 1.6, uMix);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
     uniforms: { uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, ...U },
@@ -147,7 +156,7 @@ function skyMaterial(def: WorldDef) {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
-uniform vec3 cH, cM, cZ, sunDir; uniform float uStrength, uExposure, uMirror; uniform vec3 uCam;
+uniform vec3 cH, cM, cZ, sunDir; uniform float uStrength, uExposure, uMirror, uMix; uniform vec3 uCam;
 varying vec2 vUv; varying vec3 vW;
 void main(){
   vec3 d = normalize(vW - uCam);
@@ -156,6 +165,9 @@ void main(){
   // the garden wall, the sky reads as sky rather than as a white void); displayed a little below its baking strength
   vec3 c = t < 0.555 ? mix(cH, cM, smoothstep(0.5, 0.555, t)) : mix(cM, cZ, smoothstep(0.555, 0.86, t));
   vec3 r = c * uStrength * 0.72 + vec3(1.0, 0.95, 0.87) * (pow(max(dot(d, sunDir), 0.0), 900.0) * 60.0 + pow(max(dot(d, sunDir), 0.0), 18.0) * 0.35);
+  // Exhibition Mode: the sky goes to a deep blue night, a little lighter at the horizon
+  vec3 night = mix(vec3(0.010, 0.014, 0.024), vec3(0.004, 0.006, 0.014), smoothstep(0.5, 0.8, t));
+  r = mix(r, night, uMix);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
     uniforms: {
@@ -170,11 +182,11 @@ function glassMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
-uniform float uExposure, uMirror; uniform vec3 uCam; varying vec2 vUv; varying vec3 vW;
+uniform float uExposure, uMirror, uMix; uniform vec3 uCam; varying vec2 vUv; varying vec3 vW;
 void main(){
   vec3 V = normalize(uCam - vW);
   float F = 0.04 + 0.96 * pow(1.0 - abs(dot(V, normalize(cross(dFdx(vW), dFdy(vW))))), 5.0);
-  vec3 r = vec3(0.86, 0.9, 0.95) * 1.2;
+  vec3 r = vec3(0.86, 0.9, 0.95) * 1.2 * mix(1.0, 0.06, uMix);
   vec3 c = uMirror > 0.5 ? r * uExposure : agxDisplay(r * uExposure);
   gl_FragColor = vec4(c, 0.035 + 0.55 * F);
 }`,
@@ -186,7 +198,7 @@ function waterMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
-uniform float uExposure, uMirror, uTime, uHasRefl; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam;
+uniform float uExposure, uMirror, uTime, uHasRefl, uMix; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam;
 varying vec2 vUv; varying vec3 vW;
 void main(){
   vec3 V = normalize(uCam - vW);
@@ -196,7 +208,7 @@ void main(){
   vec3 Rd = reflect(-V, normalize(vec3(rip.x * 18.0, 1.0, rip.y * 18.0)));
   vec3 sky = mix(vec3(0.62, 0.66, 0.68), vec3(0.3, 0.45, 0.72), smoothstep(0.0, 0.7, Rd.y));
   vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + rip, 0.6).rgb : sky * 1.1;
-  vec3 r = vec3(0.012, 0.016, 0.015) + refl * max(F, 0.18);
+  vec3 r = vec3(0.012, 0.016, 0.015) + refl * max(F, 0.18) * mix(1.0, 0.05, uMix);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(agxDisplay(r * uExposure), 1.0);
 }`,
     uniforms: { ...U },
@@ -214,21 +226,53 @@ void main(){ vec3 r = uCol; gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1
   });
 }
 
-/** standard (lit) materials of the plants: their output goes through the same exposure and AgX, and they sway */
+/** standard (lit) materials of the plants: their output goes through the same exposure and AgX, and they sway.
+ *  31 December 2026 (pre-launch): leaves let the sun through (a soft glow where a leaf stands against the light), every
+ *  plant differs a little in tone (no two clumps alike), foliage darkens toward the ground (the contact shade a scan
+ *  carries in its own lighting), and far planting takes on a trace of the air between */
 function patchPlant(m: THREE.MeshStandardMaterial) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uExposure = U.uExposure; sh.uniforms.uMirror = U.uMirror; sh.uniforms.uTime = U.uTime;
-    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */`
+    sh.uniforms.uExposure = U.uExposure; sh.uniforms.uMirror = U.uMirror; sh.uniforms.uTime = U.uTime; sh.uniforms.uCam = U.uCam;
+    sh.uniforms.uMix = U.uMix;
+    sh.vertexShader = 'uniform float uTime;\nvarying vec3 vPW; varying float vTint;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */`
 #include <begin_vertex>
 {
   vec4 wp = modelMatrix * vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+  vec3 o = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vTint = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+#else
+  vTint = 0.5;
+#endif
   float h = max(0.0, transformed.y);
   float k = 0.012 * h * h / (1.0 + 0.08 * h * h);
-  transformed.x += k * sin(uTime * 1.1 + wp.x * 0.35 + wp.z * 0.21);
-  transformed.z += k * 0.7 * cos(uTime * 0.9 + wp.x * 0.27);
+  // wind: a slow sway, and a quicker flutter at the tips, gusting
+  float g = 0.75 + 0.25 * sin(uTime * 0.23 + wp.x * 0.05);
+  transformed.x += g * (k * sin(uTime * 1.1 + wp.x * 0.35 + wp.z * 0.21) + 0.004 * h * sin(uTime * 3.7 + wp.y * 2.1 + wp.x));
+  transformed.z += g * (k * 0.7 * cos(uTime * 0.9 + wp.x * 0.27) + 0.003 * h * cos(uTime * 3.1 + wp.y * 1.7));
+  vPW = wp.xyz;
 }`);
-    sh.fragmentShader = 'uniform float uExposure, uMirror;\n' + AGX + '\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
-      'gl_FragColor.rgb = uMirror > 0.5 ? gl_FragColor.rgb * uExposure : agxDisplay(gl_FragColor.rgb * uExposure);');
+    sh.fragmentShader = 'uniform float uExposure, uMirror, uMix; uniform vec3 uCam; varying vec3 vPW; varying float vTint;\n' + AGX + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+  diffuseColor.rgb *= mix(vec3(0.86, 0.9, 0.84), vec3(1.1, 1.06, 0.95), vTint);`)
+      .replace('#include <opaque_fragment>', /* glsl */`
+#if NUM_DIR_LIGHTS > 0
+  {
+    vec3 Vv = normalize(vViewPosition);
+    float back = pow(clamp(-dot(Vv, directionalLights[0].direction), 0.0, 1.0), 3.0);   // the light behind the leaf
+    outgoingLight += diffuseColor.rgb * vec3(0.9, 1.0, 0.55) * directionalLights[0].color * back * 0.22;
+  }
+#endif
+  outgoingLight *= mix(0.62, 1.0, smoothstep(0.0, 0.9, vPW.y));
+  {
+    float d = length(vPW - uCam);
+    vec3 air = mix(vec3(0.70, 0.74, 0.80), vec3(0.012, 0.016, 0.028), uMix);
+    outgoingLight = mix(outgoingLight, air, (1.0 - exp(-max(0.0, d - 25.0) * 0.006)) * 0.45);
+  }
+#include <opaque_fragment>`)
+      .replace('#include <tonemapping_fragment>',
+        'gl_FragColor.rgb = uMirror > 0.5 ? gl_FragColor.rgb * uExposure : agxDisplay(gl_FragColor.rgb * uExposure);');
   };
   m.needsUpdate = true;
 }
@@ -254,6 +298,18 @@ export class Grid {
     return ((this.d.h - 1 - j) * this.d.w + i) * 4;
   }
   clearance(x: number, z: number) { const k = this.idx(x, z); return k < 0 ? 0 : this.data[k] * 0.02; }
+  /** a round obstacle the bake does not know (the suspended sculpture): the clearance around it is cut to the distance to
+   *  its edge, exactly as the distance transform would have made it */
+  addObstacle(x: number, z: number, r: number) {
+    const c = this.d.cell, reach = r + 5.2;
+    for (let dz = -reach; dz <= reach; dz += c) for (let dx = -reach; dx <= reach; dx += c) {
+      const k = this.idx(x + dx, z + dz);
+      if (k < 0) continue;
+      const d = Math.hypot(dx, dz) - r;
+      const v = Math.max(0, Math.round(d / 0.02));
+      if (v < this.data[k]) this.data[k] = v;
+    }
+  }
   floor(x: number, z: number) { const k = this.idx(x, z); return k < 0 || !this.data[k + 1] ? 0 : this.data[k + 1] / 255 - 0.3; }
   room(x: number, z: number) { const k = this.idx(x, z); return k < 0 ? 0 : this.data[k + 2]; }
 
@@ -407,10 +463,20 @@ export class World {
   private mats = new Map<string, THREE.ShaderMaterial[]>();
   private focusName?: string;
   private focusJob = 0;
+  // Exhibition Mode's light maps: loaded when the mode is chosen (the room the visitor is in first, at the larger size),
+  // freed when daylight returns; never on the GPU otherwise
+  private xSmall = new Map<string, THREE.Texture>();
+  private xFull = new Map<string, THREE.Texture>();
+  private xOn = false;
+  private black!: THREE.Texture;
+  private vSun?: THREE.DirectionalLight;
+  private vHemi?: THREE.HemisphereLight;
+  private treeLights: THREE.PointLight[] = [];
   /** the visitor is in this room: its full-size light map comes in, the full maps of other rooms go back to half size */
   focus(name: string) {
     if (this.opts.small || name === this.focusName) return;
     this.focusName = name;
+    if (this.xOn) this.focusX(name);
     const job = ++this.focusJob;
     for (const [n, t] of [...this.full]) {
       if (n === name) continue;
@@ -432,6 +498,54 @@ export class World {
       try { this.renderer.initTexture(t); } catch { /* uploaded at first sight */ }
     }).catch(() => undefined);
   }
+  private setX(name: string, t: THREE.Texture) { for (const m of this.mats.get(name) ?? []) m.uniforms.lmx.value = t; }
+  private loadX(name: string, full: boolean) {
+    const g = this.def.groups.find((q) => q.name === name);
+    const url = g && (full ? g.lightmap_x : g.lightmap_x_small);
+    if (!url) return Promise.resolve();
+    return this.texture(this.base + url).then((t) => {
+      if (!this.xOn || (full && this.focusName !== name)) { t.dispose(); return; }
+      const into = full ? this.xFull : this.xSmall, prev = into.get(name);
+      into.set(name, t);
+      if (!full && this.xFull.has(name)) return;           // the larger one is already showing
+      this.setX(name, t);
+      prev?.dispose();
+      try { this.renderer.initTexture(t); } catch { /* uploaded at first sight */ }
+    }).catch((e) => console.warn('[world] exhibition light map', name, e));
+  }
+  private focusX(name: string) {
+    for (const [n, t] of [...this.xFull]) {
+      if (n === name) continue;
+      this.xFull.delete(n);
+      const sm = this.xSmall.get(n);
+      if (sm) this.setX(n, sm); else { this.setX(n, this.black); this.loadX(n, false); }
+      t.dispose();
+    }
+    if (!this.xFull.has(name)) this.loadX(name, true);
+  }
+  /** Exhibition Mode chosen (or left): resolves when the room the visitor is in has its exhibition light */
+  exhibition(on: boolean): Promise<void> {
+    this.xOn = on;
+    if (!on) return Promise.resolve();
+    const here = this.focusName && !this.opts.small ? this.loadX(this.focusName, true) : Promise.resolve();
+    for (const g of this.def.groups) if (g.lightmap_x_small && !this.xSmall.has(g.name)) this.loadX(g.name, false);
+    return here;
+  }
+  get hasExhibition() { return this.def.groups.some((g) => !!g.lightmap_x); }
+  /** daylight is back and the fade is over: the exhibition maps leave the GPU */
+  dropExhibition() {
+    if (this.xOn) return;
+    for (const t of [...this.xFull.values(), ...this.xSmall.values()]) t.dispose();
+    this.xFull.clear(); this.xSmall.clear();
+    for (const name of this.mats.keys()) this.setX(name, this.black);
+  }
+  /** the fade between the two lights, 0 daylight .. 1 Exhibition Mode */
+  setMix(m: number) {
+    U.uMix.value = m;
+    if (this.vSun) this.vSun.intensity = 7.0 * (1 - 0.97 * m);
+    if (this.vHemi) this.vHemi.intensity = 3.2 * (1 - 0.94 * m);
+    for (const l of this.treeLights) { l.intensity = 34 * m; l.visible = m > 0.002; }
+  }
   /** resolves when a group's light map is on the GPU */
   roomReady(name: string) { return this.roomJobs.get(name) ?? this.ready; }
 
@@ -451,18 +565,22 @@ export class World {
   }
 
   private async texture(url: string) {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    // glTF texture coordinates start at the image's top-left: the image is uploaded as it is (no flip)
-    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const decode = async () => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url}: ${r.status}`);
+      // glTF texture coordinates start at the image's top-left: the image is uploaded as it is (no flip)
+      return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    };
+    const bm = await decode();
     const t = new THREE.Texture(bm as unknown as HTMLImageElement);
+    track(t, decode);                         // remade from its file if the GPU context is lost (gpu.ts)
     t.colorSpace = THREE.NoColorSpace;
     t.flipY = false;
     t.generateMipmaps = true;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    t.onUpdate = () => bm.close();
+    releaseAfterUpload(t);
     t.needsUpdate = true;
     return t;
   }
@@ -480,6 +598,7 @@ export class World {
     };
     const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
     black.needsUpdate = true;
+    this.black = black;
     // the rooms first in the order a visitor meets them; each shows as soon as its light map is on the GPU
     const order = ['pavilion', 'architecture', 'gallery', 'court', 'vision', 'drum', 'exterior'];
     const groups = [...this.def.groups].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
@@ -488,7 +607,7 @@ export class World {
     for (const g of groups) {
       const meshes = g.meshes.flatMap((n) => find(n).map((m) => ({ m, floor: n.startsWith('F_') })));
       const mats = meshes.map(({ m, floor }) => {
-        const mat = lmMaterial(black, this.def.encode, floor ? (g.name === 'architecture' ? 0.55 : 1.0) : 0);
+        const mat = lmMaterial(black, this.def.encode, floor ? (g.name === 'architecture' ? 0.55 : 1.0) : 0, black);
         m.material = mat;
         m.frustumCulled = true;
         if (floor) { m.layers.set(2); this.floors.push(m); }
@@ -523,6 +642,16 @@ export class World {
     sun.position.set(-this.def.sun_dir[0], -this.def.sun_dir[2], this.def.sun_dir[1]).multiplyScalar(100);
     const hemi = new THREE.HemisphereLight(new THREE.Color(0.74, 0.8, 0.92), new THREE.Color(0.32, 0.31, 0.26), 3.2);
     this.scene.add(sun, sun.target, hemi);
+    this.vSun = sun; this.vHemi = hemi;
+    // Exhibition Mode: a warm uplight at the foot of each courtyard tree (as baked on the ground around them)
+    for (const it of this.def.veg.instances) {
+      if (!/^island_tree/.test(it.a) || it.m[7] > 17.5 || it.m[7] < 7) continue;
+      const l = new THREE.PointLight(new THREE.Color(1.0, 0.8, 0.58), 0, 11, 2);
+      l.position.set(it.m[3] + 0.7, 1.2, -(it.m[7] - 0.9));
+      l.visible = false;
+      this.treeLights.push(l);
+      this.scene.add(l);
+    }
     const glb = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(this.base + this.def.veg.file);
     glb.scene.updateMatrixWorld(true);
     const protos = new Map<string, THREE.Mesh[]>();

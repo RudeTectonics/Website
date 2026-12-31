@@ -7,6 +7,7 @@
  * one room to the next is one continuous camera move. Coordinates: Blender (x, y, z) = three.js (x, z, -y).
  */
 import * as THREE from 'three';
+import { track, releaseAfterUpload } from './gpu';
 
 export const b2t = (v: number[]) => new THREE.Vector3(v[0], v[2], -v[1]);
 export type Pose = { pos: THREE.Vector3; target: THREE.Vector3; vfov: number };
@@ -39,7 +40,8 @@ export async function loadTexture(url: string, mips = true, release = false) {
   const bm = await bitmap(url, true);
   const t = new THREE.Texture(bm as unknown as HTMLImageElement);
   t.userData.w = bm.width; t.userData.h = bm.height;
-  if (release) t.onUpdate = () => { bm.close(); };
+  track(t, () => bitmap(url, true));          // remade from its file if the GPU context is lost (gpu.ts)
+  if (release) releaseAfterUpload(t);
   t.colorSpace = THREE.NoColorSpace;      // everything stays in display (sRGB) values, written to the canvas as is
   t.generateMipmaps = mips;
   t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
@@ -256,7 +258,9 @@ void main(){
   float len = length(dir);
   vec2 un = len > 0.001 ? dir / len : vec2(1.0, 0.0);
   vec2 side = vec2(-un.y, un.x);
-  float over = k > 0.999 ? 2.0 + 5.0 * aW * aI : 0.0;         // a draughtsman's slight overshoot at finished ends, by weight
+  // a draughtsman's overshoot: a line runs on past its corner as it finishes, then settles to a slight crossing
+  float done = uProg - aP.w;
+  float over = k > 0.999 ? (2.0 + 4.0 * aW * aI) + 14.0 * aW * (1.0 - smoothstep(0.0, 0.7, done)) * step(-0.5, aP.z) : 0.0;
   bool atEnd = aP.y > 0.5;
   vec4 cc = atEnd ? cb : ca;
   vec2 sp = atEnd ? sb + un * over : sa - un * over;

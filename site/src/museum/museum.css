@@ -16,6 +16,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); overflow: hidden; }
+html { overscroll-behavior: none; }          /* the viewport: no swipe-to-go-back, no bounce */
 body { font: 300 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overscroll-behavior: none; touch-action: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
@@ -112,7 +113,22 @@ body.in-project .t-brand { color: var(--bone); }
 #compass .c-w { right: calc(50% + 26px); top: 27px; }
 #compass .c-e { left: calc(50% + 26px); top: 27px; }
 #compass .c-g { right: calc(50% + 66px); top: 8px; }        /* north-west, as the garden lies from the gallery */
-#compass[data-at='garden'] .c-dot { transform: translate(-11px, -11px); }
+#compass[data-at='installation'] .c-dot { transform: translate(-11px, -11px); }
+/* the lighting control (31 December 2026): Daylight / Exhibition, opposite the installation on the wheel */
+#compass .c-l { left: calc(50% + 66px); top: 8px; display: flex; align-items: center; gap: 7px; }
+#compass .c-l .l-icon { width: 9px; height: 9px; border-radius: 50%; border: 0.8px solid currentColor; position: relative; overflow: hidden; flex: none; }
+#compass .c-l .l-icon::after { content: ''; position: absolute; inset: 0; background: currentColor; transform: translateX(100%); transition: transform 0.9s var(--ease); }
+#compass .c-l[aria-pressed='true'] .l-icon::after { transform: translateX(0); }
+#compass .c-l[aria-busy='true'] .l-word { opacity: 0.5; }
+body[data-light='exhibition'] #compass::before { background: radial-gradient(closest-side, rgba(20, 20, 22, 0.55), rgba(20, 20, 22, 0)); }
+body[data-light='exhibition'] #compass button, body[data-light='exhibition'] .c-here { color: rgba(236, 232, 224, 0.72); }
+body[data-light='exhibition'] #compass button:hover, body[data-light='exhibition'] #compass button[aria-current='true'] { color: rgba(250, 247, 240, 0.98); }
+body[data-light='exhibition'] .c-ring circle, body[data-light='exhibition'] .c-ring .c-tick { stroke: rgba(236, 232, 224, 0.6); }
+body[data-light='exhibition'] .c-ring .c-dot { fill: rgba(250, 247, 240, 0.95); }
+body[data-light='exhibition'] #top::before { background: linear-gradient(rgba(16, 16, 18, 0.55), rgba(16, 16, 18, 0)); }
+body[data-light='exhibition'] #top nav button, body[data-light='exhibition'] .t-name, body[data-light='exhibition'] .t-mark { color: rgba(244, 240, 232, 0.92); }
+body.gpu-lost::after { content: 'Restoring the view…'; position: fixed; inset: 0; display: grid; place-items: center; z-index: 60;
+  background: rgba(241, 238, 232, 0.92); font: italic 300 18px/1 var(--serif); color: var(--ink-2); }
 .c-ring { position: absolute; left: 50%; top: 22px; width: 36px; height: 36px; transform: translateX(-50%); }
 .c-ring svg { width: 100%; height: 100%; overflow: visible; }
 .c-ring circle { fill: none; stroke: var(--ink-3); stroke-width: 0.8; }

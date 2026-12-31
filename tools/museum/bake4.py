@@ -51,13 +51,16 @@ from oidn_bpy import denoise  # noqa: E402
 
 sc = bpy.context.scene
 GLASS_OBJ, HAZE_OBJ, FRAMES = M["GLASS_OBJ"], M["HAZE_OBJ"], M["FRAMES"]
-VEG_ASSETS = {"island_tree_01", "island_tree_02", "tree_small_02", "jacaranda_tree", "searsia_lucida", "fern_02", "shrub_02",
-              "shrub_03", "shrub_04", "grass_medium_01"}
-ROCKS = {"boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_04", "rock_moss_set_01", "mountainside"}
-WEB_TRIS = {"island_tree_01": 70000, "island_tree_02": 60000, "tree_small_02": 50000, "searsia_lucida": 24000,
-            "fern_02": 5000, "shrub_02": 9000, "shrub_03": 9000, "shrub_04": 9000, "grass_medium_01": 2500}
+VEG_ASSETS = {"island_tree_01", "island_tree_02", "island_tree_03", "tree_small_02", "jacaranda_tree", "searsia_lucida", "fern_02",
+              "shrub_01", "shrub_02", "shrub_03", "shrub_04", "grass_medium_01", "grass_medium_02", "shrub_sorrel_01", "celandine_01",
+              "periwinkle_plant", "moss_01"}
+ROCKS = {"boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_04", "rock_moss_set_01", "rock_moss_set_02", "mountainside"}
+WEB_TRIS = {"island_tree_01": 70000, "island_tree_02": 60000, "island_tree_03": 60000, "tree_small_02": 50000,
+            "searsia_lucida": 24000, "fern_02": 5000, "shrub_01": 9000, "shrub_02": 9000, "shrub_03": 9000, "shrub_04": 9000,
+            "grass_medium_01": 2500, "grass_medium_02": 2500, "shrub_sorrel_01": 2500, "celandine_01": 2500,
+            "periwinkle_plant": 3000, "moss_01": 2000}
 ROCK_TRIS = {"mountainside": 30000}
-FLOOR_MATS = {"light_polished_concrete", "hall_limestone"}
+FLOOR_MATS = {"light_polished_concrete", "hall_limestone", "chamber_floor"}
 # texels per metre per group (the outside needs little); and the room each group belongs to
 DENSITY = {"pavilion": 26, "architecture": 30, "gallery": 32, "drum": 28, "court": 24, "vision": 28, "exterior": 2.2}
 ROOM_ID = {"pavilion": 1, "architecture": 2, "gallery": 3, "drum": 4, "court": 5, "vision": 6, "exterior": 0}
@@ -302,6 +305,16 @@ def bake_pass(g, res, kind, samples, **kw):
 
 
 def bake_group(name, g, res):
+    bake_state(name, g, res, "day", "")
+    # Exhibition Mode (31 December 2026): the same room with only its artificial light, at half the resolution (spots,
+    # lines of light and glowing models are soft; the site blends this map over a dimmed daylight one)
+    if name != "exterior":
+        M["set_light_state"]("exh")
+        bake_state(name, g, max(256, res // 2), "exh", "_x")
+        M["set_light_state"]("day")
+
+
+def bake_state(name, g, res, state, suffix):
     spp = 16 if PREVIEW else (SAMPLES if name != "exterior" else max(64, SAMPLES // 2))
     # the denoiser's guides: the surfaces' colour and their normals (so it keeps to each island and each edge)
     sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False
@@ -318,13 +331,13 @@ def bake_group(name, g, res):
         print(f"[bake] {name} denoiser failed ({e}); kept as baked", flush=True)
         den = rgb
     # the denoiser cannot see island borders: keep it off the margins (pixels outside islands stay as baked)
-    print(f"[bake] {name} denoised in {time.time() - t:.0f} s; mean {float(den.mean()):.3f} max {float(den.max()):.1f}", flush=True)
-    np.save(os.path.join(OUT, "lm", name + ".npy"), den.astype(np.float16))
+    print(f"[bake] {name} {state} denoised in {time.time() - t:.0f} s; mean {float(den.mean()):.3f} max {float(den.max()):.1f}", flush=True)
+    np.save(os.path.join(OUT, "lm", name + suffix + ".npy"), den.astype(np.float16))
     full = encode(den)
-    save_webp(full, os.path.join(OUT, "lm", name + ".webp"))
+    save_webp(full, os.path.join(OUT, "lm", name + suffix + ".webp"))
     from PIL import Image
     half = np.asarray(Image.fromarray(full).resize((res // 2, res // 2), Image.LANCZOS))
-    save_webp(half, os.path.join(OUT, "lm", name + "_s.webp"))
+    save_webp(half, os.path.join(OUT, "lm", name + (suffix + "s" if suffix else "_s") + ".webp"))
 
 
 meta = {"version": 5, "units": "metres; Blender coordinates (x east, y north, z up); three.js = (x, z, -y)",
@@ -332,12 +345,14 @@ meta = {"version": 5, "units": "metres; Blender coordinates (x east, y north, z 
         "groups": [], "frames": FRAMES, "lines": M["LINES"], "sun_dir": list(M["sun_d"]),
         "spawn": M["STATIONS"]["hero"], "stations": M["STATIONS"], "room_ids": ROOM_ID,
         "room_boxes": {"pavilion": [-15, 15, -18, 18], "architecture": [-9, 9, 18, 83], "gallery": [-59, -15, -5, 6.7],
-                       "drum": [-77, -59, -7, 12], "court": [-57, -9, 6.7, 22], "vision": [15, 52, -11, 17]},
+                       "drum": [-85, -59, -8, 13], "court": [-57, -9, 6.7, 22], "vision": [15, 52, -11, 17]},
         "line_cams": {"c0": M["wp"]((0, -M["HY"] + 0.25, 0.16), (0, M["AY1"], 0.0), 52),
                       "c1": M["wp"]((0, -14.6, 0.9), (0, M["AY1"], 2.6), 54)},
         "sky": {"strength": M["SKY_STRENGTH"], "horizon": [0.93, 0.93, 0.92], "mid": [0.70, 0.78, 0.90], "zenith": [0.30, 0.50, 0.86]},
         "signs": {"architecture": [0, M["HY"], M["PN"][1] + 1.1], "art": [-M["HX"], 3.0, M["PSH_W"] + 1.0],
-                  "vision": [M["HX"], 3.0, M["PSH_E"] + 1.0]}}
+                  "vision": [M["HX"], 3.0, M["PSH_E"] + 1.0]},
+        # the shafts of sun the browser draws as faint haze (30 December 2026): aperture, direction, slats (museum4.py)
+        "beams": M.get("BEAMS", [])}
 
 def join_organic(name, objs):
     """moss, mounds and rocks of a room as one mesh whose light is baked into its vertices (log-encoded colour)"""
@@ -432,7 +447,8 @@ for name in ["pavilion", "architecture", "gallery", "drum", "court", "vision", "
         parts.append(fl)
     export_objs += parts
     meta["groups"].append({"name": name, "meshes": [p.name for p in parts], "res": res, "texel": round(texel, 1),
-                           "lightmap": f"lm/{name}.webp", "lightmap_small": f"lm/{name}_s.webp", "room": ROOM_ID[name]})
+                           "lightmap": f"lm/{name}.webp", "lightmap_small": f"lm/{name}_s.webp", "room": ROOM_ID[name],
+                           **({"lightmap_x": f"lm/{name}_x.webp", "lightmap_x_small": f"lm/{name}_xs.webp"} if name != "exterior" else {})})
 
 # glass, water, the luminous ceiling
 def join_simple(objs, name):
@@ -520,7 +536,7 @@ meta["veg"] = {"file": "veg.glb", "instances": inst}
 print("[bake] veg.glb", round(os.path.getsize(os.path.join(OUT, "veg.glb")) / 1e6, 1), "MB,", len(inst), "plants", flush=True)
 
 # ------------------------------------------------------------------------------------------------ collision grid
-CELL, GX0_, GX1_, GY0_, GY1_ = 0.1, -80.0, 56.0, -22.0, 86.0
+CELL, GX0_, GX1_, GY0_, GY1_ = 0.1, -86.0, 56.0, -22.0, 86.0
 NX, NY = int((GX1_ - GX0_) / CELL), int((GY1_ - GY0_) / CELL)
 walk = np.zeros((NY, NX), bool)
 height = np.full((NY, NX), -1.0, np.float32)
@@ -593,7 +609,8 @@ for o in solid + ([water_obj] if water_obj else []):
                 block[r[0], r[1]] = True
     o.evaluated_get(deps).to_mesh_clear()
 # plants with trunks block a small circle; ferns and grass do not
-RAD = {"island_tree_01": 0.45, "island_tree_02": 0.45, "tree_small_02": 0.3, "searsia_lucida": 0.5, "shrub_02": 0.45,
+RAD = {"island_tree_01": 0.45, "island_tree_02": 0.45, "island_tree_03": 0.45, "tree_small_02": 0.3, "searsia_lucida": 0.5,
+       "shrub_01": 0.45, "shrub_02": 0.45,
        "shrub_03": 0.45, "shrub_04": 0.45, "jacaranda_tree": 0.4}
 for o in veg:
     rr = RAD.get(asset_of(o))

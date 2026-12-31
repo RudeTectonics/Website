@@ -3,6 +3,101 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 31 December 2026 (v7): pre-launch refinement
+
+Two briefs in one pass: the light of the owner's "Interior Museum Inspiration" images (30 December), then the
+pre-launch brief (stability, movement, the opening, landscape, SYNAPTIC CONVERGENCE, lighting modes, plaques, QA).
+One new bake (RTX 4090, 775 s, at most $0.25; GPU spend to date about $4.01 of the approved $6).
+
+### Bugs found, their causes, the fixes
+
+- **A walk that reached its goal could never end, so the work chosen never opened** (`nav.ts`).
+  - *Cause:* the walker's look-ahead divided 0 by 0 when the body stood exactly on the goal. The point became NaN,
+    the speed NaN, and the arrival test (`speed < 0.3`) was never true. It needs the last step of a walk to land
+    exactly on the goal, which happens when a frame takes long (a slower device, or a work's images uploading
+    during the walk). Reproduced on the Javits frame from the hall's entrance; the walk froze about 10 m short.
+  - *Fix:* no division by zero; a speed that is not a number is reset; a walk that makes no progress for two
+    seconds ends where it is, so nothing waiting on it waits for ever.
+- **A lost WebGL context reloaded the page, which put the visitor back at the opening film** (`main.ts`).
+  - *Cause:* when the GPU driver resets or the browser reclaims graphics memory, the site called
+    `location.reload()`.
+  - *Fix:* drawing pauses, and when the context returns every texture is refilled in place from its source
+    (`gpu.ts`: every texture is registered with the way to remake it). The visitor keeps their position, view,
+    lighting mode and any open work. If the context never returns within 10 s, the page reloads but resumes at the
+    same place without the film (`sessionStorage`).
+- **Graphics memory had grown back to about 650 MB in the atrium** (the cause of most context losses).
+  - *Cause:* every plant's colour, normal and roughness maps at 1024 px (386 MB), wall cards drawn at 1600 px, and
+    their canvases kept in memory.
+  - *Fix:* groundcover and grass maps at 512 px, roughness maps at 256, normal maps at 512 (plants 386 → 127 MB);
+    wall cards at 1024 px (1400 for the 7 m end frame) with their canvases freed after upload.
+- **Back (or a trackpad's swipe) after closing a work walked the visitor to another room.**
+  - *Cause:* opening a work pushes a history entry; closing it only rewrote that entry to the room's address, so
+    the next Back stepped to an older address and the hash router walked the visitor there.
+  - *Fix:* closing takes its own entry off again; the router ignores the change it causes; an address for the room
+    the visitor is already in moves nobody; the page root has `overscroll-behavior: none` (no swipe navigation).
+
+### Light (the inspiration images)
+
+Each room has its own light; the walls stay one pristine matte white and the floor stays non-reflective.
+- **Atrium:** one shaft of sun through the lantern (from the west, 64°), striped by the lantern's fins, landing in
+  the north-east quarter; the lantern's sky at a quarter.
+- **Architecture hall:** a line of sun down the crown slit (from the north, 70°), broken into bars by the fins,
+  over the tables and models; the vault dimmer, so the picture lights read as pools.
+- **Gallery:** the low garden sun through the glass, warmer; less sky in the slot.
+- **Concepts:** the fin grid under glass replaced by a solid ceiling with seven octagonal light wells; pools of sun
+  (the largest on the model table), a line of light at the foot of the curved wall, warm spots on the twelve houses.
+- Sunbeams are collimated area lights (spread 1.5°) above each opening; measured in Cycles, their irradiance across
+  the beam is power / area, so a strength S equals a sun of strength S (`museum4.py`, `sunbeam`).
+- **The shafts seen in the air** (`beams.ts`): each opening carried down along its sun is an oblique prism; the eye
+  ray is cut exactly against it and against the scene's depth (so the haze stops at what is in front), and the haze
+  is gathered in a few dithered steps, broken by the fins' shadows, stirred by slow air. Added after tone mapping.
+
+### Exhibition Mode (the lighting control on the wheel)
+- Daylight / Exhibition, beside the installation on the wheel (or the L key). The place, the view and any open work
+  stay as they are; the light fades over about four seconds, only once the room's exhibition light is loaded.
+- The bake now writes a second, half-size light map per room with the daylight gone (sun, sky, sunbeams, the wells'
+  skies) and only the artificial light on: picture lights on every work (gallery and antechamber added), lines of
+  light at the walls' feet (atrium, passage, gallery glass, curved walls), the skylight slots as warm linear lights,
+  uplights at the courtyard trees, and the white models glowing softly from within (their glow and its spill on
+  the tables are baked). The site blends this over 5 % of the daylight; the sky goes to night, the glass and pools
+  lose their sky, the plants' sun and sky dim and warm tree uplights come on; the shafts of sun fade out.
+- Exhibition maps load only when the mode is chosen and leave the GPU when daylight returns.
+
+### SYNAPTIC CONVERGENCE (`synaptic.ts`)
+- The moss garden under the oculus is gone. The drum moved 7 m west and became a dark chamber (charcoal walls, roof
+  and floor, no oculus): a thread of warm light at the foot of its wall and the sculpture's own glow (two hidden
+  emitters in the bake, teal and amber, so the floor and wall carry it).
+- An antechamber between the gallery and the chamber now holds the four drawings that hung in the drum (works 13,
+  14, 9 and 15), two a side under their own spots: the light falls away as one walks in.
+- The sculpture is original and procedural (fixed seeds): a fractured translucent core with fine outlines;
+  filaments routed through seven synaptic nodes so they converge into bundles; incomplete ivory wireframe volumes
+  and floor plates; tinted glass layers; copper arcs; an ember-warm nucleus; nodes and drifting particles. Deep teal,
+  aquamarine and cyan with copper, amber and ivory. All drawn as light, no bloom pass; every movement is slow and in
+  the shaders. Exhibition Mode raises its light by about a third.
+- The scroll tour goes through the antechamber, into the chamber and once round the sculpture (13 stops facing it,
+  looking up at it), then out; scrolling in the chamber joins that circle. A 2.3 m circle round it is kept clear
+  in the walking grid. Its plaque (the owner's text) is on the chamber's wall to the right of the entrance.
+
+### Plaques (`plaques.ts`)
+- A plaque beside every work: centre at 1.42 m, 20 cm right of the frame. Only the records' own fields: projects
+  (name, location, type, status), listed projects (name, location, type), artworks (title; medium and dimensions),
+  houses (title, location, "Conceptual design study"). One atlas, one draw call; legible in both modes.
+
+### The opening
+- The drawing now grows: only the film's own axis and floor grid are there at the hand-over; floor edges run out
+  from the axis, walls rise, the ceiling closes, then openings, apertures, glazing and the frames' proportions,
+  each line drawn in under a second at its own moment (nearest first), overshooting its corner as a drafting line
+  does and settling back. Lines condense to about 0.42 px within three seconds; 9.6 s in all (was 12.4); the light
+  enters between 3.6 and 8.6 s. If the atrium has not loaded, the drawing waits before the light comes.
+
+### Movement and quality
+- The atrium bench is removed (scene and drawing). A walk eases in as it sets off; a look released in motion glides
+  on and settles. Adaptive resolution: a device that cannot hold about 38 fps draws fewer pixels until it can.
+- The courtyard's planting has three layers: moss, wood sorrel, periwinkle and celandine drifts under the trees and
+  along the pools; ferns and soft grasses between; shrubs at the back; a third, multi-stemmed island tree (eight new
+  Poly Haven CC0 models). Leaves let the sun through, each plant differs a little in tone, foliage darkens toward
+  the ground, far planting takes a trace of the air.
+
 ## 26 December 2026 (v6.2): the owner's project images
 
 - **Source:** the owner's project folders (`Test.zip`, 15 folders, 98 images).

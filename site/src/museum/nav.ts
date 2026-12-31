@@ -27,6 +27,7 @@ export class Walker {
   private path: THREE.Vector2[] | null = null;
   private seg = 0;
   private speed = 0;
+  private stall = 0;
   private cruise = 1.4;
   private face?: Facing;
   private onArrive?: () => void;
@@ -96,7 +97,9 @@ export class Walker {
     let x = this.pos.x, z = this.pos.z, i = this.seg + 1;
     while (i < p.length) {
       const L = Math.hypot(p[i].x - x, p[i].y - z);
-      if (L >= d) { const t = d / L; return new THREE.Vector2(x + (p[i].x - x) * t, z + (p[i].y - z) * t); }
+      // (31 December 2026) L may be 0 (the body stands exactly on a corner, or on the goal itself): 0/0 made the point NaN,
+      // the speed NaN, and a walk that had reached its goal never ended (the work never opened: the "frozen" museum)
+      if (L >= d) { const t = L > 1e-9 ? d / L : 0; return new THREE.Vector2(x + (p[i].x - x) * t, z + (p[i].y - z) * t); }
       d -= L; x = p[i].x; z = p[i].y; i++;
     }
     return p[p.length - 1].clone();
@@ -122,7 +125,10 @@ export class Walker {
       const heading = Math.atan2(dir.x, -dir.y);
       const facing = Math.cos(wrap(heading - this.view.yaw));
       const vmax = Math.min(this.cruise * Math.max(0.15, THREE.MathUtils.smoothstep(facing, -0.2, 0.85)), Math.sqrt(2 * 1.1 * rem));
-      this.speed += THREE.MathUtils.clamp(vmax - this.speed, -acc * 1.6 * dt, acc * dt);
+      // (31 December 2026) speed eases in and out (no jolt as a walk sets off), within the same limits
+      const want = this.speed + (vmax - this.speed) * (1 - Math.exp(-dt * 3.0));
+      this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * 1.6 * dt, acc * dt);
+      if (!Number.isFinite(this.speed)) this.speed = 0;               // never let a bad number stall a walk
       const step = Math.min(rem, Math.max(this.speed, 0.04) * dt);
       if (dir.lengthSq() > 1e-8) {
         dir.normalize();
@@ -155,7 +161,11 @@ export class Walker {
         this.viewT.pitch = this.face ? this.face.pitch * kf : this.viewT.pitch * (1 - k);
         if (this.face?.vfov) this.viewT.vfov = this.baseVfov + (this.face.vfov - this.baseVfov) * kf;
       }
-      if (rem < 0.02 && this.speed < 0.3) {
+      // arrived: within 2 cm and slow, or exactly there whatever the speed; and a walk that has made no progress for
+      // two seconds (the way blocked at its very end) ends where it is, so nothing waiting on it waits for ever
+      if (moved) this.stall = 0; else this.stall += dt;
+      if ((rem < 0.02 && this.speed < 0.3) || rem < 1e-4 || this.stall > 2) {
+        this.stall = 0;
         const done = this.onArrive;
         if (this.face) this.faceNow(this.face);
         this.path = null; this.speed = 0; this.face = undefined; this.onArrive = undefined;

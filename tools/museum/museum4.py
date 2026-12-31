@@ -745,7 +745,9 @@ for nm, (x0, x1, y0, y1) in {"s": (-LX - 0.4, LX + 0.4, LY0 - 0.4, LY0), "n": (-
 FINS = [LY0 + 0.55 + 0.9 * i for i in range(12) if LY0 + 0.55 + 0.9 * i < LY1 - 0.3]
 for i, fy in enumerate(FINS):
     box(f"lantern_fin_{i}", -LX, LX, fy - 0.05, fy + 0.05, HZ + 1.2, HZ + 4.2, PLAST)
-plane("glow_lantern", -LX, LX, LY0, LY1, HZ + 5.0, GLOW)
+# 30 December 2026 (the inspiration images): the lantern's sky held back to under a quarter, so the hall is quieter and the shaft
+# of sun that falls through it (beam_atrium, in the light section) is what one sees
+plane("glow_lantern", -LX, LX, LY0, LY1, HZ + 5.0, light_emitter("lantern_glow", (1.0, 0.97, 0.92), 2.0))
 g = 0.004
 gap_strip("gap_s", -HX + SLIT, HX - SLIT, -HY, -HY + g)
 gap_strip("gap_n_l", -HX + SLIT, -PN[0], HY - g, HY)
@@ -754,7 +756,7 @@ for sx in (-1, 1):
     xx = (-HX, -HX + g) if sx < 0 else (HX - g, HX)
     gap_strip(f"gap_{sx}_s", xx[0], xx[1], -HY + SLIT, PSY[0])
     gap_strip(f"gap_{sx}_n", xx[0], xx[1], PSY[1], HY - SLIT)
-box("hall_bench", -3.2, 3.2, -1.4, -0.6, 0, 0.46, CONC_LIGHT)
+# (31 December 2026: the bench at the atrium's centre removed, so the crossing is open; the owner's pre-launch brief)
 # the outside beyond the corner slits: a ground plane and the sky, so the slits never open onto nothing
 box("outside_ground", -140.0, 120.0, -90.0, -18.0, -0.32, -0.02, LAWN)
 # the corner slits are glazed (light passes, visitors do not)
@@ -802,10 +804,10 @@ yy, i = AY0 + 1.0, 0
 while yy < AY1 - 0.5:
     box(f"crown_fin_{i}", -ACROWN, ACROWN, yy - 0.04, yy + 0.04, AH + 0.2, AH + 1.4, PLAST)
     yy += 2.0; i += 1
-plane("glow_crown", -ACROWN, ACROWN, AY0, AY1 - 7.0, AH + 1.8, light_emitter("crown_glow", (1.0, 0.97, 0.92), 27.0))
+plane("glow_crown", -ACROWN, ACROWN, AY0, AY1 - 7.0, AH + 1.8, light_emitter("crown_glow", (1.0, 0.97, 0.92), 6.0))   # 30 December 2026: under a quarter, the vault dimmer; sun down the slit
 # the last 7 m of the crown slit open wider to the sky (26 December 2026): the vault's even top light gathers into a
 # bright wash down the white end wall, so the hall draws the eye to the work at its end
-plane("glow_crown_end", -ACROWN, ACROWN, AY1 - 7.0, AY1, AH + 1.8, light_emitter("crown_glow_end", (1.0, 0.975, 0.95), 75.0))
+plane("glow_crown_end", -ACROWN, ACROWN, AY1 - 7.0, AY1, AH + 1.8, light_emitter("crown_glow_end", (1.0, 0.975, 0.95), 52.0))
 box("arch_roof", -AW - T, AW + T, AY0, AY1 + T, AH + 1.62, AH + 1.9, PLAST) if False else None
 # shadow gaps at the wall bases
 gap_strip("agap_w", -AW, -AW + g, AY0, AY1)
@@ -887,11 +889,17 @@ for k, by in enumerate((35.0, 59.0)):
 GX0, GX1 = -HX - T, -58.0                   # gallery from the atrium's west wall to its end wall
 GY0, GY1, GH = -4.0, 6.6, 6.5               # art wall (south), glazing (north), ceiling
 KY1 = 17.4                                  # the courtyard's north edge (the canopy on columns), beyond: landscape
-DC, DR, DH, OC = (-68.0, 2.5), 8.0, 9.0, 2.7   # drum centre, radius, height, oculus radius
+DC, DR, DH, OC = (-75.0, 2.5), 8.0, 9.0, 2.7   # drum centre, radius, height, (former) oculus radius
+# 31 December 2026 (pre-launch brief): the moss garden under the oculus becomes SYNAPTIC CONVERGENCE, a dark chamber
+# for one suspended sculpture (drawn by the site). The drum moved 7 m west: between the gallery and the chamber an
+# antechamber now holds the four drawings that hung on the drum's wall, and the light falls away as one walks in
 OPY = (DC[1] - 2.45, DC[1] + 2.45)          # the opening from the gallery into the drum
 OPH = 4.6
 box("floor_gallery", GX1 - T, GX0, GY0 - T, GY1 + 0.07, -0.3, 0.0, FLOOR)
-box("floor_drum", DC[0] - DR - 1.0, GX1 - T, DC[1] - DR - 1.0, DC[1] + DR + 1.0, -0.3, 0.0, FLOOR)
+CHAMBER = plain("chamber_charcoal", (0.034, 0.035, 0.037), 0.88)          # walls, roof: matte charcoal
+CHAMBER_FLOOR = plain("chamber_floor", (0.028, 0.029, 0.031), 0.55)       # floor: charcoal, a faint satin
+XO = DC[0] + math.sqrt(DR * DR - 2.45 * 2.45)                              # where the drum's inner face meets the opening
+box("floor_chamber", DC[0] - DR - 1.0, XO, DC[1] - DR - 1.0, DC[1] + DR + 1.0, -0.3, 0.0, CHAMBER_FLOOR)
 box("gal_wall_s", GX1 - T, GX0, GY0 - T, GY0, 0, GH + 0.6, CONC)
 box("gal_wall_end_s", GX1 - T, GX1, GY0, OPY[0], 0, GH, CONC)
 box("gal_wall_end_n", GX1 - T, GX1, OPY[1], GY1, 0, GH, CONC)
@@ -901,7 +909,7 @@ SL = (GY0 + 0.1, GY0 + 0.75)
 box("gal_ceiling_a", GX1 - T, GX0, SL[1], GY1, GH, GH + 0.6, CONC)
 box("gal_ceiling_b", GX1 - T, GX0, GY0, SL[0], GH, GH + 0.6, CONC)
 box("gal_slot_well", GX1 - T, GX0, SL[1], SL[1] + 0.15, GH + 0.6, GH + 1.8, CONC)
-plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 22.0))
+plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 16.0))   # 30 December 2026: less sky, the low sun reads
 gap_strip("ggap_s", GX1, GX0, GY0, GY0 + g)
 # the glazing (25 December 2026): one continuous wall of glass, floor to ceiling, panes of 3.5 m between slender
 # fins; the frame is let into the floor and the ceiling (a fine shadow line, no sill), so the garden meets the floor
@@ -965,27 +973,29 @@ for i, (cx, cy, rx, ry) in enumerate(MOSS_BEDS):
 
 # ---------------------------------------------------------------- the drum with its oculus
 DA = math.asin(2.45 / DR)                    # half-angle of the opening, seen from the drum's centre
-ring("drum_wall", DC[0], DC[1], DR, DR + 0.9, 0.0, DH, CONC, a0=DA, a1=2 * math.pi - DA, n=160)
-ring("drum_lintel", DC[0], DC[1], DR, DR + 0.9, OPH, DH, CONC, a0=-DA - 0.002, a1=DA + 0.002, n=24)
-ring("drum_roof", DC[0], DC[1], OC, DR + 0.9, DH, DH + 0.7, CONC, n=160)
-ring("oculus_lip", DC[0], DC[1], OC, OC + 0.12, DH - 0.25, DH, CONC, n=96)
+ring("drum_wall", DC[0], DC[1], DR, DR + 0.9, 0.0, DH, CHAMBER, a0=DA, a1=2 * math.pi - DA, n=160)
+ring("drum_lintel", DC[0], DC[1], DR, DR + 0.9, OPH, DH, CHAMBER, a0=-DA - 0.002, a1=DA + 0.002, n=24)
+cyl("drum_roof", DC[0], DC[1], DH, DH + 0.7, DR + 0.9, CHAMBER, verts=160)       # closed: no oculus, no daylight
 # the short passage from the gallery's end wall to the drum
 PX0, PX1 = GX1 - T, DC[0] + DR * math.cos(DA) - 0.4
 box("passage_wall_s", PX1, PX0, OPY[0] - 0.5, OPY[0], 0, OPH + 0.5, CONC)
 box("passage_wall_n", PX1, PX0, OPY[1], OPY[1] + 0.5, 0, OPH + 0.5, CONC)
 box("passage_ceiling", PX1, PX0, OPY[0] - 0.5, OPY[1] + 0.5, OPH, OPH + 0.5, CONC)
+box("floor_passage", XO, PX0, OPY[0] - 0.5, OPY[1] + 0.5, -0.3, 0.0, FLOOR)
+gap_strip("pgap_s", XO, PX0, OPY[0], OPY[0] + g)
+gap_strip("pgap_n", XO, PX0, OPY[1] - g, OPY[1])
 gap_strip("dgap", DC[0] - 0.5, DC[0] + 0.5, DC[1] - 0.5, DC[1] - 0.5 + g) if False else None
 
 # the outside of everything west and north: a landscape, so no window and no opening looks onto nothing
 box("land_north", -150.0, -12.0, KY1, 150.0, -0.3, -0.04, LAWN)
 # the garden's edge beyond the canopy: a low seat wall in pale concrete, the landscape open beyond it
 box("garden_seat_wall", GX1 + 1.5, -AW - T, 21.6, 22.1, -0.04, 0.46, CONC_LIGHT)
-box("land_west", -150.0, -78.0, -60.0, KY1, -0.3, -0.04, LAWN)
+box("land_west", -150.0, -86.0, -60.0, KY1, -0.3, -0.04, LAWN)
 
 # ---------------------------------------------------------------- plants and rocks (CC0 Poly Haven models)
 PROTOS = {}
-TRI_BUDGET = {"island_tree_01": 260000, "island_tree_02": 220000, "tree_small_02": 200000, "jacaranda_tree": 200000,
-              "searsia_lucida": 80000}
+TRI_BUDGET = {"island_tree_01": 260000, "island_tree_02": 220000, "island_tree_03": 240000, "tree_small_02": 200000,
+              "jacaranda_tree": 200000, "searsia_lucida": 80000}
 
 
 def proto(asset):
@@ -1051,7 +1061,7 @@ def put(asset, x, y, height, rot_deg=None, z=0.0, squash=1.0):
 put("island_tree_01", -22.5, 12.4, 8.6, 30)
 put("tree_small_02", -33.0, 12.2, 5.4, 200)
 put("island_tree_02", -43.5, 12.6, 8.0, 115)
-put("tree_small_02", -52.5, 11.8, 4.6, 75)
+put("island_tree_03", -52.6, 11.9, 5.9, 75)            # 31 December 2026: a multi-stemmed tree (was a small one)
 for (x, y, h, r) in ((-20.0, 14.8, 0.9, None), (-24.6, 15.6, 1.1, None), (-28.0, 14.0, 0.7, None), (-41.0, 9.0, 1.0, None),
                      (-46.8, 9.6, 0.8, None), (-55.3, 9.2, 1.2, None), (-54.6, 13.4, 0.9, None), (-35.6, 9.0, 0.7, None),
                      (-49.8, 16.4, 1.0, None), (-18.2, 9.2, 0.6, None)):
@@ -1068,6 +1078,54 @@ put("namaqualand_boulder_02", -38.4, 10.4, 0.9, 160, z=-0.2)
 put("rock_moss_set_01", -24.8, 8.9, 0.5, 300, z=-0.05)
 put("namaqualand_boulder_04", -54.0, 15.0, 1.3, 20, z=-0.3)
 put("rock_moss_set_01", -47.0, 10.2, 0.45, 90, z=-0.05)
+put("rock_moss_set_02", -27.6, 9.6, 0.5, 210, z=-0.05)
+put("rock_moss_set_02", -44.8, 15.6, 0.55, 30, z=-0.05)
+# layered planting (31 December 2026, pre-launch brief): the courtyard was trees over a thin scatter of ferns and grass.
+# Now three layers, each in drifts as a garden is planted, never a grid: moss and low groundcover (moss clumps, wood
+# sorrel, periwinkle, celandine) gathered around the trees and along the pools' margins; ferns and soft grasses in
+# between; a few shrubs at the back. Seeded, so every bake places them the same way. All Poly Haven, CC0.
+rnd = random.Random(31)
+TRUNKS = [(-22.5, 12.4), (-33.0, 12.2), (-43.5, 12.6), (-52.6, 11.9)]
+COLS = [(x, KY1 - 0.4) for x in (-17.0, -28.5, -38.0, -49.0, -55.5)]
+
+
+def free_at(x, y, r=0.3):
+    if not (GX1 + 2.4 < x < GX0 - 0.6 and GY1 + 1.65 < y < KY1 - 0.35):
+        return False
+    if any(x1 - 0.35 - r < x < x0 + 0.35 + r and y0 - 0.35 - r < y < y1 + 0.35 + r for (x0, x1, y0, y1) in POOLS):
+        return False
+    if any(math.hypot(x - tx, y - ty) < 0.55 + r for tx, ty in TRUNKS) or any(math.hypot(x - cx, y - cy) < 0.4 + r for cx, cy in COLS):
+        return False
+    return True
+
+
+def drift(asset, cx, cy, n, spread, h0, h1, r=0.25):
+    for _ in range(n * 3):
+        if n <= 0:
+            break
+        a, d = rnd.uniform(0, 2 * math.pi), spread * math.sqrt(rnd.random())
+        x, y = cx + d * math.cos(a), cy + d * math.sin(a) * 0.8
+        if free_at(x, y, r):
+            put(asset, x, y, rnd.uniform(h0, h1))
+            n -= 1
+
+
+for (tx, ty) in TRUNKS:                                    # under each tree: moss, sorrel, periwinkle
+    drift("moss_01", tx, ty, 9, 2.4, 0.12, 0.22)
+    drift("shrub_sorrel_01", tx + 0.6, ty - 0.4, 7, 1.8, 0.16, 0.26)
+    drift("periwinkle_plant", tx - 0.8, ty + 0.6, 5, 1.6, 0.18, 0.3)
+for (x0, x1, y0, y1) in POOLS:                             # the pools' margins: celandine and sorrel, low grass
+    for t in (0.15, 0.5, 0.85):
+        xm = x1 + (x0 - x1) * t
+        drift("celandine_01", xm, y0 - 0.9, 4, 0.8, 0.14, 0.22)
+        drift("grass_medium_02", xm + 0.7, y1 + 0.9, 4, 0.9, 0.25, 0.45)
+        drift("shrub_sorrel_01", xm - 0.6, y1 + 0.7, 3, 0.7, 0.15, 0.24)
+for x in [GX0 - 2.0 - 3.1 * k for k in range(13)]:          # between: ferns and soft grasses in drifts
+    drift("fern_02", x, rnd.uniform(10.0, 16.0), 1, 1.2, 0.6, 1.05, 0.35)
+    drift("grass_medium_02", x + 1.2, rnd.uniform(9.5, 16.5), 3, 1.1, 0.28, 0.5)
+for (x, y, h) in ((-20.6, 16.4, 1.0), (-35.2, 16.6, 1.2), (-41.2, 16.3, 0.9), (-56.6, 16.0, 1.1)):
+    if free_at(x, y, 0.5):
+        put("shrub_01", x, y, h)
 # beyond the canopy: a planted landscape and hills, never empty
 for (x, y, h, a) in ((-20.0, 24.0, 9.5, "island_tree_02"), (-31.0, 28.0, 11.0, "island_tree_01"), (-42.0, 23.0, 8.0, "tree_small_02"),
                      (-50.0, 30.0, 12.0, "island_tree_02"), (-61.0, 25.0, 9.0, "island_tree_01"), (-26.0, 38.0, 13.0, "island_tree_01"),
@@ -1083,35 +1141,20 @@ if m is not None:
     m.scale = (m.scale[0] * 2.2, m.scale[1] * 1.2, m.scale[2])
     m.data.materials.clear() if False else None
 
-# the drum: a monumental rock in a mound of moss, a small tree and ferns, lit from the oculus
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=32, radius=1.0, location=(DC[0] - 2.2, DC[1] + 1.2, -0.1))
-o = bpy.context.object; o.name = "drum_moss"; o.scale = (4.4, 3.6, 0.55)
-tx = bpy.data.textures.new("drummoss", "CLOUDS"); tx.noise_scale = 0.5
-md = o.modifiers.new("disp", "DISPLACE"); md.texture = tx; md.strength = 0.22
-o.modifiers.new("sub", "SUBSURF").levels = 2
-o.data.materials.append(MOSS)
-for p in o.data.polygons:
-    p.use_smooth = True
-rock = put("boulder_01", DC[0] - 2.6, DC[1] + 1.6, 4.2, 250, z=-0.45)
-if rock is not None:
-    rock.data = rock.data.copy()
-    rock.data.materials.clear()
-    rock.data.materials.append(MASS_STONE)
-bpy.ops.object.light_add(type="AREA", location=(DC[0], DC[1], DH + 0.6))
-sky_o = bpy.context.object
-sky_o.name = "oculus_sky"
-sky_o.data.shape = "DISK"
-sky_o.data.size = 2 * OC
-sky_o.data.energy = 2600.0
-sky_o.data.color = (0.92, 0.95, 1.0)
-sky_o.visible_camera = False
-put("tree_small_02", DC[0] + 1.8, DC[1] + 3.6, 4.8, 140)
-for (dx, dy, h) in ((-4.6, 0.4, 0.9), (-0.6, 3.6, 0.8), (-3.8, 3.4, 1.0), (0.4, 0.2, 0.6), (-5.0, 2.6, 0.7)):
-    put("fern_02", DC[0] + dx, DC[1] + dy, h)
-put("rock_moss_set_01", DC[0] + 0.6, DC[1] - 0.8, 0.55, 30, z=-0.05)
-if not PREVIEW:
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=DR - 0.05, depth=DH - 0.1, location=(DC[0], DC[1], DH / 2))
-    hz = bpy.context.object; hz.name = "drum_haze"; hz.data.materials.append(haze(0.012)); HAZE_OBJ.append(hz)
+# the chamber: no garden (31 December 2026). The sculpture is drawn by the site; for the bake its own light is stood in for
+# by two soft emitters where it hangs (never seen by the camera, never casting shadow): a teal core and a little
+# amber, so the floor and the curved wall carry its glow
+SC_Z = 3.3                                                   # the sculpture's centre height
+SCULPT_GLOW = []
+for nm, (dx, dy, dz, r, col, st) in {"glow_sculpt": (0.0, 0.0, 0.0, 0.9, (0.16, 0.62, 0.60), 2.2),
+                                    "glow_sculpt_warm": (0.5, -0.35, -0.55, 0.35, (1.0, 0.52, 0.22), 2.0)}.items():
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r, location=(DC[0] + dx, DC[1] + dy, SC_Z + dz))
+    o = bpy.context.object
+    o.name = nm
+    o.data.materials.append(light_emitter(nm + "_mat", col, st))
+    o.visible_camera = False
+    o.visible_shadow = False
+    SCULPT_GLOW.append(o)
 
 # ======================================================================================================================
 # CONCEPTS: the long white room with one curved wall
@@ -1131,19 +1174,33 @@ for i in range(NC):
     a, b2 = 4 * i, 4 * (i + 1)
     faces += [(a, b2, b2 + 1, a + 1), (a + 2, a + 3, b2 + 3, b2 + 2), (a + 1, b2 + 1, b2 + 3, a + 3)]
 mesh_obj("concepts_curved_wall", verts, faces, PLAST, smooth=True)
-FINZ = (CH - 1.25, CH)
-xx, i = CX0 + 0.8, 0
-while xx < CX1:
-    box(f"cfin_x_{i}", xx - 0.04, xx + 0.04, CY0, CY1, FINZ[0], FINZ[1], PLAST); xx += 1.6; i += 1
-yy, i = CY0 + 0.8, 0
-while yy < CY1:
-    box(f"cfin_y_{i}", CX0, CX1, yy - 0.04, yy + 0.04, FINZ[0], FINZ[1], PLAST); yy += 1.6; i += 1
-# the roof (26 December 2026): daylight, not a lit panel. The deep fin grid is open to the sky under one sheet of glass:
-# the sky comes straight down between the fins, the low sun strikes their faces and is passed on, softened, below
-roof_glass = box("concepts_roof_glass", CX0, CX1, CY0, CY1, CH + 0.3, CH + 0.32, GLASS)
-GLASS_OBJ.append(roof_glass)
-for nm, (a0, a1, b0, b1) in {"n": (CX0, CX1 + T, CY1, CY1 + T), "s": (CX0, CX1 + T, CY0 - T, CY0), "e": (CX1, CX1 + T, CY0, CY1)}.items():
-    box(f"concepts_roof_edge_{nm}", a0, a1, b0, b1, CH, CH + 0.6, PLAST)
+# the roof (30 December 2026, after the owner's inspiration images): a solid white ceiling pierced by seven octagonal light
+# wells of different sizes, each a deep shaft open to the sky. The high sun falls down every well as a shaft and lands
+# as a pool on the floor (the largest on the table of models); between the wells the ceiling is in shade. Replaces the
+# fin grid under glass of 26 December, which lit the room evenly from everywhere
+WELLS = [(33.5, 5.0, 2.4), (22.0, 7.0, 1.5), (26.5, 0.5, 1.1), (43.0, 6.5, 1.9), (47.0, -0.5, 1.2), (38.5, 9.5, 1.0),
+         (28.5, 10.0, 1.3)]                              # centre x, y; radius of the octagon's corners
+WELL_DEPTH = 1.8                                         # from the ceiling to the top of the shaft
+OCT = [math.pi / 8 + k * math.pi / 4 for k in range(8)]  # flat sides facing the walls
+roof = box("concepts_roof", CX0, CX1 + T, CY0 - T, CY1 + T, CH, CH + 0.6, PLAST)
+for k, (wx, wy, wr) in enumerate(WELLS):
+    vs = [(wx + wr * math.cos(a), wy + wr * math.sin(a), z) for z in (CH - 0.2, CH + 0.8) for a in OCT]
+    fs = [tuple(range(7, -1, -1)), tuple(range(8, 16))] + [(i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i) for i in range(8)]
+    cut = mesh_obj(f"well_cut_{k}", vs, fs, PLAST)
+    md = roof.modifiers.new(f"well_{k}", "BOOLEAN")
+    md.operation = "DIFFERENCE"
+    md.solver = "EXACT"
+    md.object = cut
+    bpy.context.view_layer.objects.active = roof
+    bpy.ops.object.modifier_apply(modifier=md.name)
+    bpy.data.objects.remove(cut, do_unlink=True)
+    ring(f"well_shaft_{k}", wx, wy, wr, wr + 0.2, CH + 0.6, CH + WELL_DEPTH, PLAST, a0=OCT[0], a1=OCT[0] + 2 * math.pi, n=8,
+         smooth=False)
+    # the sky at the top of the shaft (never seen by the camera: the site draws its own sky there)
+    vs = [(wx + wr * math.cos(a), wy + wr * math.sin(a), CH + WELL_DEPTH + 0.05) for a in OCT]
+    gl = mesh_obj(f"glow_well_{k}", vs, [tuple(range(7, -1, -1))], light_emitter(f"well_glow_{k}", (1.0, 0.97, 0.92), 6.0))
+    gl.visible_camera = False
+    gl.visible_shadow = False
 gap_strip("cgap_s", CX0, CX1, CY0, CY0 + g)
 gap_strip("cgap_e", CX1 - g, CX1, CY0, CY1)
 # one long table of white house models
@@ -1255,14 +1312,15 @@ print(f"[frames] art gap {gap:.2f} m", flush=True)
 for k, ((w, h), cxx) in enumerate(zip(sizes, cs)):
     frame(f"art_s{k + 1}", cxx, GY0, 2.2, w, h, 0.0, 1.0, "art")
 # six more square frames for the owner's drawings (12 December): the long wall is full, so one on each end wall of the
-# gallery and four on the oculus room's curved wall, on its south side, away from the rock and the tree
+# gallery; the other four (31 December 2026) on the walls of the antechamber to the installation, two a side
 SQ = 1.85
 frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 2.2, SQ, SQ, -1.0, 0.0, "art")             # east end wall, beside the entrance
 frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 2.2, SQ, SQ, 1.0, 0.0, "art")              # west end wall, beside the opening
-for k, adeg in enumerate((315.0, 285.0, 255.0, 225.0)):                                # drum: planar frames on standoffs
-    a = math.radians(adeg)
-    rr = DR - 0.07                                                                      # the frame's edges just reach the curve
-    frame(f"art_d{k + 1}", DC[0] + rr * math.cos(a), DC[1] + rr * math.sin(a), 2.2, SQ, SQ, -math.cos(a), -math.sin(a), "art")
+AX = [PX0 - (PX0 - XO) * f for f in (0.29, 0.71)]                                  # two centres along the antechamber
+frame("art_d1", AX[0], OPY[0], 2.05, SQ, SQ, 0.0, 1.0, "art")                       # south wall, nearer the gallery
+frame("art_d2", AX[1], OPY[0], 2.05, SQ, SQ, 0.0, 1.0, "art")
+frame("art_d3", AX[1], OPY[1], 2.05, SQ, SQ, 0.0, -1.0, "art")                      # north wall, nearer the chamber
+frame("art_d4", AX[0], OPY[1], 2.05, SQ, SQ, 0.0, -1.0, "art")
 
 # Concepts: twelve houses (picture 3.0 x 1.875 m) on the east wall, the south wall and the curved north wall
 HW, HH = 3.0, 1.875
@@ -1318,7 +1376,6 @@ for xs in (-1, 1):                                            # the corner slits
 for f in FRAMES:                                              # proportions: the frames on the walls in view
     if f["room"] == "architecture" and (f["id"] == "arch_end" or f["centre"][1] < 50):
         rect_lines(f["outer"], "proportions", 8)
-box_lines(-3.2, 3.2, -1.4, -0.6, 0, 0.46, "proportions", 8)
 
 # ======================================================================================================================
 # light: one sun, high in the south-south-east (55 degrees), and a soft sky
@@ -1343,7 +1400,7 @@ mapz.inputs["From Min"].default_value = -1.0
 link(wn, sep.outputs[2], mapz.inputs["Value"])
 link(wn, mapz.outputs[0], ramp.inputs["Fac"])
 link(wn, ramp.outputs["Color"], bg.inputs["Color"])
-SKY_STRENGTH = 1.35
+SKY_STRENGTH = 1.2                 # 30 December 2026: a little less sky, so the sun and its shadows carry the rooms
 bg.inputs["Strength"].default_value = SKY_STRENGTH
 
 el_s = math.radians(24.0)                     # 25 December 2026: low, warm, late-afternoon light from beyond the garden
@@ -1351,12 +1408,222 @@ hz = Vector((0.42, -0.91, 0.0)).normalized()  # (was 55 degrees from the south-e
 sun_d = Vector((hz.x * math.cos(el_s), hz.y * math.cos(el_s), -math.sin(el_s))).normalized()
 bpy.ops.object.light_add(type="SUN")
 sun = bpy.context.object
-sun.data.energy = 6.2
+sun.data.energy = 6.6
 sun.data.angle = math.radians(0.75)              # a little softer at the edges
-sun.data.color = (1.0, 0.9, 0.77)
+sun.data.color = (1.0, 0.86, 0.70)               # 30 December 2026: warmer, the late sun of the inspiration images
 sun.rotation_euler = sun_d.to_track_quat("-Z", "Y").to_euler()
 sc.view_settings.view_transform = "AgX"
 sc.view_settings.look = "AgX - Medium High Contrast"
+
+# ======================================================================================================================
+# each room its own light (30 December 2026, after the owner's "Interior Museum Inspiration" images): a shaft of sun
+# through the atrium's lantern, a line of sun broken into a rhythm by the fins of the hall's crown slit, the low garden
+# sun in the gallery (the sun above), a shaft through the oculus onto the rock, pools of sun under the wells of the
+# Concepts room, and a line of light at the foot of the two curved walls. The walls stay one pristine matte white.
+#
+# A sunbeam is a collimated area light (spread 1.5 degrees, about the sun's own softness at these distances) just above
+# an opening, facing along the beam: measured in Cycles, its irradiance across the beam is its power over its area, so
+# strength S is the light of a sun of strength S, but only through that opening and at the angle chosen for that room.
+# ======================================================================================================================
+BEAMS = []          # for the site's visible shafts: aperture, direction, the slats that break the light (Blender coords)
+
+
+def travel(az_deg, el_deg):
+    """the direction light travels: toward compass bearing az (0 north, 90 east), descending at el degrees"""
+    a, e = math.radians(az_deg), math.radians(el_deg)
+    return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), -math.sin(e)))
+
+
+def orient(o, emit, along=None):
+    """turn a light so it emits along `emit` (its -Z), its local X along `along` (made perpendicular)"""
+    z = -Vector(emit).normalized()
+    if along is not None:
+        ref = Vector(along)
+        x = (ref - z * ref.dot(z)).normalized()
+    else:
+        ref = Vector((0, 1, 0)) if abs(z.y) < 0.9 else Vector((1, 0, 0))
+        x = ref.cross(z).normalized()
+    y = z.cross(x).normalized()
+    o.rotation_euler = Matrix((x, y, z)).transposed().to_euler()
+
+
+def sunbeam(name, centre, d, su, sv, strength, shape="RECTANGLE", colour=(1.0, 0.87, 0.70), back=3.0):
+    d = Vector(d).normalized()
+    bpy.ops.object.light_add(type="AREA", location=Vector(centre) - d * back)
+    o = bpy.context.object
+    o.name = name
+    L = o.data
+    L.shape = shape
+    L.size = su
+    if shape in ("RECTANGLE", "ELLIPSE"):
+        L.size_y = sv
+    L.spread = math.radians(1.5)
+    L.color = colour
+    L.energy = strength * su * sv * (math.pi / 4 if shape in ("DISK", "ELLIPSE") else 1.0)
+    orient(o, d)
+    o.visible_camera = False
+    o.visible_glossy = False
+    return o
+
+
+def cove(name, pts, inward, power_per_m, colour=(1.0, 0.85, 0.66), tilt_deg=14.0):
+    """a line of warm light at the foot of a wall, grazing up it: small area lights in a row, facing up and a little
+    toward the wall (inward[k]: the horizontal unit vector from the wall into the room at pts[k])"""
+    for k in range(len(pts) - 1):
+        a, b = Vector((*pts[k], 0.0)), Vector((*pts[k + 1], 0.0))
+        w = (Vector((*inward[k], 0.0)) + Vector((*inward[k + 1], 0.0))).normalized()
+        mid = (a + b) / 2
+        bpy.ops.object.light_add(type="AREA", location=(mid.x, mid.y, 0.03))
+        o = bpy.context.object
+        o.name = f"{name}_{k}"
+        o.data.shape = "RECTANGLE"
+        o.data.size = (b - a).length
+        o.data.size_y = 0.05
+        o.data.energy = power_per_m * (b - a).length
+        o.data.color = colour
+        t = math.radians(tilt_deg)
+        orient(o, Vector((0, 0, math.cos(t))) - w * math.sin(t), along=b - a)
+        o.visible_camera = False
+        o.visible_glossy = False
+
+
+# ---------------------------------------------------------------- atrium: one shaft of sun through the lantern
+# from the west, 64 degrees up: it runs along the lantern's fins (which stripe it), crosses the hall on a diagonal and
+# lands in the north-east quarter, its end climbing a little up the east wall
+D_ATR = travel(90.0, 64.0)
+sh = 4.6 / math.tan(math.radians(64.0))                 # how far the beam moves across the lantern's 4.6 m depth
+sunbeam("beam_atrium", (0.0, (LY0 + LY1) / 2, HZ + 4.9), D_ATR, 13.5, LY1 - LY0 + 1.2, 12.0, back=4.0)
+BEAMS.append({"room": "pavilion", "kind": "box", "c": [sh / 2, (LY0 + LY1) / 2], "h": [LX - sh / 2, (LY1 - LY0) / 2],
+              "z0": HZ, "d": list(D_ATR), "slat": {"axis": 1, "period": 0.9, "phase": FINS[0], "width": 0.1}, "s": 1.0})
+
+# ---------------------------------------------------------------- architecture: the line of sun down the crown slit
+# from the north (the end wall), 70 degrees up: the light runs along the slit, the cross fins every 2 m break it into
+# a rhythm of bright bars down the middle of the floor, over the tables and the white models. Sixteen collimated
+# lights of 4 m end to end (one tilted light 64 m long would reach down into the vault)
+D_HALL = travel(180.0, 70.0)
+el = math.radians(70.0)
+for k in range(16):
+    y0 = AY0 + 4.0 * k
+    sunbeam(f"beam_hall_{k}", (0.0, y0 + 2.0, AH + 2.4), D_HALL, 1.6, 4.0 * math.sin(el), 10.0, back=0.6)
+# a fin (z AH+0.2 to AH+1.4, 8 cm) seen along the beam, on the slit's bottom (z AH-0.2): the band of shade it casts
+fin_lo, fin_hi = (AH + 0.2) - (AH - 0.2), (AH + 1.4) - (AH - 0.2)
+k_ = D_HALL.y / D_HALL.z                                # metres the beam moves south per metre it descends
+BEAMS.append({"room": "architecture", "kind": "box", "c": [0.0, (AY0 + AY1) / 2], "h": [ACROWN, (AY1 - AY0) / 2],
+              "z0": AH - 0.2, "d": list(D_HALL),
+              "slat": {"axis": 1, "period": 2.0, "phase": AY0 + 1.0 - k_ * (fin_lo + fin_hi) / 2,
+                       "width": k_ * (fin_hi - fin_lo) + 0.08}, "s": 1.0})
+
+# ---------------------------------------------------------------- the antechamber and the chamber
+# the four drawings: a warm spot each from the antechamber's ceiling
+for f in FRAMES:
+    if f["id"].startswith("art_d"):
+        c, n = Vector(f["centre"]), Vector(f["normal"])
+        picture_light(f"plight_{f['id']}", (c.x + n.x * 2.0, c.y + n.y * 2.0, OPH - 0.3), (c.x, c.y, c.z - 0.1), 230, 40)
+# the chamber: only a thread of warm light at the foot of its wall (concealed), and the sculpture's glow
+arc = [DA + 0.04 + (2 * math.pi - 2 * DA - 0.08) * i / 40 for i in range(41)]
+pts = [(DC[0] + (DR - 0.1) * math.cos(a), DC[1] + (DR - 0.1) * math.sin(a)) for a in arc]
+cove("cove_chamber", pts, [(-math.cos(a), -math.sin(a)) for a in arc], 2.2, colour=(1.0, 0.80, 0.58))
+# the gallery's works: a warm spot each from the ceiling (in daylight they share the slot's wash; at night they carry the
+# room)
+for f in FRAMES:
+    if f["id"].startswith(("art_s", "art_x")):
+        c, n = Vector(f["centre"]), Vector(f["normal"])
+        picture_light(f"plight_{f['id']}", (c.x + n.x * 2.4, c.y + n.y * 2.4, GH - 0.35), (c.x, c.y, c.z - 0.1), 460, 44)
+
+# ---------------------------------------------------------------- Concepts: pools of sun under the wells
+D_CON = travel(168.5, 68.0)
+dh = Vector((D_CON.x, D_CON.y)).normalized()
+off = WELL_DEPTH / math.tan(math.radians(68.0)) / 2
+for k, (wx, wy, wr) in enumerate(WELLS):
+    sunbeam(f"beam_well_{k}", (wx, wy, CH + WELL_DEPTH + 0.15), D_CON, 2 * wr + 0.7, 2 * wr + 0.7, 10.0, shape="DISK", back=1.5)
+    r_ = wr * math.cos(math.pi / 8) - off
+    BEAMS.append({"room": "vision", "kind": "cyl", "c": [wx + dh.x * off, wy + dh.y * off], "h": [r_, r_], "z0": CH,
+                  "d": list(D_CON), "s": 1.0})
+# the curved north wall: a line of light along its foot
+xs = [CX0 + 0.4 + (CX1 - CX0 - 0.8) * i / 26 for i in range(27)]
+inw = []
+for x in xs:
+    dydx = -CA * math.pi / (CX1 - CX0) * math.cos(math.pi * (x - CX0) / (CX1 - CX0))
+    nn = math.hypot(dydx, 1.0)
+    inw.append((dydx / nn, -1.0 / nn))
+cove("cove_concepts", [(x + 0.1 * w[0], cy_of(x) + 0.1 * w[1]) for x, w in zip(xs, inw)], inw, 14.0)
+# the twelve houses: warm spots from the ceiling, as in the Architecture hall
+for f in FRAMES:
+    if f["room"] == "vision":
+        c, n = Vector(f["centre"]), Vector(f["normal"])
+        picture_light(f"plight_{f['id']}", (c.x + n.x * 3.2, c.y + n.y * 3.2, CH - 0.5), (c.x, c.y, c.z - 0.1), 980, 36)
+
+# ======================================================================================================================
+# Exhibition Mode (31 December 2026, the owner's pre-launch brief): the museum at night, its works under their spots.
+# The bake makes a second light map of every room with the daylight gone (sun, sky, sunbeams, the skies in the wells)
+# and only the artificial light on: the picture lights, the lines of light at the walls' feet, the skylight slots
+# turned into warm linear lights, and the white models glowing softly from within. The site fades between the two.
+# Lights named xl_ shine only in Exhibition Mode.
+# ======================================================================================================================
+def straight_cove(name, a, b, inward, power, step=2.0):
+    n = max(1, int(math.dist(a, b) / step))
+    pts = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
+    cove(name, pts, [inward] * len(pts), power)
+
+
+I = 0.1                                                  # the lights stand 10 cm off the wall
+for nm, a, b, w in (("s", (-HX + SLIT, -HY + I), (HX - SLIT, -HY + I), (0, 1)),
+                    ("nw", (-HX + SLIT, HY - I), (-PN[0], HY - I), (0, -1)), ("ne", (PN[0], HY - I), (HX - SLIT, HY - I), (0, -1)),
+                    ("ws", (-HX + I, -HY + SLIT), (-HX + I, PSY[0]), (1, 0)), ("wn", (-HX + I, PSY[1]), (-HX + I, HY - SLIT), (1, 0)),
+                    ("es", (HX - I, -HY + SLIT), (HX - I, PSY[0]), (-1, 0)), ("en", (HX - I, PSY[1]), (HX - I, HY - SLIT), (-1, 0))):
+    straight_cove(f"xl_cove_atrium_{nm}", a, b, w, 16.0)
+straight_cove("xl_cove_gallery_glass", (GX1 + 0.3, GY1 - 0.12), (GX0 - 0.3, GY1 - 0.12), (0, -1), 6.0)
+straight_cove("xl_cove_passage_s", (XO + 0.2, OPY[0] + I), (PX0 - 0.2, OPY[0] + I), (0, 1), 5.0)
+straight_cove("xl_cove_passage_n", (XO + 0.2, OPY[1] - I), (PX0 - 0.2, OPY[1] - I), (0, -1), 5.0)
+# the courtyard at night: a warm uplight at the foot of each tree, so the garden behind the glass is a lit landscape, not
+# a black wall (the trees themselves are lit by the site; the bake keeps the light on the moss and the stones)
+for k, (tx, ty) in enumerate(TRUNKS):
+    bpy.ops.object.light_add(type="SPOT", location=(tx + 0.7, ty - 0.9, 0.15))
+    o = bpy.context.object
+    o.name = f"xl_tree_{k}"
+    o.data.energy = 420.0
+    o.data.color = (1.0, 0.82, 0.6)
+    o.data.spot_size = math.radians(70)
+    o.data.spot_blend = 0.8
+    o.data.shadow_soft_size = 0.15
+    o.rotation_euler = (Vector((tx, ty, 6.0)) - Vector((tx + 0.7, ty - 0.9, 0.15))).to_track_quat("-Z", "Y").to_euler()
+
+LIGHT_STATE = {
+    # material: (day colour, day strength, exhibition colour, exhibition strength)
+    "lantern_glow": ((1.0, 0.97, 0.92), 2.0, (1.0, 0.84, 0.64), 0.55),
+    "crown_glow": ((1.0, 0.97, 0.92), 6.0, (1.0, 0.84, 0.64), 1.3),
+    "crown_glow_end": ((1.0, 0.975, 0.95), 52.0, (1.0, 0.86, 0.68), 7.0),
+    "slot_glow": ((1.0, 0.975, 0.94), 16.0, (1.0, 0.85, 0.66), 3.6),
+    "glow_sculpt_mat": ((0.16, 0.62, 0.60), 2.2, (0.16, 0.66, 0.64), 3.6),
+    "glow_sculpt_warm_mat": ((1.0, 0.52, 0.22), 2.0, (1.0, 0.55, 0.25), 3.0),
+}
+for k in range(len(WELLS)):
+    LIGHT_STATE[f"well_glow_{k}"] = ((1.0, 0.97, 0.92), 6.0, (0.0, 0.0, 0.0), 0.0)
+MODELW.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1.0, 0.92, 0.80, 1)
+
+
+def set_light_state(kind):
+    """'day' (the daylight bake, as the museum has always been lit) or 'exh' (Exhibition Mode: artificial light only)"""
+    day = kind == "day"
+    sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = SKY_STRENGTH if day else 0.0
+    for o in bpy.data.objects:
+        if o.type != "LIGHT":
+            continue
+        if o.data.type == "SUN" or o.name.startswith("beam_"):
+            o.hide_render = not day
+        elif o.name.startswith("xl_"):
+            o.hide_render = day
+    for nm, (c0, s0, c1, s1) in LIGHT_STATE.items():
+        m = bpy.data.materials.get(nm)
+        if m is None:
+            continue
+        e = next(n for n in m.node_tree.nodes if n.type == "EMISSION")
+        e.inputs["Color"].default_value = (*(c0 if day else c1), 1)
+        e.inputs["Strength"].default_value = s0 if day else s1
+    MODELW.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.0 if day else 1.4
+
+
+set_light_state("day")
 
 # ======================================================================================================================
 # stations: where the visitor stands; each is rendered in every direction
@@ -1381,7 +1648,7 @@ STATIONS = {
     "g1": st((-31.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g2": st((-43.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g3": st((-54.0, 2.5), (DC[0], DC[1], 2.0), 56, 0.45, "art"),
-    "d0": st((-62.6, 1.6), (DC[0] - 2.2, DC[1] + 4.0, 2.2), 58, 0.25, "art"),
+    "d0": st((DC[0] + 5.2, DC[1] - 0.6), (DC[0], DC[1], SC_Z), 58, 0.25, "art"),
     "d1": st((DC[0] + 0.5, DC[1] - 3.0), (DC[0] + 0.5, DC[1] - DR, 2.2), 58, 0.25, "art"),   # inside the drum, facing its works
     "c0": st((19.5, 3.0), (CX1, 3.0, 2.6), 56, 0.25, "vision"),
     "c1": st((32.0, -4.0), (32.0, CY0, 2.5), 56, 0.25, "vision"),
