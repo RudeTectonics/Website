@@ -1203,7 +1203,7 @@ function openSheet(kind: string) {
   } else if (kind === 'services') {
     html = `<h2 id="sheet-title">${esc(c.services.title)}</h2>${c.services.groups.map(([g, items]) => `<h3>${esc(g)}</h3><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}`;
   } else if (kind === 'contact') {
-    html = `<h2 id="sheet-title">${esc(c.contact.title)}</h2><p>${esc(c.contact.body)}</p>`;
+    html = `<h2 id="sheet-title">${esc(c.contact.title)}</h2><p>${esc(c.contact.body)}</p><p class="credits">Music: <i>The Line</i>, composed for this site. Piano samples: Salamander Grand Piano V3 by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>`;
   }
   sheetBody.innerHTML = html;
   for (const b of sheetBody.querySelectorAll<HTMLButtonElement>('[data-work]')) b.onclick = () => {
@@ -1239,7 +1239,7 @@ function renderText(reason?: string) {
       ${p.credits ? `<p>${esc(p.credits)}</p>` : ''}</article>`).join('')}
     <h2>${esc(c.about.title)}</h2>${c.about.body.map((b) => `<p>${esc(b)}</p>`).join('')}
     <h2>${esc(c.services.title)}</h2>${c.services.groups.map(([g, i]) => `<h3>${esc(g)}</h3><ul>${i.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
-    <h2>${esc(c.contact.title)}</h2><p>${esc(c.contact.body)}</p>`;
+    <h2>${esc(c.contact.title)}</h2><p>${esc(c.contact.body)}</p><p class="credits">Music: <i>The Line</i>, composed for this site. Piano samples: Salamander Grand Piano V3 by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>`;
   t.hidden = false;
   document.body.classList.add('textmode');
 }
@@ -1251,33 +1251,47 @@ class Audio {
   on = false;
   private bufs = new Map<string, Promise<AudioBuffer | undefined>>();
   private master?: GainNode;
-  private bus?: GainNode;                        // the museum's music as a whole (rises from the film's soundtrack)
+  private bus?: GainNode;
   private stems = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
   private intro?: { src: AudioBufferSourceNode; gain: GainNode };
+  private scoreAt = -1;                           // the context's time at the score's (and the film's) zero
   private place = 'pavilion';
-  // the museum's three stems and the garden's air, mixed by the place the visitor is in
+  // (2 January 2027) "The Line": one piano composition (museum/sound/score.json). The film's own track is replaced:
+  // piano_film plays from the film's first frame, its release lands at 19.40 s as the drawing sweeps across the black,
+  // and at 27.5 s the museum's three stems begin, phase-aligned, already at the place's mix, so the music never
+  // restarts. Piano: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0.
+  static LOOP_AT = 27.5;
+  static STEMS = ['piano_main', 'piano_high', 'piano_air', 'garden_air'];
   static MIX: Record<string, Record<string, number>> = {
-    pavilion: { museum_pad: 1, museum_keys: 0.9, museum_glass: 0.1, garden_air: 0.0 },
-    architecture: { museum_pad: 1, museum_keys: 1, museum_glass: 0.0, garden_air: 0.0 },
-    art: { museum_pad: 1, museum_keys: 0.5, museum_glass: 0.0, garden_air: 0.15 },     // the garden is beyond the glass
-    vision: { museum_pad: 0.7, museum_keys: 0.3, museum_glass: 0.7, garden_air: 0.0 },  // the installation's glass
-    installation: { museum_pad: 0.55, museum_keys: 0.0, museum_glass: 0.45, garden_air: 0.0 },   // the dark chamber: pad and glass only
+    pavilion: { piano_main: 1.0, piano_high: 1.0, piano_air: 1.0, garden_air: 0.0 },
+    architecture: { piano_main: 1.0, piano_high: 0.35, piano_air: 0.9, garden_air: 0.0 },
+    art: { piano_main: 0.8, piano_high: 0.6, piano_air: 0.9, garden_air: 0.22 },
+    vision: { piano_main: 0.55, piano_high: 1.0, piano_air: 1.0, garden_air: 0.0 },
+    installation: { piano_main: 0.0, piano_high: 0.85, piano_air: 1.1, garden_air: 0.0 },
+    garden: { piano_main: 0.45, piano_high: 0.5, piano_air: 0.6, garden_air: 1.0 },
   };
-  init() {
-    if (this.ctx) { this.ctx.resume(); return; }
-    try { this.ctx = new AudioContext(); } catch { return; }
-    this.master = this.ctx.createGain();
+  private ext = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+  /** the context exists (suspended until a gesture) so the score can be fetched and decoded while the threshold shows */
+  preload() {
+    if (!this.ctx) { try { this.ctx = new AudioContext(); } catch { return; } this.wire(); }
+    for (const n of ['piano_film', ...Audio.STEMS, 'ui_open_v5', 'ui_close_v5']) this.buf(n);
+  }
+  private wire() {
+    this.master = this.ctx!.createGain();
     this.master.gain.value = this.on ? 1 : 0;
-    this.master.connect(this.ctx.destination);
-    this.bus = this.ctx.createGain();
+    this.master.connect(this.ctx!.destination);
+    this.bus = this.ctx!.createGain();
     this.bus.connect(this.master);
-    for (const n of ['museum_pad', 'museum_keys', 'museum_glass', 'garden_air', 'ui_open_v5', 'ui_close_v5']) this.buf(n);
+  }
+  init() {
+    if (!this.ctx) this.preload();
+    this.ctx?.resume();
   }
   private buf(n: string) {
     let b = this.bufs.get(n);
     if (!b) {
       const get = async (f: string) => this.ctx!.decodeAudioData(await (await fetch(BASE + 'sound/' + f)).arrayBuffer());
-      b = get(n + '.ogg').catch(() => get(n + '.mp3')).catch(() => undefined);
+      b = get(`${n}.${this.ext}`).catch(() => get(`${n}.${this.ext === 'ogg' ? 'mp3' : 'ogg'}`)).catch(() => undefined);
       this.bufs.set(n, b);
     }
     return b;
@@ -1291,46 +1305,61 @@ class Audio {
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on ? 'Sound on' : 'Sound off';
     }
-    // the film's own soundtrack follows the same switch
-    const v = $<HTMLVideoElement>('filmv');
-    if (phase === 'film' || phase === 'line') v.muted = !on;
-    if (on && (phase === 'museum' || phase === 'line')) this.startMuseum(0);
+    // the film's own soundtrack is replaced by the score: the video stays muted
+    $<HTMLVideoElement>('filmv').muted = true;
+    if (on && phase === 'museum' && !this.stems.size && this.scoreAt < 0) this.startMuseum(0);
   }
-  /** the film's last frame: the museum's music rises under the film's own fading soundtrack, at the film's level at
-   *  first (it is mixed about 5 dB quieter than the stems), reaching its own as the room is lit */
+  /** the film starts (at its first frame): the score starts with it, on the context's clock; the stems are scheduled */
+  async startFilm(v: HTMLVideoElement) {
+    this.init();
+    if (!this.ctx || this.intro) return;
+    const b = await this.buf('piano_film');
+    if (!b || !this.ctx || this.intro || v.paused && v.currentTime > 0.5) return;
+    const off = Math.min(Math.max(0, v.currentTime), b.duration - 0.05);
+    const now = this.ctx.currentTime + 0.03;
+    const gain = this.ctx.createGain(); gain.gain.value = 1;
+    const src = this.ctx.createBufferSource(); src.buffer = b;
+    src.connect(gain).connect(this.bus!);
+    src.start(now, off);
+    this.intro = { src, gain };
+    this.scoreAt = now - off;
+    this.startMuseum(this.scoreAt + Audio.LOOP_AT, true);
+  }
+  debug() { return { on: this.on, state: this.ctx?.state, score: +this.scoreTime().toFixed(2), intro: !!this.intro, stems: [...this.stems.keys()], place: this.place, ext: this.ext,
+    gains: Object.fromEntries([...this.stems].map(([k, v]) => [k, +v.gain.gain.value.toFixed(2)])) }; }
+  /** where the score is now (seconds from the film's zero), for keeping the picture on the music's clock */
+  scoreTime() { return this.ctx && this.scoreAt >= 0 ? this.ctx.currentTime - this.scoreAt : -1; }
+  /** the hand-over: the score simply continues (nothing restarts); without a score (it failed to load) the stems rise */
   handover() {
-    if (!this.ctx || !this.on || !this.bus) return;
-    const now = this.ctx.currentTime;
-    this.bus.gain.cancelScheduledValues(now);
-    this.bus.gain.setValueAtTime(0.0001, now);
-    this.bus.gain.linearRampToValueAtTime(0.55, now + 3.5);
-    this.bus.gain.linearRampToValueAtTime(1.0, now + 12.0);
-    this.startMuseum(now);
+    if (!this.ctx || this.scoreAt >= 0 || this.stems.size) return;
+    this.startMuseum(0);
   }
-  /** the museum's stems: started together (phase-aligned), each looping, mixed by place */
-  async startMuseum(at: number) {
+  /** the museum's stems: started together (phase-aligned) at a given context time, each looping, mixed by place.
+   *  From the score: already at the place's mix, no fade; otherwise rising over 2.5 s */
+  async startMuseum(at: number, fromScore = false) {
     if (!this.ctx || this.stems.size) return;
-    const names = ['museum_pad', 'museum_keys', 'museum_glass', 'garden_air'];
-    const bufs = await Promise.all(names.map((n) => this.buf(n)));
+    const bufs = await Promise.all(Audio.STEMS.map((n) => this.buf(n)));
     if (this.stems.size || !this.ctx) return;
     const t = Math.max(at || 0, this.ctx.currentTime + 0.05);
-    names.forEach((n, i) => {
+    // a late start (the stems decoded after the score's loop point): join them at the loop's own position
+    const late = fromScore ? Math.max(0, this.ctx.currentTime + 0.05 - at) : 0;
+    const m = Audio.MIX[this.place] ?? Audio.MIX.pavilion;
+    Audio.STEMS.forEach((n, i) => {
       const b = bufs[i];
       if (!b) return;
       const gain = this.ctx!.createGain();
-      gain.gain.value = 0;
+      gain.gain.value = fromScore ? (m[n] ?? 0) : 0;
       const src = this.ctx!.createBufferSource(); src.buffer = b; src.loop = true;
       src.connect(gain).connect(this.bus ?? this.master!);
-      src.start(t);
+      src.start(t, late % b.duration);
       this.stems.set(n, { src, gain });
     });
-    this.mix(t, at ? 0.6 : 2.5);
+    if (!fromScore) this.mix(t, 2.5);
   }
   private mix(when: number, tc: number) {
     const m = Audio.MIX[this.place] ?? Audio.MIX.pavilion;
     for (const [n, st] of this.stems) st.gain.gain.setTargetAtTime(m[n] ?? 0, when, tc);
   }
-  /** the place changed: the stems cross-fade slowly to its mix (the garden's air outdoors, the glass in Concepts) */
   room(r: string) {
     this.place = r;
     if (this.ctx && this.stems.size) this.mix(this.ctx.currentTime, 1.8);
@@ -1340,9 +1369,13 @@ class Audio {
   skipIntro() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    if (this.intro) { this.intro.gain.gain.cancelScheduledValues(now); this.intro.gain.gain.setTargetAtTime(0, now, 0.9); this.intro.src.stop(now + 5); this.intro = undefined; }
-    for (const st of this.stems.values()) { try { st.src.stop(); } catch { /* not started */ } }
-    this.stems.clear();
+    if (this.intro) { this.intro.gain.gain.cancelScheduledValues(now); this.intro.gain.gain.setTargetAtTime(0, now, 0.35); this.intro.src.stop(now + 3); this.intro = undefined; }
+    // the score skipped before its loop point: its scheduled stems go, and begin again now from their start
+    if (this.scoreAt >= 0 && now < this.scoreAt + Audio.LOOP_AT) {
+      for (const st of this.stems.values()) { try { st.src.stop(); } catch { /* not started */ } }
+      this.stems.clear();
+    }
+    this.scoreAt = -1;
     this.startMuseum(0);
   }
   async play(n: 'open' | 'close') {
@@ -1354,6 +1387,7 @@ class Audio {
   }
 }
 const audio = new Audio();
+let audioPlace = '';
 $('sound').onclick = () => audio.set(!audio.on);
 
 // ------------------------------------------------------------------------------------------------ the opening and the line
@@ -1588,8 +1622,10 @@ function tourStops(): TourStop[] {
   }
   // out through the garden door, across the water to the olives, along the pond, and back in
   view('garden-door', [-30.75, 5.2], [-30.75, 14, 1.8], 62);
-  view('garden-slab', [-30.75, 9.4], [-44, 13.4, 2.6], 64);
-  view('garden-platform', [-46.5, 8.6], [-20, 9.4, 1.0], 66);
+  // (2 January 2027) the garden is a pond: the slab from the door, the platform in the water, the terrace along the glass
+  view('garden-slab', [-30.75, 9.6], [-44, 13.4, 2.6], 64);
+  view('garden-platform', [-30.75, 12.6], [-52, 12.6, 1.6], 66);
+  view('garden-terrace', [-46.5, 7.5], [-20, 12.0, 1.2], 66);
   view('garden-in', [-30.75, 5.0], [-30.75, -4, 1.8], 60);
   // through the atrium east to Concepts: round its walls, then beneath the installation
   view('atrium-e', [4, 2.5], [30, 2.5, 2.2]);
@@ -1647,6 +1683,8 @@ function frame() {
     // the room underfoot: the place, its sound, and the eye adapting to its light
     const r = world.roomAt(walker.pos.x, walker.pos.z);
     if (r) { setPlace(placeOf(r)); targetEV = (EXPOSURE[r] ?? targetEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? targetEV) * lightMix; world.focus(r); }
+    // the music follows the place, with the garden its own (the court counts as Art for the compass)
+    if (r) { const ar = r === 'court' ? 'garden' : placeOf(r); if (ar !== audioPlace) { audioPlace = ar; audio.room(ar); } }
     // (1 January 2027) the pond's reflections are drawn only while it can be seen: in the garden, or in the Art gallery
     // (whose glass wall looks onto it)
     world.reflect = r === 'court' || r === 'gallery';
@@ -1860,8 +1898,10 @@ function playFilm() {
   phase = 'film';
   $('gate').classList.add('gone');
   f.hidden = false; f.style.opacity = '1'; f.style.mixBlendMode = ''; f.style.transform = ''; f.style.filter = '';
-  // the film carries its own soundtrack (the owner's edit); the museum's music takes over from it at the hand-over
-  v.muted = !audio.on; v.volume = 1;
+  // (2 January 2027) the film's own track (sound design) is replaced by the score, which starts with the film's
+  // first frame and runs on into the museum without a break
+  v.muted = true; v.volume = 1;
+  v.addEventListener('playing', () => { audio.startFilm(v); }, { once: true });
   const snd = $('filmsound');
   snd.hidden = !HUD;
   snd.onclick = () => audio.set(!audio.on);
@@ -1882,12 +1922,15 @@ function playFilm() {
   const tick = () => {
     if (ended) return;
     if (v.currentTime >= at) { end(false); return; }
+    // the picture keeps to the music's clock: if they drift apart by more than a few frames, the film follows the score
+    const st = audio.scoreTime();
+    if (st >= 0 && !v.paused && Math.abs(st - v.currentTime) > 0.08 && st < at) v.currentTime = st;
     if ('requestVideoFrameCallback' in v) (v as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number }).requestVideoFrameCallback(tick);
     else requestAnimationFrame(tick);
   };
   tick();
   v.currentTime = 0;
-  v.play().catch(() => { v.muted = true; v.play().catch(() => end(true)); });
+  v.play().catch(() => end(true));
   setTimeout(() => { if (v.currentTime === 0 && v.paused) end(true); }, 8000);
 }
 
@@ -2065,7 +2108,7 @@ async function boot() {
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading: (k?: 'bio' | 'air') => openReading(k),
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading: (k?: 'bio' | 'air') => openReading(k), audio: () => audio.debug(),
     gfx: () => ({ profile: GFX, canHDR, hdr: HDRU.uHDR.value, finish: finishK, dof: dofK, samples: rts[0].samples, type: rts[0].texture.type, probeRooms: probes?.rooms }),
     // luminance percentiles of the scene's linear radiance (HDR profiles): for tuning the bloom threshold
     hdrStats: () => {
@@ -2105,6 +2148,7 @@ async function boot() {
   if (intro && frozenT === undefined) {
     $('film').hidden = false;
     window.__museum = { ...window.__museum, state: 'gate' };
+    audio.preload();                         // the score is fetched and decoded while the threshold shows
     $<HTMLButtonElement>('gate-enter').onclick = () => { if (gateReady) { audio.on = true; playFilm(); } };
     $<HTMLButtonElement>('gate-skip').onclick = async () => { audio.set(true); $('gate').classList.add('gone'); $('film').hidden = true; await hero.ready.catch(() => undefined); arrive(); revealQuick(); };
     gateIntro();

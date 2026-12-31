@@ -311,3 +311,7 @@ body.arrived
 #reading .r-air { background: radial-gradient(120% 90% at 30% 20%, #0d1220, #06080d); max-width: 720px; column-count: 1; }
 #reading .r-air p { font-size: 19px; line-height: 1.7; }
 #reading .r-air .r-kick { font: 300 10px/1 Jost, sans-serif; letter-spacing: 0.32em; text-transform: uppercase; color: rgba(190, 205, 240, 0.62); margin: 0 0 14px; }
+
+/* (2 January 2027) the music's credit (CC BY 3.0 attribution for the piano samples) */
+.credits { margin-top: 28px; font-size: 11px; letter-spacing: 0.04em; color: var(--ink-3); }
+.credits a { color: inherit; }

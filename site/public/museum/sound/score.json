@@ -1,0 +1,238 @@
+{
+ "_note": "PARALLAX - \"The Line\": one piano-led composition for the opening film, the drawing and the museum (generator: tools/music/piano_score.py). piano_film replaces the film's soundtrack and is played from the film's t = 0 on the same clock; the museum's loop stems start at loop_start on that clock and loop seamlessly (all three phase-aligned, the same length).",
+ "sample_rate": 48000,
+ "files": {
+  "piano_film": {
+   "ogg": "piano_film.ogg",
+   "mp3": "piano_film.mp3",
+   "samples": 1512000,
+   "seconds": 31.5,
+   "bytes": {
+    "ogg": 399716,
+    "mp3": 631245
+   }
+  },
+  "piano_main": {
+   "ogg": "piano_main.ogg",
+   "mp3": "piano_main.mp3",
+   "samples": 8640000,
+   "seconds": 180.0,
+   "bytes": {
+    "ogg": 2122374,
+    "mp3": 2676573
+   }
+  },
+  "piano_high": {
+   "ogg": "piano_high.ogg",
+   "mp3": "piano_high.mp3",
+   "samples": 8640000,
+   "seconds": 180.0,
+   "bytes": {
+    "ogg": 871405,
+    "mp3": 944061
+   }
+  },
+  "piano_air": {
+   "ogg": "piano_air.ogg",
+   "mp3": "piano_air.mp3",
+   "samples": 8640000,
+   "seconds": 180.0,
+   "bytes": {
+    "ogg": 1643989,
+    "mp3": 1441197
+   }
+  }
+ },
+ "film": {
+  "mute_video_audio": true,
+  "why": "The film's own track is sound design, not music: low chromatic drones (semitone clusters G/G#, F#/G, C#/D, E/F), rising whooshes and impacts at the cuts, many clicks; no piano, no stable key or pulse, integrated -27.9 LUFS. A piano score cannot continue it or sit under it without clashing, so it replaces it; its rhythm is kept: the film is cut on a 2.4 s grid (4.8, 7.2, 9.6, 12.0, 14.4, 16.8 s) which is the score's bar, the flash montage (10.7-11.7 s) has its own glints, and the release falls inside the picture's fade to black.",
+  "start": "start piano_film at the instant the video starts (video.currentTime = 0), video muted; keep them locked (drift > 40 ms: follow the audio clock)",
+  "handover": 18.7,
+  "fade_end": 19.77,
+  "T_release": 19.4,
+  "T_release_sample": 931200,
+  "tempo": "bars of 3/4; 0.8 s beats to 16.8 s, broadening to the release (0.82, 0.86, 0.92), then easing from 0.82 to 0.97 s per beat; the loop continues at about 1.0 s per beat",
+  "bar_times": [
+   0.0,
+   2.4,
+   4.8,
+   7.2,
+   9.6,
+   12.0,
+   14.4,
+   16.8,
+   19.4,
+   21.95,
+   24.65,
+   27.5
+  ]
+ },
+ "loop": {
+  "stems": [
+   "piano_main",
+   "piano_high",
+   "piano_air"
+  ],
+  "seconds": 180.0,
+  "samples": 8640000,
+  "bars": 60,
+  "loop_start": 27.5,
+  "loop_start_sample": 1320000,
+  "start_rule": "start all three stems together (sample 0) at piano_film time loop_start (= sample 1320000), loop=true, with their gains ALREADY at the place's mix (pavilion: 1, 1, 1): no fade-in. The score's own air cross-fades into piano_air between 24.5 s and 27.5 s and is exactly zero from loop_start, so the join is sample-continuous; piano_film plays on to its end (its last chord ringing into the loop's first bar, re-pedalled there). Do not restart anything on arrival or between galleries.",
+  "skip_rule": "if the film is skipped: fade piano_film out (about 1 s) and start the stems from sample 0 with a 2-3 s fade-in",
+  "garden_air": "existing garden_air.ogg/.mp3 (72 s loop, wind, leaves, water: no pitch), unchanged; start it with the stems; 180 s is 2.5 of its loops, and it has no harmony, so alignment does not matter",
+  "mix_by_place": {
+   "pavilion": {
+    "piano_main": 1.0,
+    "piano_high": 1.0,
+    "piano_air": 1.0,
+    "garden_air": 0.0
+   },
+   "architecture": {
+    "piano_main": 1.0,
+    "piano_high": 0.35,
+    "piano_air": 0.9,
+    "garden_air": 0.0
+   },
+   "art": {
+    "piano_main": 0.8,
+    "piano_high": 0.6,
+    "piano_air": 0.9,
+    "garden_air": 0.22
+   },
+   "vision": {
+    "piano_main": 0.55,
+    "piano_high": 1.0,
+    "piano_air": 1.0,
+    "garden_air": 0.0
+   },
+   "installation": {
+    "piano_main": 0.0,
+    "piano_high": 0.85,
+    "piano_air": 1.1,
+    "garden_air": 0.0
+   },
+   "garden": {
+    "piano_main": 0.45,
+    "piano_high": 0.5,
+    "piano_air": 0.6,
+    "garden_air": 1.0
+   }
+  },
+  "mix_change": "cross-fade the gains slowly (setTargetAtTime, time constant about 1.8 s, as Audio.room() does now); leaving the installation (about -28 LUFS) for a loud place, 2.5 s is gentler",
+  "at_44100_hz": "if the AudioContext runs at 44.1 kHz the buffers are resampled on decode: the loop is then 7938000 frames and loop_start 1212750 frames (schedule in seconds and it is exact either way)",
+  "form": "D major, 60 bars: A Arrival (0-36 s), B Wandering (36-72 s), C Quiet mystery with a borrowed Bb and C and a half-cadence of tension on A7(b9) (72-108 s), D Resolution: the theme in full (108-144 s), E Dissolution and return to D (144-180 s); the last bars thin to a low D, one high glint and the air (a breath before the seam)"
+ },
+ "loudness": {
+  "piano_film": {
+   "integrated_lufs": -17.2,
+   "true_peak_dbtp": -1.8,
+   "lra_lu": 9.0
+  },
+  "piano_film.mp3": {
+   "integrated_lufs": -17.6,
+   "true_peak_dbtp": -2.2,
+   "lra_lu": 9.0
+  },
+  "piano_main": {
+   "integrated_lufs": -18.1,
+   "true_peak_dbtp": -1.6,
+   "lra_lu": 8.1
+  },
+  "piano_high": {
+   "integrated_lufs": -28.2,
+   "true_peak_dbtp": -11.3,
+   "lra_lu": 17.6
+  },
+  "piano_air": {
+   "integrated_lufs": -29.2,
+   "true_peak_dbtp": -16.2,
+   "lra_lu": 1.2
+  },
+  "garden_air": {
+   "integrated_lufs": -24.2,
+   "true_peak_dbtp": -10.0,
+   "lra_lu": 4.7
+  },
+  "by_place": {
+   "pavilion": {
+    "integrated_lufs": -18.0,
+    "true_peak_dbtp": -1.7,
+    "lra_lu": 7.0
+   },
+   "architecture": {
+    "integrated_lufs": -18.1,
+    "true_peak_dbtp": -1.7,
+    "lra_lu": 7.4
+   },
+   "art": {
+    "integrated_lufs": -19.9,
+    "true_peak_dbtp": -3.7,
+    "lra_lu": 6.9
+   },
+   "vision": {
+    "integrated_lufs": -22.4,
+    "true_peak_dbtp": -6.9,
+    "lra_lu": 5.5
+   },
+   "installation": {
+    "integrated_lufs": -27.7,
+    "true_peak_dbtp": -10.7,
+    "lra_lu": 2.1
+   },
+   "garden": {
+    "integrated_lufs": -21.5,
+    "true_peak_dbtp": -6.3,
+    "lra_lu": 4.3
+   }
+  },
+  "pavilion_mix.mp3": {
+   "integrated_lufs": -18.0,
+   "true_peak_dbtp": -1.7,
+   "lra_lu": 7.0
+  },
+  "score_then_loop_first_60s": {
+   "integrated_lufs": -18.1,
+   "true_peak_dbtp": -1.8,
+   "lra_lu": 6.5
+  },
+  "meter": "ffmpeg ebur128 (BS.1770-4), true peak 4x; decoded .ogg unless .mp3 is named"
+ },
+ "encoding": {
+  "piano_film": {
+   "ogg_vorbis_quality": 4,
+   "mp3": "cbr160"
+  },
+  "piano_main": {
+   "ogg_vorbis_quality": 4,
+   "mp3": "vbr4"
+  },
+  "piano_high": {
+   "ogg_vorbis_quality": 1,
+   "mp3": "vbr6"
+  },
+  "piano_air": {
+   "ogg_vorbis_quality": 1,
+   "mp3": "cbr64"
+  }
+ },
+ "encoding_note": "MP3 loops carry a LAME tag whose encoder delay/padding trims them to exactly one loop (the encoder saw the loop's own context at both edges); Ogg granule positions are sample-exact. Every browser decodes MP3: to avoid a double download where Ogg is unsupported, choose the format first (canPlayType('audio/ogg; codecs=\"vorbis\"')) rather than catching a failed decode.",
+ "bytes_total": {
+  "ogg": 5037484,
+  "mp3": 5693076
+ },
+ "licence": {
+  "composition_and_synthesis": "original, made for this site (tools/music/piano_score.py); reverbs, pad and air are synthesised",
+  "piano_samples": {
+   "title": "Salamander Grand Piano V3",
+   "author": "Alexander Holm",
+   "licence": "CC BY 3.0",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+   "source": "https://archive.org/details/SalamanderGrandPianoV3",
+   "obtained_from": "npm @audio-samples/piano-velocity{1,2,3,4,5,6,7,8,9,11,13}@1.0.5 (packaging MIT, Jan Forst; sha512 verified)",
+   "changes": "trimmed, re-panned, pitch-shifted by up to a semitone, sequenced, mixed, reverberated, normalised",
+   "attribution_required": "Piano: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0"
+  },
+  "garden_air": "synthesised for this site earlier (tools/film/sound/score_v5/garden.py)"
+ }
+}

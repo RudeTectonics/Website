@@ -415,6 +415,10 @@
   "source": "art/owner/works.json",
   "slots": [
    {
+    "slot": "art_x1",
+    "item": "work_07"
+   },
+   {
     "slot": "art_s1",
     "item": "work_01"
    },
@@ -439,12 +443,44 @@
     "item": "work_03"
    },
    {
+    "slot": "art_s8",
+    "item": "work_20"
+   },
+   {
+    "slot": "art_s9",
+    "item": "work_21"
+   },
+   {
+    "slot": "art_s10",
+    "item": "work_22"
+   },
+   {
     "slot": "art_s7",
     "item": "work_10"
    },
    {
-    "slot": "art_m1",
+    "slot": "art_s12",
+    "item": "work_19"
+   },
+   {
+    "slot": "art_s11",
+    "item": "work_18"
+   },
+   {
+    "slot": "art_u1",
+    "item": "work_23"
+   },
+   {
+    "slot": "art_u2",
     "item": "work_08"
+   },
+   {
+    "slot": "art_x2",
+    "item": "work_24"
+   },
+   {
+    "slot": "art_m1",
+    "item": "work_11"
    },
    {
     "slot": "art_m2",
@@ -453,14 +489,6 @@
    {
     "slot": "art_c",
     "item": "work_16"
-   },
-   {
-    "slot": "art_x1",
-    "item": "work_07"
-   },
-   {
-    "slot": "art_x2",
-    "item": "work_11"
    },
    {
     "slot": "art_d1",
@@ -477,36 +505,9 @@
    {
     "slot": "art_d4",
     "item": "work_15"
-   },
-   {
-    "slot": "art_s8",
-    "item": "work_20"
-   },
-   {
-    "slot": "art_s9",
-    "item": "work_21"
-   },
-   {
-    "slot": "art_s10",
-    "item": "work_22"
-   },
-   {
-    "slot": "art_s11",
-    "item": "work_18"
-   },
-   {
-    "slot": "art_u2",
-    "item": "work_19"
-   },
-   {
-    "slot": "art_m3",
-    "item": "work_24"
-   },
-   {
-    "slot": "art_m4",
-    "item": "work_23"
    }
-  ]
+  ],
+  "_note_hang": "2 January 2027: re-hung with a hierarchy of scale (exhibition sizes; the works' recorded dimensions are unchanged in works.json): Cathedral on Oak at 1.83 m on the double-height wall, the watercolour at 0.91 m alone on the end wall under the mezzanine, the opening and the large works enlarged, an intimate scale under the mezzanine."
  },
  "concepts": {
   "source": "concepts.json",

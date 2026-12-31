@@ -181,9 +181,31 @@ void main(){
   // the garden wall, the sky reads as sky rather than as a white void); displayed a little below its baking strength
   vec3 c = t < 0.555 ? mix(cH, cM, smoothstep(0.5, 0.555, t)) : mix(cM, cZ, smoothstep(0.555, 0.86, t));
   vec3 r = c * uStrength * 0.72 + vec3(1.0, 0.95, 0.87) * (pow(max(dot(d, sunDir), 0.0), 900.0) * 60.0 + pow(max(dot(d, sunDir), 0.0), 18.0) * 0.35);
-  // The Dark: the sky goes to a deep blue night, a little lighter at the horizon
-  vec3 night = mix(vec3(0.010, 0.014, 0.024), vec3(0.004, 0.006, 0.014), smoothstep(0.5, 0.8, t));
-  r = mix(r, night, uMix);
+  // The Dark (2 January 2027, the owner's reference): a late evening sky, not night: a rich, natural orange glow along
+  // the horizon, strongest to the west-north-west beyond the garden, rising through salmon and a dusky violet to deep
+  // blue overhead, with faint streaks of stratus lit from below. It holds in the pond and the glazing.
+  float el = d.y;
+  vec2 hz = normalize(d.xz + vec2(1e-4));
+  float west = 0.45 + 0.55 * pow(max(0.0, dot(hz, normalize(vec2(-0.8, -0.6)))), 1.5);
+  // the orange stands well up the sky (seen over the green wall and through the canopy's openings), then salmon, a
+  // dusky violet, and the deep blue only high overhead
+  vec3 dusk = mix(vec3(0.95, 0.40, 0.12) * (0.55 + 0.8 * west), vec3(0.85, 0.36, 0.15) * (0.55 + 0.6 * west), smoothstep(0.0, 0.16, el));
+  dusk = mix(dusk, vec3(0.58, 0.24, 0.20) * (0.7 + 0.4 * west), smoothstep(0.12, 0.3, el));
+  dusk = mix(dusk, vec3(0.20, 0.10, 0.20), smoothstep(0.26, 0.48, el));
+  dusk = mix(dusk, vec3(0.028, 0.035, 0.085), smoothstep(0.42, 0.75, el));
+  dusk = mix(dusk, vec3(0.010, 0.013, 0.035), smoothstep(0.7, 0.98, el));
+  if (el > 0.0 && el < 0.42) {
+    vec2 q = vec2(atan(hz.y, hz.x) * 5.0, el * 34.0);
+    float n = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { vec2 f = fract(q), ii = floor(q); f = f * f * (3.0 - 2.0 * f);
+      float h00 = fract(sin(dot(ii, vec2(127.1, 311.7))) * 43758.5), h10 = fract(sin(dot(ii + vec2(1, 0), vec2(127.1, 311.7))) * 43758.5);
+      float h01 = fract(sin(dot(ii + vec2(0, 1), vec2(127.1, 311.7))) * 43758.5), h11 = fract(sin(dot(ii + vec2(1, 1), vec2(127.1, 311.7))) * 43758.5);
+      n += a * mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y); q = q * vec2(2.1, 1.7) + 3.1; a *= 0.5; }
+    float cl = smoothstep(0.55, 0.8, n) * smoothstep(0.03, 0.08, el) * (1.0 - smoothstep(0.24, 0.42, el));
+    dusk = mix(dusk, vec3(1.0, 0.46, 0.2) * (0.35 + 0.65 * west) * 0.75, cl * 0.6);
+  }
+  dusk *= 1.15;
+  r = mix(r, el < -0.02 ? vec3(0.02, 0.016, 0.014) : dusk, uMix);
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
     uniforms: {
@@ -209,7 +231,7 @@ void main(){
   // is as bright as the room; at night the lit gallery stands in its own dark windows
   float pw = probeIn(vW);
   float a = 0.035 + 0.55 * F;
-  if (pw > 0.0 && uMirror < 0.5) { r = mix(r, probeLight(vW, reflect(-V, N), 0.5), pw); a = mix(a, mix(0.03, 0.08, uMix) + mix(0.3, 0.6, uMix) * F, pw); }
+  if (pw > 0.0 && uMirror < 0.5) { r = mix(r, probeLight(vW, reflect(-V, N), 0.5), pw); a = mix(a, mix(0.02, 0.08, uMix) + mix(0.16, 0.6, uMix) * F, pw); }
   vec3 c = uMirror > 0.5 ? r * uExposure : tone(r * uExposure);
   gl_FragColor = vec4(c, a);
 }`,
@@ -327,8 +349,9 @@ function patchPlant(m: THREE.MeshStandardMaterial, uplight = false) {
   // underside, falling off with height and with distance from the trunk
   if (uUp > 0.5 && uMix > 0.0) {
     float hh = max(0.0, vPW.y - vBase.y), rr = length(vPW.xz - vBase.xz);
-    float up = uMix * exp(-hh * 0.32) * exp(-rr * rr * 0.12);
-    outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * up * 2.4;
+    // (2 January 2027) stronger and wider: the trunks and the crowns' undersides glow, as in the owner's reference
+    float up = uMix * exp(-hh * 0.2) * exp(-rr * rr * 0.075);
+    outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * up * 6.0;
   }
   {
     float d = length(vPW - uCam);
