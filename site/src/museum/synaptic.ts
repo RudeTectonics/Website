@@ -21,8 +21,8 @@
  *
  * Connective geometry: white lines of varied length, curvature and brightness run between the three (volutes to the
  * dome's ribs, the vault's springings to the column's fragments, long verticals through the chamber), a few in
- * champagne. Anamorphosis: sixteen white arcs scattered in depth align into a single Roman arch only from the chamber's
- * entrance; from the balcony the oculus frames the capital; elsewhere both come apart. Embedded mathematics: small thin
+ * champagne. Anamorphosis: from the balcony (and only there) the oculus frames the capital as a true circle (the white
+ * arch that aligned from the entrance was removed at the owner's request, 2 January 2027). Embedded mathematics: small thin
  * numerals (coordinates of the geometry's own vertices, the column's ratios, the flutes' angles, the golden ratio,
  * levels in metres) set into the geometry, legible only from close by; a few slowly recompute.
  *
@@ -432,29 +432,6 @@ export class Synaptic {
       }
       labels.push({ t: `360° / 28 = 12.857°`, p: sph(phiO + 0.25, 0.4).add(n.clone().multiplyScalar(0.05)), r: u.clone(), u: v.clone(), h: 0.035, c: C.violet, live: 0 });
       labels.push({ t: `Ø ${(OR * 2).toFixed(3)}`, p: oc.clone().add(v.clone().multiplyScalar(OR * 1.3)), r: u.clone(), u: v.clone(), h: 0.04, c: C.violet, live: 0 });
-    }
-
-    // ============================================================================================ anamorphosis
-    // from the chamber's entrance (6.6 m east, eye height): sixteen arcs at different depths make one Roman arch
-    {
-      const eye = V3(6.6, -3.35, -0.4), P0 = V3(0, -0.2, 0);
-      const fw = P0.clone().sub(eye).normalize(), u = fw.clone().cross(V3(0, 1, 0)).normalize(), v = u.clone().cross(fw).normalize();
-      const AR = 3.1, N = 16;
-      for (let a = 0; a < N; a++) {
-        const s = 0.5 + (((a * 7) % N) / N) * 1.15;           // each arc's depth along its rays, scattered
-        const pts: THREE.Vector3[] = [];
-        for (let j = 0; j <= 10; j++) {
-          const th = Math.PI * ((a + (j / 10) * 0.86 + 0.07) / N);
-          const q = P0.clone().add(u.clone().multiplyScalar(Math.cos(th) * AR)).add(v.clone().multiplyScalar(Math.sin(th) * AR));
-          pts.push(eye.clone().add(q.sub(eye).multiplyScalar(s)));
-        }
-        conn.poly(pts, C.white, 0.95);
-      }
-      for (const sg of [-1, 1]) {                             // the arch's jambs, also in depth
-        const s = sg < 0 ? 0.72 : 1.38;
-        const q0 = P0.clone().add(u.clone().multiplyScalar(sg * AR)), q1 = q0.clone().add(v.clone().multiplyScalar(-2.6));
-        conn.seg(eye.clone().add(q0.sub(eye).multiplyScalar(s)), eye.clone().add(q1.sub(eye).multiplyScalar(s)), C.white, 0.6, 0.15);
-      }
     }
 
     // ============================================================================================ connective lines
