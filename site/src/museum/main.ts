@@ -2013,8 +2013,9 @@ async function boot() {
   beams = new Beams((def as unknown as { beams?: BeamDef[] }).beams ?? [], phone ? 6 : 12);
   sculpture = new Synaptic(b2t([SC.x, SC.y, SC.z]), phone);
   world.scene.add(sculpture.group);
-  // reflections (HDR profiles): the room's probe; refreshed continuously only where the GPU has room (high)
-  if (GFX !== 'low' && !Q.has('noprobe')) world.ready.then(() => { probes = new Probes(renderer, world, GFX === 'high', GFX === 'high' ? 256 : 128); }).catch((e) => console.warn('[museum] probes', e));
+  // reflections: the room's probe, desktop only (high). On phones its six views from the room's middle drew the
+  // neighbouring rooms' light maps onto the GPU (peak memory 313 -> 434 MB in the test): stability comes first there
+  if (GFX === 'high' && !Q.has('noprobe')) world.ready.then(() => { probes = new Probes(renderer, world, true, 256); }).catch((e) => console.warn('[museum] probes', e));
   // nobody walks into the sculpture: a circle of 2.3 m around it is kept clear in the walking grid
   world.ready.then(() => { const c = b2t([SC.x, SC.y, 0]); world.grid.addObstacle(c.x, c.z, 2.3); });
   Promise.all(['floor', 'wall'].map((n) => loadTexture(BASE + `world/detail/${n}.jpg`, true, true))).then(([f, w]) => {

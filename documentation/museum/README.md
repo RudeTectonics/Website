@@ -3,6 +3,127 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 2 January 2027 (v9): rendering upgrade, and the owner's refinement brief
+
+Two briefs from the owner, taken together: the "photorealistic rendering engine upgrade" and "advanced architectural,
+artistic, rendering & experience refinement" (15 sections). One bake on an RTX 4090 (669 s, at most $0.32; GPU spend
+to date about $5.43 of the approved $6). Tests ran in Chromium with a software GPU (SwiftShader) against the static
+build: they show function, layout, memory and relative cost, not real frame rates. No real device was available.
+
+### Rendering audit (before)
+
+three.js 0.187 on WebGL2, one renderer, custom shader materials throughout. Light is Cycles path-traced global
+illumination baked into log-encoded 8-bit light maps (WebP), streamed per room; a day bake and an Exhibition (The
+Dark) bake per room. Every material tone-mapped itself (AgX) into an 8-bit target: no HDR image, no bloom, no
+grading. 4x MSAA on desktop, adaptive pixel ratio. No reflections (the mirror pass was removed on 25 December for
+cost); water had a planar reflection in the garden only. Geometry is meshopt-compressed (gltfpack), vegetation is
+instanced. Baseline: 91-123 draw calls a frame, 78k-171k triangles, 257-455 MB of textures, peak 456 MB.
+
+### Rendering (implemented)
+
+- **HDR image** (`post.ts`): the world renders linear radiance into a half-float target (4x MSAA on desktop). One
+  pass finishes it: bloom from only the brightest light (a six-level mip chain with soft knee and Karis averaging;
+  the threshold sits above a lit wall, lower in the dark chamber where the sculpture is the brightest thing), AgX,
+  an art-directed grade for each light (The Light: neutral, a breath of warmth in the highlights; The Dark: cooler
+  shadows, warmer highlights, a little more contrast, a deeper vignette; contrast that leaves shadow detail alone),
+  and a fine dither against banding.
+- **Exact colours where they matter**: surfaces authored in display values (plaques, lettering, the granite) pass
+  through the exact inverse of the tone curve, so they finish unchanged. The artworks are multiplied in after tone
+  mapping, with a depth test of their own and edges resolved to the pixel, so their colours stay as photographed.
+- **Reflections** (`probes.ts`): a box-projected cube probe for the room one is in (256 px, half float, mipmapped),
+  refreshed one face at a time on desktop. Exceptionally low on the matte floors (about 1% straight down, a few per
+  cent at grazing, very soft: no gloss); a soft dark-mirror on the granite; the room in its glazing (faint by day,
+  the lit gallery in its own windows at night).
+- **Water**: crossing swells as slopes (no repeating texture), Fresnel, the sun's glint by day, underwater light.
+- **Depth of field** (desktop): only while a work is in focus and the visitor stands before it.
+- **Graphics profiles**: high (desktop), medium (phones and small screens: HDR, lighter bloom, no MSAA, probes
+  captured once per room and light), low (the previous path). `?gfx=high|medium|low` overrides; without half-float
+  render targets the site falls back to low.
+
+### Rendering (evaluated, not adopted)
+
+- **WebGPU, Babylon.js, React Three Fiber**: no demonstrated advantage for a scene whose light is baked; porting
+  some thirty custom GLSL materials to TSL/WGSL would risk regressions for no visible gain. WebGL2 is kept.
+- **SSAO/GTAO, real-time shadows**: the baked Cycles light already contains ambient occlusion, contact shadows and
+  bounce; screen-space AO would darken it twice. Nothing in the museum moves but the visitor and the installation
+  (which is light).
+- **KTX2 light maps**: tested with a WebAssembly Basis encoder (`ktx2-encoder`), decoded with three's own
+  transcoder and compared in light values. UASTC: 0.7% mean error but 11x the download (1,343 KB against 118 KB
+  for one 2048 map); UASTC with RDO: barely smaller, 1.9% error; ETC1S: 2.7x the download and 8% error with
+  blotches of up to 1.5 stops in places. GPU memory is within budget, so the WebP light maps stay.
+- **More volumetric light**: the existing shafts of sun are kept; more haze would read as fog.
+
+### The owner's refinement brief
+
+- **§1 Granite plaque**: four times its area (4.4 x 2.5 m), 38 mm off the wall, continuous warm backlight (a glow
+  that blooms at night), text in the site's light faces (Jost heading, Cormorant Garamond Light) in three centred
+  columns of about 55 characters, deeper stone (feldspar crystals, veils, quartz flecks), a polished arris.
+- **§2 Inscriptions**: removed from above the portals; each on the wall to the right of its portal as museum wall
+  text (gallery name over a hairline, the sentence in light serif, graphite letters, the texts verbatim).
+- **§3 Art Gallery**: re-hung with a hierarchy of scale. Display sizes are exhibition sizes; works.json keeps the
+  recorded dimensions. Cathedral on Oak at 1.83 m (6 ft) alone on the double-height wall in a float frame (no white
+  mat, its wood kept); the watercolour at 0.91 m (3 ft) centred alone on the end wall under the mezzanine; the opener
+  1.6 m; the Ink Rain trio 1.45 m high as a close row; Frame Before Form 2.4 x 1.8 m; an intimate scale under the
+  mezzanine; the Dali-inspired portrait (8 x 10 ft) kept above. Picture lights open to each work's size.
+- **§4 Installation** (`synaptic.ts`): The Architecture of Air rebuilt: a wireframe Corinthian column (24 flutes,
+  entasis, two tiers of acanthus, sixteen volutes, abacus with fleurons) dissolving below its middle into measured
+  fragments, plan construction and points; a coffered Roman barrel vault with a groin at the column, coming apart at
+  one end; an incomplete coffered dome (28 ribs, five rings) cradling the capital, its oculus framing the capital as
+  a true circle from the balcony only; connective white lines; small thin numerals (the geometry's own coordinates,
+  ratios, angles, golden-ratio powers) legible only up close. Six draw calls. The white arch that aligned from the
+  entrance was removed at the owner's request. The new narrative, verbatim; selecting the installation twice opens it.
+- **§5 Residences**: see below.
+- **§6 Architecture Gallery**: the exhibition drawings re-made in ink and watercolour (`watercolour_drawings.py`;
+  fine line hierarchy, sparse hatching, muted washes, white paper left). Photographs and technical plates untouched.
+  The outputs are the owner's private material and are not in the repository.
+- **§7 Garden**: one continuous reflecting pond; six planters with olive trees (shadow gap at the waterline, warm
+  line of light at the base, uplights); a terrace along the glazing and a floating slab to a platform with a bench
+  (the walkable route; water and planters block); a 3.05 m green wall with uplights; underwater light; The Dark's
+  sky a late evening with orange well up the sky; olive trunks and crowns uplit.
+- **§8 Stair**: floating treads on two slender dark steel stringers, warm light under every third tread, slim dark
+  bronze handrails on frameless glass in recessed channels.
+- **§9 Opening**: the drawing spreads from the film's own last lines as wavefronts from several places at once,
+  construction rays rush out and vanish, the complete wireframe holds a moment, then materials and light emerge;
+  free at 6.4 s after the hand-over (was 9.6 s); hairlines kept continuous.
+- **§10 Music**: "The Line" (`tools/music/piano_score.py`; details in `site/public/museum/sound/score.json`). The
+  film's own track (sound design, no music) is replaced: the score starts with the film, its release lands at 19.40 s
+  as the wireframe sweeps across the black, and the museum's stems begin at 27.5 s, phase-aligned at the place's mix.
+  Piano samples: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (credited in Contact and the text version).
+- **§11 Compass**: a hairline square plan of the atrium; ATRIUM at its centre with the light control beneath (a
+  faint glow); Architecture north, Art west with the Installation beyond, Concepts east; touch areas widened.
+- **§12 Detailing**: exceptionally low floor reflectivity; construction joints in the double-height concrete; the
+  existing reveals, shadow gaps, coves and glazing channels kept.
+
+### Tests (Chromium with a software GPU, against the static build; scripts in the session scratchpad)
+
+- Walks (nav2): ground to mezzanine by the new floating stair, bridge, balcony, down to the chamber floor, to the
+  garden's slab, to the platform in the pond, along the terrace, back up to the mezzanine: all arrive, levels right.
+- qa3: tour of 80 stops (591 m, 291 points on the upper level) including the garden's slab and platform; look-around
+  anywhere on screen 21-22 degrees in seven spaces (nothing opens); the plaque's reading view opens and closes; the
+  Javits model focuses on the first click and opens on the second; the square compass reaches all five places;
+  one page load, no errors. Scroll tour: climbs to 6.44 m and reaches the balcony.
+- Works open and close in the HDR path (the viewer reads the finished image); depth of field was verified only as
+  code paths, not visually on a moving visitor.
+- Memory (mem8, five stops in both lights): desktop profile peak 436 MB (v8: 388), phone profile peak 339 MB (v8:
+  313; with the reflection probe it was 434 MB, so phones have no probe); no context lost; one page load.
+- Cost per frame (software GPU, relative only): desktop profile 139-203 draw calls, 223k-437k triangles, 0.96-1.44 s
+  a frame in this emulator (baseline 91-123 calls, 0.69-1.01 s); default profile 100-200 calls, 0.71-1.06 s.
+- Before/after sheets from ten identical viewpoints in both lights (scratchpad `qa/final/before_after_*.jpg`).
+- Audio (no sound can be heard here): the score starts with the film (video muted), stays within 30 ms of the
+  picture, the stems are scheduled at 27.5 s at the place's mix, nothing restarts through the hand-over.
+
+### Known limits (v9)
+
+- Nothing was verified on a real device or a hardware GPU; frame rates above are an emulator's.
+- The new residences (section 5) are produced by a separate, CPU-bound render job; the preview carries them only
+  once that job has finished and its results have been reviewed.
+- The music was judged from measurements and spectrograms, not by listening; the piano is a good sampled instrument
+  (Salamander), not a studio recording. The new sound files total 10.7 MB across both formats (a visitor downloads
+  about 5 MB, less than the previous stems).
+- Reflections are desktop-only. The green wall is a procedural planted surface in the bake, not modelled leaves.
+- Two exhibition drawings (gz_canopy, mbs_skyline) are weaker in the new watercolour style (dense glazing and steel
+  lattices are suggested rather than drawn).
+
 ## 1 January 2027 (v8): architectural refinement, curatorial content, experience
 
 The owner's brief "Architectural refinement, curatorial content & experience upgrade" (16 sections). Two bakes on an
