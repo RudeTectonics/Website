@@ -1,23 +1,56 @@
 """
-Concepts exhibition: twelve placeholder residences (Blender Cycles, bpy as a Python module).
+Concepts exhibition: twelve conceptual California residences (Blender Cycles, bpy as a Python module).
 
-    python houses.py --out DIR [--only N[,N...]] [--res W H] [--samples S] [--preview]
-                     [--assets DIR] [--texres 1k|2k|4k] [--hdrires 2k|4k] [--blend]
+    python houses.py --out DIR [--only N[,N...]] [--res W H] [--samples S] [--preview] [--cpu] [--noveg]
+                     [--assets DIR] [--texres 1k|2k|4k] [--hdrires 2k|4k] [--blend] [--png]
+    python houses.py --manifest site/public/museum/concepts.json      (write the exhibition manifest and exit)
 
     preview :  python houses.py --out /tmp/h --preview            (960x600, 32 samples, 1k textures, 2k skies)
-    final   :  python houses.py --out /tmp/h --res 2400 1500 --samples 256   (2k textures, 4k skies, GPU if found)
+    final   :  python houses.py --out /tmp/h --res 2400 1500 --samples 96 --cpu --png
+               (2k textures, 4k skies; OIDN denoising; GPU if found unless --cpu; ~9-20 min a house on 4 CPU cores,
+               up to ~8 GB of memory (run one at a time); --png writes 16-bit masters, then make the site JPEGs from them)
     offline :  python houses.py --out /tmp/h --res 2400 1500 --prefetch --assets BUNDLE   (collect every asset the
                final needs into BUNDLE, no render; then render elsewhere with --assets BUNDLE)
 
-Each house is an original design modelled here (no photographs, no generative imagery). Everything else is CC0
-from Poly Haven (plants, rocks, furniture, scanned textures, sky HDRIs), downloaded on first use into --assets
-(default $HOUSES_ASSETS or ~/.cache/houses_assets; folders listed in HOUSES_ASSET_DIRS are searched first).
+Each house is an original design modelled here (no photographs, no generative imagery, no copy of an existing
+building). Everything else is CC0 from Poly Haven (plants, rocks, furniture, scanned textures, sky HDRIs),
+downloaded on first use into --assets (default $HOUSES_ASSETS or ~/.cache/houses_assets; folders listed in
+HOUSES_ASSET_DIRS are searched first). bpy 5.x (pip install bpy) works; 4.x did too.
+
+The set (v2, December 2026): site, climate and landscape now drive each design.
+    1  Casa Horizonte, Palm Springs ........ desert: ledgestone walls pinwheel from a stone hearth, three white roof
+                                            planes cantilever past the glass, a suite floats over a water court
+    2  The Terraced Residence, Montecito ... hillside terraces on dry-laid stone (v1, kept)
+    3  Casa de Luz, Bel Air ................ hillside: board-formed podium in the chaparral slope, a white bar with six
+                                            north-light scoops, slate retaining walls (replaces v1's glass pavilion)
+    4  The Tideline Residence, Malibu ...... coastal dune house (v1, kept)
+    5  Casa del Viento, Pacific Palisades .. concrete shell, now on a coastal bluff with the ocean behind
+    6  The Sycamore Court Residence ........ urban courtyard house (v1, kept)
+    7  The Monolith Residence, Trousdale ... cantilevered box, now on a hillside pad over the basin (dry garden)
+    8  The Solstice Residence, La Quinta ... desert: one roof plane over clerestories and sandstone walls, a court cut
+                                            from the roof, a pool running west toward the sunset
+    9  The Navarro Residence, Carmel ....... forest house (v1, kept)
+    10 Casa del Silencio, Joshua Tree ...... desert: rammed-earth walls, two roof planes sliding past each other,
+                                            a floating study, granite boulder outcrops and Joshua trees
+    11 The Meridian Residence, Lake Arrowhead lake house (v1, kept)
+    12 The Cadence Townhouses, Beverly Hills urban: terracotta baguette screen whose spacing follows the rooms,
+                                            board-formed garden plinth, blade party walls; blue hour
+
+Site kit (v2): value-noise / ridged-multifractal landforms and far mountain ranges (mountain_range) with aerial
+perspective taken from the sky itself (add_sky_haze: distant land fades toward an emission equal to the HDRI's
+measured horizon radiance), procedural native flora that Poly Haven lacks (Joshua tree, Mojave yucca, chaparral
+yucca, agave, ocotillo, barrel cactus: Build.flora), rounded granite corestones stacked into outcrops
+(Build.boulder_pile), thin-edged roof planes with recessed fascias and continuous soffits (roof_plane), floor
+slabs hovering on recessed bases (plinth). Creosote, desert trees and chaparral shrubs are Poly Haven stand-ins
+(Searsia, Othonna, island trees); they are named as such in the code. Avoid Poly Haven's pine_tree_01 here: its
+geometry-nodes mesh alone needs more than 5 GB to import.
 
 Photographic conventions shared by the set: a level camera (two-point perspective, verticals straight, framing by
-lens shift), 35-50 mm on a 36 mm sensor, eye height or a low stand, soft daylight from a Poly Haven pure-sky HDRI
-rotated so the sun rakes the main facade, warm interior lights on so the glazing has depth, AgX tone mapping.
+lens shift), 30-45 mm on a 36 mm sensor, eye height (on a neighbouring spur for the Bel Air hillside), a Poly Haven
+pure-sky HDRI rotated so the sun rakes the main facade (morning, afternoon, golden hour, sunset or blue hour,
+chosen per site), warm interior lights on so the glazing has depth, AgX tone mapping.
 
-House N is written to OUT/house_NN.jpg (and house_NN.json with camera and timing).
+House N is written to OUT/house_NN.jpg (or .png with --png) and house_NN.json with camera and timing.
 """
 from __future__ import annotations
 
@@ -51,6 +84,7 @@ def parse_args(argv=None):
     p.add_argument("--hdrires", default=None)
     p.add_argument("--cpu", action="store_true", help="never use a GPU")
     p.add_argument("--blend", action="store_true", help="also save the .blend next to the image")
+    p.add_argument("--png", action="store_true", help="write 16-bit PNG masters instead of JPEG")
     p.add_argument("--noveg", action="store_true", help="skip vegetation (fast layout checks)")
     p.add_argument("--prefetch", action="store_true",
                    help="download/collect every asset the selected houses need into --assets (self-contained) and exit")
@@ -255,6 +289,25 @@ def image(path, non_color=False):
 
 
 # ================================================================================================ materials
+
+HAZE_NODES = []
+
+
+def add_sky_haze(nt, shader, socket, d0, d1, hmax):
+    """Aerial perspective: mix `shader` toward an emission of the sky's horizon radiance with camera distance.
+    The emission colour is filled in by sky() from the HDRI itself (median radiance a few degrees above the
+    horizon), so distant land dissolves into the actual sky of the scene."""
+    cd = N(nt, "ShaderNodeCameraData")
+    hf = maprange(nt, cd.outputs["View Distance"], d0, d1, 0.0, hmax, smooth=False)
+    em = N(nt, "ShaderNodeEmission")
+    em.inputs["Color"].default_value = (0.7, 0.75, 0.82, 1.0)
+    HAZE_NODES.append(em)
+    mx = N(nt, "ShaderNodeMixShader")
+    L(nt, hf, mx.inputs["Fac"])
+    L(nt, shader, mx.inputs[1])
+    L(nt, em.outputs[0], mx.inputs[2])
+    L(nt, mx.outputs[0], socket)
+
 
 class Mats(dict):
     """Material library, created lazily by name: M['concrete_board'] etc."""
@@ -491,6 +544,133 @@ class Mats(dict):
         return self.pbr("rock", "rock_face", 6.0, tint=(1.0, 0.97, 0.92), normal=1.0, macro=0.1, mode="OBJECT",
                         box=True)
 
+    # ---------------------------------------------------------------- desert, hillside and urban palette (v2)
+    def m_ledgestone(self):              # horizontally coursed split-face desert ledgestone (dry-stacked look)
+        return self.pbr("ledgestone", "rustic_stone_wall_02", 2.2, tint=(1.12, 1.02, 0.9), normal=1.0, macro=0.07)
+
+    def m_granite_course(self):          # long, low granite courses: emphasises the horizontal
+        return self.pbr("granite_course", "granite_wall", 3.2, tint=(1.12, 1.03, 0.9), normal=0.9, macro=0.06)
+
+    def m_sandstone_rubble(self):        # warm random-rubble stone (Coachella walls)
+        return self.pbr("sandstone_rubble", "rock_wall_10", 2.6, tint=(1.02, 0.93, 0.82), normal=1.0, macro=0.06)
+
+    def m_slate_wall(self):              # stacked slate retaining walls (hillside terraces)
+        return self.pbr("slate_wall", "castle_wall_slates", 2.4, tint=(1.0, 0.97, 0.92), normal=1.0, macro=0.06)
+
+    def m_stucco_sand(self):             # integral-colour lime stucco, desert sand
+        return self.pbr("stucco_sand", "white_plaster_02", 2.4, tint=(1.12, 1.0, 0.84), normal=0.35, macro=0.04,
+                        rough_add=0.12)
+
+    def m_white_roof(self):              # smooth white fascia / roof planes (painted steel and render)
+        return self.pbr("white_roof", "white_plaster_02", 3.0, tint=(1.3, 1.29, 1.26), normal=0.15, macro=0.02,
+                        rough_add=0.05)
+
+    def m_dg(self):                      # stabilised decomposed granite (paths, courts)
+        return self.pbr("dg", "gravelly_sand", 2.2, tint=(1.1, 1.02, 0.92), normal=0.9, macro=0.08)
+
+    def m_concrete_warm(self):           # sand-blasted concrete with desert aggregate
+        return self.pbr("concrete_warm", "concrete_wall_007", 2.8, tint=(1.1, 1.03, 0.93), normal=0.5, vary=0.03,
+                        macro=0.06)
+
+    def m_boulder(self):                 # weathered monzogranite (Joshua Tree corestones), box-projected
+        return self.pbr("boulder", "rock_boulder_dry", 1.6, tint=(0.88, 0.74, 0.58), normal=1.0, macro=0.22,
+                        mode="OBJECT", box=True, rough_add=0.1)
+
+    def m_terracotta(self):              # extruded terracotta baguettes
+        m, nt, out = new_mat("terracotta")
+        b = N(nt, "ShaderNodeBsdfPrincipled")
+        L(nt, b.outputs[0], out.inputs[0])
+        a = N(nt, "ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="rnd")
+        tc = N(nt, "ShaderNodeTexCoord")
+        nz = noise(nt, tc.outputs["Object"], 9.0, 6.0, 0.6)
+        col = mix(nt, maprange(nt, nz, 0.35, 0.7), (0.47, 0.2, 0.11), (0.6, 0.3, 0.17))
+        col = scale_col(nt, col, math_(nt, "MULTIPLY_ADD", a.outputs["Fac"], 0.22, 0.89))
+        L(nt, col, b.inputs["Base Color"])
+        L(nt, maprange(nt, nz, 0.3, 0.7, 0.62, 0.8), b.inputs["Roughness"])
+        bp = N(nt, "ShaderNodeBump")
+        bp.inputs["Strength"].default_value = 0.15
+        bp.inputs["Distance"].default_value = 0.002
+        L(nt, noise(nt, tc.outputs["Object"], 60.0, 4.0, 0.6), bp.inputs["Height"])
+        L(nt, bp.outputs[0], b.inputs["Normal"])
+        return m
+
+    def m_bronze_dark(self):             # dark bronze anodised fascia and frames
+        return self.flat("bronze_dark", (0.06, 0.045, 0.032), rough=0.32, metallic=0.85)
+
+    # procedural native flora (see Build.flora)
+    def _plant(self, name, c0, c1, rough=0.55, transl=0.15, sheen=0.0, scale=4.0, coat=0.0):
+        m, nt, out = new_mat(name)
+        b = N(nt, "ShaderNodeBsdfPrincipled")
+        oi = N(nt, "ShaderNodeObjectInfo")
+        tc = N(nt, "ShaderNodeTexCoord")
+        nz = noise(nt, tc.outputs["Object"], scale, 3.0, 0.5)
+        col = mix(nt, maprange(nt, nz, 0.3, 0.7), c0, c1)
+        col = scale_col(nt, col, maprange(nt, oi.outputs["Random"], 0.0, 1.0, 0.82, 1.12, smooth=False))
+        L(nt, col, b.inputs["Base Color"])
+        b.inputs["Roughness"].default_value = rough
+        b.inputs["Coat Weight"].default_value = coat
+        b.inputs["Sheen Weight"].default_value = sheen
+        sh = b.outputs[0]
+        if transl:
+            t = N(nt, "ShaderNodeBsdfTranslucent")
+            L(nt, col, t.inputs["Color"])
+            mx = N(nt, "ShaderNodeMixShader")
+            mx.inputs["Fac"].default_value = transl
+            L(nt, sh, mx.inputs[1])
+            L(nt, t.outputs[0], mx.inputs[2])
+            sh = mx.outputs[0]
+        L(nt, sh, out.inputs[0])
+        return m
+
+    def m_jt_leaf(self):                 # Joshua tree / yucca leaves: stiff, yellow-green, waxy
+        return self._plant("jt_leaf", (0.17, 0.22, 0.07), (0.33, 0.36, 0.13), rough=0.45, transl=0.2)
+
+    def m_jt_dead(self):                 # the reflexed skirt of dead leaves
+        return self._plant("jt_dead", (0.25, 0.2, 0.13), (0.48, 0.4, 0.27), rough=0.8, transl=0.05)
+
+    def m_jt_bark(self):                 # corky, plated bark
+        m, nt, out = new_mat("jt_bark")
+        b = N(nt, "ShaderNodeBsdfPrincipled")
+        tc = N(nt, "ShaderNodeTexCoord")
+        vo = N(nt, "ShaderNodeTexVoronoi")
+        vo.feature = "DISTANCE_TO_EDGE"
+        vo.inputs["Scale"].default_value = 26.0
+        sq = N(nt, "ShaderNodeMapping")
+        sq.inputs["Scale"].default_value = (1.0, 1.0, 0.35)
+        L(nt, tc.outputs["Object"], sq.inputs["Vector"])
+        L(nt, sq.outputs[0], vo.inputs["Vector"])
+        nz = noise(nt, tc.outputs["Object"], 6.0, 4.0, 0.6)
+        crack = maprange(nt, vo.outputs["Distance"], 0.0, 0.08)
+        col = mix(nt, crack, (0.018, 0.015, 0.012), (0.085, 0.072, 0.058))
+        col = scale_col(nt, col, maprange(nt, nz, 0.3, 0.7, 0.75, 1.25))
+        L(nt, col, b.inputs["Base Color"])
+        b.inputs["Roughness"].default_value = 0.92
+        bp = N(nt, "ShaderNodeBump")
+        bp.inputs["Strength"].default_value = 0.6
+        bp.inputs["Distance"].default_value = 0.02
+        L(nt, crack, bp.inputs["Height"])
+        L(nt, bp.outputs[0], b.inputs["Normal"])
+        L(nt, b.outputs[0], out.inputs[0])
+        return m
+
+    def m_agave(self):                   # glaucous blue-grey agave leaves
+        return self._plant("agave", (0.25, 0.33, 0.3), (0.42, 0.5, 0.44), rough=0.42, transl=0.12, sheen=0.3, coat=0.15)
+
+    def m_agave_green(self):             # greener, darker agave / yucca rosettes
+        return self._plant("agave_green", (0.12, 0.2, 0.09), (0.26, 0.33, 0.15), rough=0.45, transl=0.15)
+
+    def m_ocotillo(self):                # grey-green canes
+        return self._plant("ocotillo", (0.1, 0.1, 0.07), (0.2, 0.2, 0.13), rough=0.8, transl=0.0, scale=12.0)
+
+    def m_ocotillo_flower(self):
+        return self._plant("ocotillo_flower", (0.55, 0.06, 0.02), (0.85, 0.18, 0.05), rough=0.6, transl=0.3)
+
+    def m_cactus(self):                  # barrel cactus: green body, the ribs read through the shading
+        return self._plant("cactus", (0.1, 0.17, 0.06), (0.2, 0.26, 0.09), rough=0.5, transl=0.05, scale=20.0)
+
+    def m_cactus_spine(self):            # dense red-gold spines on the ribs
+        return self._plant("cactus_spine", (0.45, 0.2, 0.08), (0.7, 0.5, 0.25), rough=0.6, transl=0.1, scale=30.0)
+
     def m_steel_dark(self):              # powder-coated frames, anthracite
         return self.flat("steel_dark", (0.035, 0.036, 0.038), rough=0.38, metallic=0.4)
 
@@ -643,11 +823,17 @@ class Mats(dict):
         return self.flat("pool_tile", (0.55, 0.62, 0.6), rough=0.3)
 
     # ground
-    def ground(self, name, layers, mask_scale=0.15, mask_lo=0.45, mask_hi=0.6, haze=None):
-        """Terrain: two scanned textures mixed by a noise mask (object space, metres), optional aerial haze."""
+    def ground(self, name, layers, mask_scale=0.15, mask_lo=0.45, mask_hi=0.6, haze=None, sky_haze=False):
+        """Terrain: two scanned textures mixed by a noise mask (object space, metres), optional aerial haze.
+        haze = (colour, d0, d1, max). With sky_haze the surface fades toward the measured horizon radiance of the
+        scene's sky (an emission, set by sky()) instead of toward a lit colour: true aerial perspective."""
         m, nt, out = new_mat(name)
         b = N(nt, "ShaderNodeBsdfPrincipled")
-        L(nt, b.outputs[0], out.inputs[0])
+        if sky_haze and haze is not None:
+            add_sky_haze(nt, b.outputs[0], out.inputs[0], haze[1], haze[2], haze[3])
+            haze = None
+        else:
+            L(nt, b.outputs[0], out.inputs[0])
         cols, rs, ns = [], [], []
         for tid, sc, tint in layers:
             maps = ph_texture(tid)
@@ -679,6 +865,67 @@ class Mats(dict):
             L(nt, ns[0] if len(ns) == 1 or ns[1] is None else mix(nt, f, ns[0], ns[1]), nm.inputs["Color"])
             L(nt, nm.outputs[0], b.inputs["Normal"])
         b.inputs["Specular IOR Level"].default_value = 0.3
+        return m
+
+    def mountain(self, name, rock=(0.16, 0.13, 0.11), scree=(0.36, 0.3, 0.24), scrub=(0.17, 0.17, 0.12),
+                 haze=(0.7, 0.75, 0.82), d0=1200.0, d1=30000.0, hmax=0.85):
+        """Far ranges: dark rock on steep faces, pale scree and dry scrub on the benches (slope from the geometric
+        normal), fine ridged detail in the bump, aerial perspective by distance."""
+        m, nt, out = new_mat(name)
+        b = N(nt, "ShaderNodeBsdfPrincipled")
+        add_sky_haze(nt, b.outputs[0], out.inputs[0], d0, d1, hmax)
+        geo = N(nt, "ShaderNodeNewGeometry")
+        sp = N(nt, "ShaderNodeSeparateXYZ")
+        L(nt, geo.outputs["Normal"], sp.inputs[0])
+        tc = N(nt, "ShaderNodeTexCoord")
+        n1 = noise(nt, tc.outputs["Object"], 0.004, 6.0, 0.65)
+        n2 = noise(nt, tc.outputs["Object"], 0.03, 4.0, 0.6)
+        flat = maprange(nt, math_(nt, "ADD", sp.outputs[2], math_(nt, "MULTIPLY", n2, 0.25)), 0.72, 0.92)
+        col = mix(nt, flat, rock, scree)
+        col = mix(nt, maprange(nt, n1, 0.45, 0.65), col, scrub)
+        col = scale_col(nt, col, maprange(nt, n2, 0.3, 0.7, 0.75, 1.2))
+        L(nt, col, b.inputs["Base Color"])
+        b.inputs["Roughness"].default_value = 0.95
+        b.inputs["Specular IOR Level"].default_value = 0.2
+        bp = N(nt, "ShaderNodeBump")                       # two scales of relief: gullies and rock ribs
+        bp.inputs["Strength"].default_value = 0.6
+        bp.inputs["Distance"].default_value = 30.0
+        L(nt, noise(nt, tc.outputs["Object"], 0.01, 8.0, 0.7), bp.inputs["Height"])
+        bp2 = N(nt, "ShaderNodeBump")
+        bp2.inputs["Strength"].default_value = 0.25
+        bp2.inputs["Distance"].default_value = 4.0
+        mp = N(nt, "ShaderNodeMapping")                    # rock ribs stretched down the fall line
+        mp.inputs["Scale"].default_value = (1.0, 1.0, 0.3)
+        L(nt, tc.outputs["Object"], mp.inputs["Vector"])
+        rib = noise(nt, mp.outputs[0], 0.06, 7.0, 0.72)
+        L(nt, rib, bp2.inputs["Height"])
+        L(nt, bp.outputs[0], bp2.inputs["Normal"])
+        L(nt, bp2.outputs[0], b.inputs["Normal"])
+        col2 = scale_col(nt, col, maprange(nt, rib, 0.35, 0.65, 0.82, 1.08))            # desert varnish streaks
+        L(nt, col2, b.inputs["Base Color"])
+        return m
+
+    def city(self, name, d0=400.0, d1=24000.0, hmax=0.92):
+        """The basin seen from the hills: blocks of roofs and streets, street trees, all veiled by the haze."""
+        m, nt, out = new_mat(name)
+        b = N(nt, "ShaderNodeBsdfPrincipled")
+        add_sky_haze(nt, b.outputs[0], out.inputs[0], d0, d1, hmax)
+        tc = N(nt, "ShaderNodeTexCoord")
+        vo = N(nt, "ShaderNodeTexVoronoi")
+        vo.inputs["Scale"].default_value = 1 / 90.0
+        L(nt, tc.outputs["Object"], vo.inputs["Vector"])
+        sp = N(nt, "ShaderNodeSeparateColor")
+        L(nt, vo.outputs["Color"], sp.inputs[0])
+        col = mix(nt, sp.outputs[0], (0.16, 0.16, 0.15), (0.34, 0.31, 0.27))
+        trees = maprange(nt, noise(nt, tc.outputs["Object"], 0.006, 4.0, 0.6), 0.5, 0.62)
+        col = mix(nt, trees, col, (0.05, 0.07, 0.04))
+        ve = N(nt, "ShaderNodeTexVoronoi")
+        ve.feature = "DISTANCE_TO_EDGE"
+        ve.inputs["Scale"].default_value = 1 / 90.0
+        L(nt, tc.outputs["Object"], ve.inputs["Vector"])
+        col = mix(nt, maprange(nt, ve.outputs["Distance"], 0.0, 0.08), (0.06, 0.06, 0.06), col)
+        L(nt, col, b.inputs["Base Color"])
+        b.inputs["Roughness"].default_value = 0.85
         return m
 
     def grass_blade(self, name="grass_blade", base=(0.09, 0.16, 0.035), tip=(0.32, 0.36, 0.12), dry=0.15):
@@ -1100,6 +1347,28 @@ VARIANT_FILES = {"island_tree_01", "island_tree_02", "island_tree_03", "jacarand
                  "calathea_orbifolia_01", "flower_ursinia", "flower_heliophila", "celandine_01", "weed_plant_02"}
 
 
+def _flora_table():
+    return {
+        "joshua": (lambda mb, rng, s: joshua_tree(mb, rng, s), (3.8, 7.5), 7),
+        "yucca": (lambda mb, rng, s: yucca(mb, rng, s), (1.2, 2.8), 5),
+        "agave": (lambda mb, rng, s: agave(mb, rng, s, "agave"), (0.45, 0.95), 5),
+        "agave_green": (lambda mb, rng, s: agave(mb, rng, s, "agave_green"), (0.35, 0.7), 4),
+        "chaparral_yucca": (lambda mb, rng, s: agave(mb, rng, s, "agave", narrow=True), (0.5, 0.8), 3),
+        "ocotillo": (lambda mb, rng, s: ocotillo(mb, rng, s), (2.6, 4.6), 4),
+        "barrel": (lambda mb, rng, s: barrel_cactus(mb, rng, s), (0.35, 0.95), 5),
+        "boulder": (lambda mb, rng, s: boulder(mb, rng, s), (2.0, 2.0), 7),
+    }
+
+
+class _LazyFlora(dict):
+    def __missing__(self, k):
+        self.update(_flora_table())
+        return dict.__getitem__(self, k)
+
+
+FLORA = _LazyFlora()
+
+
 class Build:
     """Per-house state: collection, mesh builders, prototypes, helpers for placement and scattering."""
 
@@ -1267,6 +1536,14 @@ class Build:
         yaw = rng.uniform(0, 2 * math.pi, n) if yaw is None else np.broadcast_to(np.asarray(yaw, np.float32), (n,))
         scale = np.ones(n) if scale is None else np.broadcast_to(np.asarray(scale, np.float32), (n,))
         pick = rng.integers(0, len(protos), n) if pick is None else np.asarray(pick)
+        # Collection Info (Separate Children) hands out its objects in natural name order, not insertion order:
+        # remap the picks so that index k still means protos[k] (per-prototype scales depend on it).
+        import re
+        nat = lambda s: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s.lower())]
+        order = sorted(range(len(protos)), key=lambda i: nat(protos[i].name))
+        rank = np.empty(len(protos), np.int64)
+        rank[order] = np.arange(len(protos))
+        pick = rank[np.asarray(pick, np.int64)]
         me = bpy.data.meshes.new(name)
         me.vertices.add(n)
         me.vertices.foreach_set("co", pts.ravel())
@@ -1324,9 +1601,9 @@ class Build:
         if key in self._proto:
             return self._proto[key]
         H = {"lawn": (0.04, 0.09, 44), "meadow": (0.25, 0.6, 26), "dune": (0.4, 0.9, 18), "roof": (0.15, 0.4, 30),
-             "dry": (0.15, 0.4, 20)}[kind]
+             "dry": (0.15, 0.4, 20), "coastal": (0.07, 0.22, 34)}[kind]
         rng = np.random.default_rng(7)
-        mat = M.grass_blade("grass_" + kind, *(((0.25, 0.24, 0.1), (0.62, 0.55, 0.3), 0.5) if kind in ("dune", "dry")
+        mat = M.grass_blade("grass_" + kind, *(((0.25, 0.24, 0.1), (0.62, 0.55, 0.3), 0.5) if kind in ("dune", "dry", "coastal")
                                              else ((0.05, 0.11, 0.02), (0.2, 0.33, 0.07), 0.08 if kind == "lawn" else 0.3)))
         out = []
         for k in range(n_var):
@@ -1405,6 +1682,66 @@ class Build:
         pts[:, 2] -= sink
         return self.scatter(name, protos, pts, scale=s, pick=pick)
 
+    # ---------------------------------------------------------------- procedural native flora and boulders (v2)
+    def flora(self, kind):
+        """Variants of a procedural plant (modelled at true size, origin at the root collar): see FLORA."""
+        key = ("flora", kind)
+        if key in self._proto:
+            return self._proto[key]
+        fn, (lo, hi), nv = FLORA[kind]
+        rng = np.random.default_rng(sum(map(ord, kind)) * 7 + 3)
+        out = []
+        for k in range(nv):
+            mb = MB(f"{self.name}_{kind}_{k}")
+            fn(mb, rng, lo + (hi - lo) * (k + rng.uniform(0, 1)) / nv)
+            ob = mb.build(self.protos)
+            co = np.empty(len(ob.data.vertices) * 3, np.float32)
+            ob.data.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)
+            ob["size"] = [float(x) for x in (co.max(0) - co.min(0))]
+            out.append(ob)
+        self._proto[key] = out
+        print(f"[flora] {kind}: {nv} variants, heights {[round(p['size'][2], 2) for p in out]}")
+        return out
+
+    def flora_scatter(self, name, kind, pts, scale=(0.85, 1.15), sink=0.0):
+        if ARGS.noveg:
+            return None
+        pts = np.asarray(pts, float).reshape(-1, 3).copy()
+        if not len(pts):
+            return None
+        pts[:, 2] -= sink
+        protos = self.flora(kind)
+        return self.scatter(name, protos, pts, scale=self.rng.uniform(scale[0], scale[1], len(pts)), tilt=0.03)
+
+    def boulder_pile(self, name, cx, cy, radius, zfn, n=40, smin=1.5, smax=6.0, seed=0, squash=1.0):
+        """A Joshua Tree style outcrop: rounded corestones, the largest placed first near the centre, each later
+        one resting on whatever lies beneath it (so the heap builds up into a dome rather than floating)."""
+        rng = np.random.default_rng(seed)
+        protos = self.flora("boulder")
+        base = np.array([p["size"][0] for p in protos])
+        hgt = np.array([p["size"][2] for p in protos])
+        s = np.sort(smin + (smax - smin) * rng.uniform(0, 1, n) ** 1.8)[::-1]
+        placed, out, scl, pick = [], [], [], []
+        for k in range(n):
+            a = rng.uniform(0, 2 * math.pi)
+            r = radius * math.sqrt(rng.uniform(0, 1)) * (0.7 + 0.3 * k / n)
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a) * squash
+            j = int(rng.integers(0, len(protos)))
+            sc = s[k] / base[j]
+            rr, hh = 0.45 * s[k], hgt[j] * sc
+            z = float(zfn(np.array(x), np.array(y)))
+            for (px, py, pz, pr, ph) in placed:
+                d = math.hypot(x - px, y - py)
+                if d < 0.85 * pr + 0.3 * rr:
+                    t = min(d / pr, 1.0)
+                    z = max(z, pz + ph * math.sqrt(max(0.0, 1 - t * t)) - 0.5 * hh)
+            placed.append((x, y, z, rr, hh))
+            out.append((x, y, z))
+            scl.append(sc)
+            pick.append(j)
+        return self.scatter(name, protos, np.array(out), scale=np.array(scl), pick=np.array(pick), tilt=0.12)
+
 
 # ================================================================================================ terrain, sky, camera
 
@@ -1455,6 +1792,19 @@ def hdri_sun(path):
     return _sun_cache[path]
 
 
+def hdri_horizon(path, el0=2.0, el1=10.0, q=35):
+    """Median sky radiance (linear RGB) in a band just above the horizon, all azimuths (the sun excluded by the
+    median)."""
+    im = bpy.data.images.load(path, check_existing=True)
+    W, H = im.size
+    px = np.empty(W * H * 4, np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(H, W, 4)
+    j0, j1 = int((0.5 + el0 / 180) * H), int((0.5 + el1 / 180) * H) + 1
+    band = px[j0:j1, :, :3].reshape(-1, 3)
+    return [float(np.percentile(band[:, k], q)) for k in range(3)]
+
+
 def sky(hdri, sun_azimuth, strength=1.0, tint=(1, 1, 1), sun_boost=1.0):
     """World from a pure-sky HDRI, turned so its sun stands at compass azimuth `sun_azimuth` (deg, 0 = +y, 90 = +x).
     Returns the sun elevation (deg)."""
@@ -1484,6 +1834,12 @@ def sky(hdri, sun_azimuth, strength=1.0, tint=(1, 1, 1), sun_boost=1.0):
     bg.inputs["Strength"].default_value = strength
     L(nt, bg.outputs[0], out.inputs[0])
     bpy.context.scene.world = w
+    hz = np.asarray(hdri_horizon(path)) * np.asarray(tint) * strength
+    for em in HAZE_NODES:
+        try:
+            em.inputs["Color"].default_value = (*hz, 1.0)
+        except ReferenceError:
+            pass
     el = math.degrees(math.asin(d[2]))
     print(f"[sky] {hdri}: sun elevation {el:.1f} deg, peak {peak:.0f}, azimuth set to {sun_azimuth}")
     return el
@@ -1652,81 +2008,463 @@ def rounded_band(mb, outline, z0, z1, mat, n=8):
     mb.fill(rings[-1], mat, True)
     mb.fill(rings[0], mat, False)
 
-# ---------------------------------------------------------------------------------------------- 1 concrete
-@house(1, "Casa Lineal", "Minimalist concrete residence")
-def h01(B):
-    M["lawn_ground"] = lawn_mat()
-    S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
-    # ground floor bar: 34 x 11 m, 3.6 m clear; first floor box 16 x 9 m cantilevering 5 m to the east
-    L0, D0, H0 = 34.0, 11.0, 3.9
-    x0, x1, y0, y1 = -L0 / 2, L0 / 2, -D0 / 2, D0 / 2
-    S.box(x0 - 0.3, x1 + 0.3, y0 - 3.0, y1 + 0.3, H0 - 0.45, H0, "concrete_board")       # roof slab, 3 m overhang to the garden
-    S.box(x0, x1, y0 - 3.0, y1, -0.35, 0.05, "concrete")                                 # podium slab
-    # solid board-formed walls: north (street) side and the two ends
-    W.box(x0, x1, y1 - 0.35, y1, 0.05, H0 - 0.45, "concrete_board")
-    W.box(x0, x0 + 0.35, y0 + 1.5, y1, 0.05, H0 - 0.45, "concrete_board")
-    W.box(x1 - 0.35, x1, y0 + 4.0, y1, 0.05, H0 - 0.45, "concrete_board")
-    # a freestanding blade wall extending the west end into the garden
-    W.box(x0 - 7.0, x0 + 0.35, y0 - 3.0, y0 - 2.65, -0.3, 2.6, "concrete_board")
-    # garden facade: recessed full-height glass 1.0 m behind the column line
-    gy = y0 + 1.0
-    glazing(F, G, (x0 + 0.35, gy), (x1 - 8.0, gy), 0.05, H0 - 0.45, panel=2.6, slide=True)
-    glazing(F, G, (x1 - 8.0, gy), (x1 - 8.0, y0 + 4.0), 0.05, H0 - 0.45, panel=1.5)
-    # the east end: a covered terrace under the slab
-    S.box(x1 - 8.0, x1 - 7.65, y0 + 4.0, y1 - 0.35, 0.05, H0 - 0.45, "concrete_board")
-    # interiors behind the glass
-    furnish(B, Frame2((x0 + 0.35, gy), 0.0), 11.0, D0 - 1.4, 0.05, H0 - 0.5, "living", B.rng)
-    furnish(B, Frame2((x0 + 11.6, gy), 0.0), 6.5, D0 - 1.4, 0.05, H0 - 0.5, "kitchen", B.rng, back="int_walnut")
-    furnish(B, Frame2((x0 + 18.3, gy), 0.0), 7.4, D0 - 1.4, 0.05, H0 - 0.5, "study", B.rng)
-    for u in (0.4, 10.4):
-        curtain(I, (x0 + 0.35 + u, gy + 0.15), (x0 + 1.1 + u, gy + 0.15), 0.08, H0 - 0.55)
-    # upper box: 18 x 8.5 m, 3.3 m storey, cantilevers 6 m past the east end; a deep picture-window frame
-    ux0, ux1, uy0, uy1, uz = 3.0, 23.0, -2.0, 6.5, H0
-    S.box(ux0, ux1, uy0, uy1, uz, uz + 0.4, "concrete")
-    S.box(ux0, ux1, uy0, uy1, uz + 3.3, uz + 3.75, "concrete")
-    W.box(ux0, ux1, uy1 - 0.3, uy1, uz + 0.4, uz + 3.3, "concrete_board")
-    W.box(ux0, ux0 + 0.3, uy0, uy1, uz + 0.4, uz + 3.3, "concrete_board")
-    W.box(ux1 - 0.3, ux1, uy0, uy1, uz + 0.4, uz + 3.3, "concrete_board")
-    # south face: concrete with one long 12 m window set in a projecting frame
-    wx0, wx1 = ux0 + 5.0, ux1 - 1.2
-    W.box(ux0, wx0, uy0, uy0 + 0.3, uz + 0.4, uz + 3.3, "concrete_board")
-    W.box(wx1, ux1, uy0, uy0 + 0.3, uz + 0.4, uz + 3.3, "concrete_board")
-    W.box(wx0, wx1, uy0, uy0 + 0.3, uz + 0.4, uz + 0.9, "concrete_board")
-    W.box(wx0 - 0.25, wx1 + 0.25, uy0 - 0.7, uy0, uz + 0.65, uz + 0.9, "concrete")          # frame sill
-    W.box(wx0 - 0.25, wx1 + 0.25, uy0 - 0.7, uy0, uz + 3.05, uz + 3.3, "concrete")          # frame head
-    W.box(wx0 - 0.25, wx0, uy0 - 0.7, uy0, uz + 0.65, uz + 3.3, "concrete")
-    W.box(wx1, wx1 + 0.25, uy0 - 0.7, uy0, uz + 0.65, uz + 3.3, "concrete")
-    glazing(F, G, (wx0, uy0 + 0.1), (wx1, uy0 + 0.1), uz + 0.9, uz + 3.05, panel=3.0)
-    furnish(B, Frame2((wx0, uy0 + 0.2), 0.0), wx1 - wx0, 7.5, uz + 0.4, 2.9, "bedroom", B.rng, art=False)
-    curtain(I, (wx0 + 0.2, uy0 + 0.35), (wx0 + 2.2, uy0 + 0.35), uz + 0.95, uz + 3.0)
-    # landscape: reflecting pool along the garden, gravel band, lawn, a stepping-stone path
-    hole = (x0 + 2.0, x1 - 9.0, y0 - 7.5, y0 - 4.2)
-    slab_around(S, (x0 - 0.5, x1 + 0.5, y0 - 8.6, y0 - 3.0), hole, -0.3, 0.05, "concrete")
-    B.mb("pool", bevel=0.0).box(*hole, -0.45, -0.35, "int_dark")
-    B.mb("water", bevel=0.0).box(*hole, -0.35, 0.03, "pool")
-    gr = B.mb("gravel", bevel=0.0)
-    gr.box(x0 - 3.0, x1 + 6.0, y0 - 10.5, y0 - 8.6, -0.3, 0.02, "gravel")
-    for k in range(9):
-        S.box(x1 - 6.5 + (k % 2) * 0.4, x1 - 5.0 + (k % 2) * 0.4, y0 - 11.0 - k * 1.3, y0 - 10.2 - k * 1.3, -0.3, 0.03, "concrete")
-    flat_lawn_site(B, hole=(x0 - 0.5, x1 + 0.5, y0 - 8.6, y0 - 3.0))
-    cam = (-17.0, -37.0, 1.6)
-    B.grass("lawn", "lawn", lambda x, y: (y < y0 - 10.5) | (x > x1 + 6), lambda x, y: np.zeros_like(x),
-            (-60, 60, -75, y0 - 10.5), 220.0, cam=cam, maxdist=24)
-    # trees: one specimen tree by the pool, a screen of trees behind the house
-    if not ARGS.noveg:
-        B.instance("island_tree_01", (x1 + 2.5, y0 - 6.0), 0.0, yaw=1.2, height=7.5)
-        for i, (tx, ty, th) in enumerate([(-30, 16, 11), (-20, 19, 13), (-8, 21, 12), (6, 20, 14), (18, 18, 12),
-                                           (30, 15, 11), (40, 8, 10), (-38, 6, 9)]):
-            B.instance("jacaranda_tree" if i % 3 == 0 else "island_tree_02", (tx, ty), 0.0, yaw=i * 1.7, height=th)
-        pts = [(x, y0 - 9.6 + B.rng.uniform(-0.3, 0.3), 0) for x in np.arange(x0 - 2.5, x1 + 5.5, 0.9)]
-        B.plants("borders", ["shrub_04", "shrub_03"], pts, height=0.5)
-        pts = [(x0 - 7 + B.rng.uniform(0, 6.5), y0 - 2.2 + B.rng.uniform(-0.3, 1.5), 0) for _ in range(10)]
-        B.plants("ferns", ["fern_02"], pts, height=0.6)
-    B.finish()
-    sky("kloofendal_48d_partly_cloudy_puresky", 215.0, 1.0)
-    camera(cam, (3.0, 0.0), focal=35.0, shift=(0.0, 0.1))
-    return dict(exposure=0.0)
 
+# ================================================================================================ site kit (v2)
+# Value noise and ridged multifractal for landforms; far mountain ranges; procedural Mojave / Colorado Desert
+# natives modelled here (Poly Haven has no Joshua tree, yucca, agave, ocotillo or barrel cactus); rounded granite
+# corestones for the boulder piles of Joshua Tree.
+
+_VN = {}
+
+
+def vnoise(x, y, seed=0):
+    """Smooth 2-D value noise in [0, 1] on a unit lattice."""
+    if seed not in _VN:
+        g = np.random.default_rng(1000 + seed).random((257, 257))
+        g[256, :], g[:, 256] = g[0, :], g[:, 0]                      # periodic lattice: no seams at the wrap
+        _VN[seed] = g
+    G = _VN[seed]
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    xi, yi = np.floor(x), np.floor(y)
+    fx, fy = x - xi, y - yi
+    u, v = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    xi, yi = xi.astype(np.int64) % 256, yi.astype(np.int64) % 256
+    a, b = G[yi, xi], G[yi, xi + 1]
+    c, d = G[yi + 1, xi], G[yi + 1, xi + 1]
+    return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+
+
+def vfbm(x, y, scale, octaves=5, seed=0, ridged=False, gain=0.5):
+    """Fractal value noise in [0, 1]; ridged=True gives sharp crests and branching valleys (mountains)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    tot, amp, nrm = np.zeros_like(x), 1.0, 0.0
+    for o in range(octaves):
+        a = 0.7 * o + 0.3 * seed
+        ca, sa = math.cos(a), math.sin(a)
+        f = (2.0 ** o) / scale
+        n = vnoise((x * ca - y * sa) * f + 31.7 * o, (x * sa + y * ca) * f - 11.3 * o, seed + o)
+        if ridged:
+            n = (1.0 - np.abs(2 * n - 1)) ** 2
+        tot += amp * n
+        nrm += amp
+        amp *= gain
+    return tot / nrm
+
+
+def mountain_range(B, mat, x0, x1, y0, y1, peak, ridge_y, width, seed=0, base=0.0, nx=900, ny=240, front=None,
+                   key="mountains", east=False):
+    """A far range on a strip: a ridged massif whose crest wanders around y = ridge_y, summits varying along x.
+    `front` (y) is where the foothills meet the plain."""
+    X, Y = np.meshgrid(np.linspace(x0, x1, nx), np.linspace(y0, y1, ny))
+    crest = ridge_y + 0.35 * width * (vfbm(X, 0 * X, width * 3, 3, seed + 3) - 0.5) * 2
+    env = np.exp(-((Y - crest) / width) ** 2)
+    env = np.where(Y > crest, np.maximum(env, 0.55 + 0.45 * env), env)          # high country behind the crest
+    if front is not None:
+        env *= np.clip((Y - front) / (0.6 * width), 0, 1) ** 1.5
+    te = np.clip(np.minimum(X - x0, x1 - X) / (0.12 * (x1 - x0)), 0, 1)       # taper the ends of the strip
+    env *= te * te * (3 - 2 * te)
+    summit = 0.55 + 0.45 * vfbm(X, Y * 0.2, width * 2.5, 3, seed + 7)
+    wx = X + 0.25 * width * (vfbm(X, Y, width * 1.5, 3, seed + 11) - 0.5)          # domain warp: dendritic valleys
+    wy = Y + 0.25 * width * (vfbm(X, Y, width * 1.5, 3, seed + 13) - 0.5)
+    r = vfbm(wx, wy, width * 1.1, 8, seed, ridged=True, gain=0.52)
+    Z = base + peak * summit * env * (0.18 + 0.82 * r ** 2.0)
+    if east:                     # the strip runs north-south and lies east: x0..x1 are then along y, y0..y1 along x
+        X, Y = Y.T.copy(), X.T.copy()
+        Z = Z.T.copy()
+    B.mb(key, bevel=0.0).grid(X, Y, Z, mat)
+
+
+def far_plain(B, mat, size=30000.0, z=-0.6, hole=None):
+    """The valley floor out to the mountains, just below the modelled near terrain."""
+    g = B.mb("far_plain", bevel=0.0)
+    if hole is None:
+        g.box(-size, size, -size, size, z - 0.2, z, mat)
+    else:
+        slab_around(g, (-size, size, -size, size), hole, z - 0.2, z, mat)
+
+
+def edge_fade(fn, x0, x1, y0, y1, margin, z_edge=-0.6):
+    """Wrap a terrain function so it eases down to the far plain at the borders of its grid."""
+    def g(x, y):
+        z = fn(x, y)
+        d = np.minimum.reduce([x - x0, x1 - x, y - y0, y1 - y])
+        t = np.clip(d / margin, 0, 1)
+        t = t * t * (3 - 2 * t)
+        return z_edge + (z - z_edge) * t
+    return g
+
+
+def roof_plane(B, x0, x1, y0, y1, z, thick=0.45, fascia=0.2, recess=0.22, mat="white_roof", fascia_mat="bronze_dark",
+               soffit="soffit", core=None):
+    """A thin-edged flat roof: the structural slab (z .. z+thick-fascia) is held back `recess` from the edge so
+    that only a slim fascia band reads at the perimeter, with a shadow line beneath it; a continuous soffit runs
+    under the whole plane, inside and out. `core` (x0, x1, y0, y1) limits the deep slab (cantilevers taper)."""
+    S, F = B.mb("structure"), B.mb("frames")
+    zt = z + thick
+    cx0, cx1, cy0, cy1 = core or (x0 + recess, x1 - recess, y0 + recess, y1 - recess)
+    S.box(cx0, cx1, cy0, cy1, z, zt - fascia, mat)
+    S.box(x0, x1, y0, y1, zt - fascia, zt - 0.02, mat)
+    for (a0, a1, b0, b1) in ((x0, x1, y0, y0 + 0.03), (x0, x1, y1 - 0.03, y1), (x0, x0 + 0.03, y0, y1), (x1 - 0.03, x1, y0, y1)):
+        F.box(a0, a1, b0, b1, zt - fascia - 0.005, zt + 0.02, fascia_mat)
+    if soffit:
+        so = B.mb("soffit")
+        so.box(cx0 + 0.01, cx1 - 0.01, cy0 + 0.01, cy1 - 0.01, z - 0.015, z, soffit)
+        so.box(x0 + 0.03, x1 - 0.03, y0 + 0.03, y1 - 0.03, zt - fascia - 0.015, zt - fascia, soffit)
+
+
+def plinth(B, x0, x1, y0, y1, ztop, mat="concrete_warm", gap=0.3, depth=0.6, slab=0.25):
+    """A floor slab that hovers over the ground on a recessed base (deep shadow gap)."""
+    S = B.mb("structure")
+    S.box(x0, x1, y0, y1, ztop - slab, ztop, mat)
+    S.box(x0 + gap, x1 - gap, y0 + gap, y1 - gap, ztop - slab - depth, ztop - slab, "int_dark")
+
+
+def thin_points(rng, pts, cam, near=20.0, power=1.3, maxd=1e9):
+    """Thin scattered points with distance from the camera (keeps density where it is seen)."""
+    pts = np.asarray(pts, float).reshape(-1, 3)
+    d = np.hypot(pts[:, 0] - cam[0], pts[:, 1] - cam[1])
+    keep = (rng.random(len(pts)) < np.clip((near / np.maximum(d, 1.0)) ** power, 0, 1)) & (d < maxd)
+    return pts[keep]
+
+
+def tube(mb, pts, radii, mat, n=7, cap=True, rnd=None):
+    """A tube along a polyline (parallel-transport frames), radius per point."""
+    P = np.asarray(pts, float)
+    R = np.broadcast_to(np.asarray(radii, float), (len(P),))
+    T = np.gradient(P, axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+    a = np.array([1.0, 0.0, 0.0]) if abs(T[0][0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+    nn = np.cross(T[0], a)
+    nn /= np.linalg.norm(nn)
+    ang = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    rings = []
+    for i in range(len(P)):
+        nn = nn - T[i] * np.dot(nn, T[i])
+        nn /= max(np.linalg.norm(nn), 1e-9)
+        bn = np.cross(T[i], nn)
+        rings.append(P[i] + R[i] * (np.cos(ang)[:, None] * nn + np.sin(ang)[:, None] * bn))
+    mb.loft(rings, mat, closed=True, smooth=True, rnd=rnd)
+    if cap:
+        mb.fill(rings[-1], mat, True, rnd)
+
+
+def leaf(mb, p0, d, length, width, mat, droop=0.0, segs=3, fold=0.0, shape="linear", rnd=None):
+    """A single leaf blade from p0 along d: linear (yucca), lanceolate (agave, folded into a V)."""
+    p0 = np.asarray(p0, float)
+    d = np.asarray(d, float)
+    d = d / max(np.linalg.norm(d), 1e-9)
+    side = np.cross(d, (0.0, 0.0, 1.0))
+    if np.linalg.norm(side) < 1e-3:
+        side = np.array([1.0, 0.0, 0.0])
+    side /= np.linalg.norm(side)
+    nrm = np.cross(side, d)
+    V, F = [], []
+    k = 3 if fold else 2
+    for s in range(segs + 1):
+        t = s / segs
+        c = p0 + d * length * t + np.array([0, 0, -droop * length * t * t])
+        if shape == "lance":
+            w = width * (1 - t) ** 0.8 * (0.55 + 0.45 * min(1.0, t / 0.3)) + 0.001
+        else:
+            w = width * (1 - t) ** 0.6 + 0.0008
+        if fold:
+            V += [c - side * w, c - nrm * fold * w, c + side * w]
+        else:
+            V += [c - side * w, c + side * w]
+    for s in range(segs):
+        i = s * k
+        if fold:
+            F += [[i, i + 1, i + 4, i + 3], [i + 1, i + 2, i + 5, i + 4]]
+        else:
+            F += [[i, i + 1, i + 3, i + 2]]
+    mb.add(np.array(V), F, mat, rnd, smooth=True)
+
+
+def _unit(v):
+    v = np.asarray(v, float)
+    return v / max(np.linalg.norm(v), 1e-9)
+
+
+def _rosette_tip(mb, rng, p, d, n_live=210, n_dead=170, Llive=(0.24, 0.38), Ldead=(0.2, 0.32), w=0.012, skirt=0.9,
+                 live="jt_leaf", dead="jt_dead"):
+    """A Joshua-tree / yucca leaf head at p (branch direction d): a burst of stiff live leaves and, below it, the
+    reflexed skirt of dead leaves hanging against the branch."""
+    d = _unit(d)
+    for _ in range(n_live):
+        r = _unit(rng.normal(0, 1, 3))
+        dd = _unit(r + d * 0.7 + np.array([0, 0, 0.25]))
+        leaf(mb, p + dd * 0.02, dd, rng.uniform(*Llive), w * rng.uniform(0.8, 1.2), live, droop=0.05, segs=2)
+    for _ in range(n_dead):
+        s = rng.uniform(0.04, skirt)
+        q = p - d * s
+        r = _unit(rng.normal(0, 1, 3))
+        r[2] = 0
+        dd = _unit(_unit(r) * 0.55 + np.array([0, 0, -1.0]) + rng.normal(0, 0.15, 3))
+        leaf(mb, q + _unit(r) * 0.03, dd, rng.uniform(*Ldead), w * 0.9, dead, droop=0.0, segs=2)
+
+
+def joshua_tree(mb, rng, height):
+    """Yucca brevifolia: a corky trunk that forks repeatedly at elbows, each branch ending in a leaf head."""
+    trunk_h = height * rng.uniform(0.36, 0.52)
+    r0 = 0.07 + 0.016 * height
+    lean = rng.normal(0, 0.07, 2)
+    tz = np.linspace(0, 1, 6)
+    pts = np.c_[lean[0] * trunk_h * tz ** 1.5, lean[1] * trunk_h * tz ** 1.5, trunk_h * tz]
+    tube(mb, pts, r0 * (1.3 - 0.3 * tz) * (1 + 0.25 * (tz < 0.1)), "jt_bark", n=9, cap=False)
+    seg_len = (height - trunk_h) / 2.6
+
+    def branch(p, d, r, depth):
+        k = 1 if depth >= 2 and rng.random() < 0.5 else rng.choice([2, 2, 3])
+        az0 = rng.uniform(0, 2 * math.pi)
+        for j in range(k):
+            az = az0 + 2 * math.pi * j / k + rng.normal(0, 0.35)
+            tilt = math.radians(rng.uniform(28, 62)) if k > 1 else math.radians(rng.uniform(5, 25))
+            out = np.array([math.cos(az), math.sin(az), 0.0])
+            dc = _unit(d * math.cos(tilt) + out * math.sin(tilt))
+            Lb = seg_len * rng.uniform(0.6, 1.15)
+            de = _unit(dc + np.array([0, 0, rng.uniform(0.3, 0.9)]))
+            t = np.linspace(0, 1, 5)[:, None]
+            c1 = p + dc * Lb * 0.55
+            e = c1 + de * Lb * 0.55
+            q = (1 - t) ** 2 * p + 2 * (1 - t) * t * c1 + t * t * e
+            tube(mb, q, np.linspace(r, r * 0.78, 5), "jt_bark", n=8, cap=False)
+            if depth < 2 and (depth == 0 or rng.random() < 0.55) and e[2] < height - 0.5:
+                branch(e, de, r * 0.78, depth + 1)
+            else:
+                _rosette_tip(mb, rng, e, de, skirt=min(1.3, Lb * 0.95))
+    branch(pts[-1], _unit(pts[-1] - pts[-2]), r0 * 0.95, 0)
+
+
+def yucca(mb, rng, height, stems=None):
+    """Mojave yucca: one to three unbranched stems, long bayonet leaves at the top over a deep dead skirt."""
+    stems = stems or rng.choice([1, 1, 2, 3])
+    for s in range(stems):
+        h = height * rng.uniform(0.6, 1.0)
+        az = rng.uniform(0, 2 * math.pi)
+        lean = 0.0 if stems == 1 else rng.uniform(0.08, 0.22)
+        top = np.array([math.cos(az) * lean * h, math.sin(az) * lean * h, h - 0.35])
+        pts = np.linspace((0.0, 0.0, 0.0), top, 5)
+        tube(mb, pts, np.linspace(0.09, 0.07, 5), "jt_bark", n=8, cap=False)
+        _rosette_tip(mb, rng, top, _unit(top + np.array([0, 0, 0.5])), n_live=120, n_dead=200, Llive=(0.45, 0.7),
+                     Ldead=(0.35, 0.55), w=0.024, skirt=min(h * 0.75, 1.6))
+
+
+def agave(mb, rng, size, mat="agave", narrow=False):
+    """A rosette (golden-angle phyllotaxis): outer leaves spread low and droop, inner leaves rise; lanceolate,
+    channelled leaves (or narrow linear ones for a chaparral yucca, narrow=True)."""
+    n = int(rng.integers(26, 38)) if not narrow else int(rng.integers(110, 160))
+    for i in range(n):
+        f = i / n
+        th = i * 2.39996 + rng.normal(0, 0.05)
+        el = math.radians(8 + 72 * f ** 0.8 + rng.normal(0, 4)) if not narrow else math.radians(rng.uniform(-5, 85))
+        L_ = size * (1.0 - 0.45 * f) * rng.uniform(0.85, 1.1) if not narrow else size * rng.uniform(0.7, 1.0)
+        d = np.array([math.cos(th) * math.cos(el), math.sin(th) * math.cos(el), math.sin(el)])
+        p = np.array([math.cos(th), math.sin(th), 0.0]) * 0.04 * size + np.array([0, 0, 0.03])
+        if narrow:
+            leaf(mb, p, d, L_, 0.012 * size / 0.7, mat, droop=0.05, segs=3)
+        else:
+            leaf(mb, p, d, L_, 0.11 * size, mat, droop=0.35 * (1 - f), segs=5, fold=0.5, shape="lance")
+
+
+def ocotillo(mb, rng, height):
+    """Fouquieria splendens: a fountain of slender unbranched canes, a few tipped with scarlet flower spikes."""
+    n = int(rng.integers(12, 24))
+    for i in range(n):
+        az = rng.uniform(0, 2 * math.pi)
+        el = math.radians(rng.uniform(62, 86))
+        h = height * rng.uniform(0.6, 1.0)
+        out = np.array([math.cos(az), math.sin(az), 0.0])
+        t = np.linspace(0, 1, 8)[:, None]
+        base = out * rng.uniform(0.02, 0.12)
+        d0 = np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)])
+        pts = base + d0 * h * t + out * (0.12 * h * t ** 2) + rng.normal(0, 0.02, (8, 3)) * t
+        tube(mb, pts, np.linspace(0.028, 0.009, 8), "ocotillo", n=5, cap=False)
+        if rng.random() < 0.35:
+            tip = pts[-1]
+            tube(mb, [tip, tip + _unit(pts[-1] - pts[-2]) * 0.18], [0.02, 0.006], "ocotillo_flower", n=5)
+
+
+def barrel_cactus(mb, rng, height):
+    """Ferocactus cylindraceus: a ribbed barrel, the rib crests carrying the red-gold spines."""
+    R = height * rng.uniform(0.32, 0.42)
+    ribs = int(rng.integers(18, 26))
+    nz, na = 14, ribs * 4
+    t = np.linspace(0, 1, nz)
+    prof = np.sqrt(np.clip(1 - (1 - np.clip(t / 0.08, 0, 1)) ** 2, 0.05, 1)) * (1 - 0.65 * np.clip((t - 0.7) / 0.3, 0, 1) ** 2)
+    ang = np.linspace(0, 2 * math.pi, na, endpoint=False)
+    rib = 1 + 0.09 * np.cos(ribs * ang)
+    lean = rng.normal(0, 0.05, 2)
+    rings = [np.c_[R * prof[j] * rib * np.cos(ang) + lean[0] * height * t[j],
+                   R * prof[j] * rib * np.sin(ang) + lean[1] * height * t[j], np.full(na, height * t[j] - 0.04)]
+             for j in range(nz)]
+    mb.loft(rings, "cactus", closed=True, smooth=True)
+    mb.fill(rings[-1], "cactus", True)
+    for j in range(2, nz - 1, 2):            # spine clusters along each rib crest
+        for k in range(0, na, 4):
+            p = rings[j][k]
+            o = _unit(np.r_[p[:2] - lean * height * t[j], 0.25])
+            leaf(mb, p, o + rng.normal(0, 0.25, 3), 0.05, 0.006, "cactus_spine", segs=1)
+
+
+def boulder(mb, rng, size, flat=0.7, e=2.7, rough=0.15):
+    """A weathered granite corestone: a rounded superellipsoid with lumpy, jointed relief, flattened base."""
+    nu, nv = 36, 20
+    u = np.linspace(0, 2 * math.pi, nu, endpoint=False)
+    v = np.linspace(-math.pi / 2 + 0.05, math.pi / 2 - 0.05, nv)
+    U, Vv = np.meshgrid(u, v)
+    cu, su, cv, sv = np.cos(U), np.sin(U), np.cos(Vv), np.sin(Vv)
+    sgn = lambda a, p: np.sign(a) * np.abs(a) ** p
+    ax = np.array([1.0, rng.uniform(0.7, 1.0), rng.uniform(0.55, 0.85) * flat / 0.7]) * size / 2
+    X = ax[0] * sgn(cv, 2 / e) * sgn(cu, 2 / e)
+    Y = ax[1] * sgn(cv, 2 / e) * sgn(su, 2 / e)
+    Z = ax[2] * sgn(sv, 2 / e)
+    P = np.stack([X, Y, Z], -1)
+    dirs = rng.normal(0, 1, (6, 3))
+    disp = np.zeros(X.shape)
+    for k, dv in enumerate(dirs):
+        f = (1.0 + k * 1.1) / size
+        disp += np.sin(P @ dv * f + rng.uniform(0, 6)) / (1 + k)
+    P = P * (1 + rough * disp)[..., None]
+    P[..., 2] = np.where(P[..., 2] < 0, P[..., 2] * 0.5, P[..., 2])
+    P[..., 2] -= P[..., 2].min() + 0.1 * ax[2]
+    rings = [P[j] for j in range(nv)]
+    mb.loft(rings, "boulder", closed=True, smooth=True)
+    mb.fill(rings[-1], "boulder", True)
+    mb.fill(rings[0], "boulder", False)
+
+# ---------------------------------------------------------------------------------------------- 1 desert (Palm Springs)
+@house(1, "Casa Horizonte", "Desert residence (ledgestone walls, cantilevered roof planes)")
+def h01(B):
+    """Palm Springs. Four ledgestone walls pinwheel out from a stone hearth and run on into the desert as garden
+    walls; three thin white roof planes at different heights turn around the hearth, each cantilevering past the
+    glass in its own direction. The main suite floats over a reflecting pool on recessed piers. The San Jacinto
+    massif closes the view north."""
+    B.int_power = 1.2
+    desert_mats(haze=(0.7, 0.76, 0.84), rock_tint=(0.95, 0.84, 0.74))
+    G0 = (-170, 170, -150, 200)
+    nat = lambda x, y: 0.008 * y + 0.5 * (vfbm(x, y, 40, 4, 31) - 0.5) + 0.2 * (vfbm(x, y, 8, 3, 7) - 0.5)
+
+    def site(x, y):
+        z = nat(x, y)
+        pad = (x > -50) & (x < 30) & (y > -30) & (y < 20)
+        w = np.clip(np.minimum.reduce([x + 54, 34 - x, y + 34, 24 - y]) / 4.0, 0, 1)
+        z = np.where(pad, 0.0, z * (1 - w))
+        sunk = (x > -46) & (x < -24) & (y > -17) & (y < -2.5)                     # the sunken water court
+        return np.where(sunk, -0.3, z)
+    zf = edge_fade(site, *G0, 40.0)
+    heightfield(B, "terrain", zf, *G0, 0.7, "desert_floor")
+    far_plain(B, "valley_floor", hole=(G0[0] + 1, G0[1] - 1, G0[2] + 1, G0[3] - 1))
+    mountain_range(B, "far_rock", -30000, 30000, 3000, 16000, 2600, 8200, 2400, seed=12, base=-0.6, front=3400)
+    mountain_range(B, "far_rock", -60000, 60000, 18000, 40000, 2600, 30000, 6000, seed=2, base=-0.6, key="mountains2")
+
+    S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
+    z0 = 0.25
+    # the hearth: a ledgestone mass rising through the roofs
+    W.box(-2.2, 2.2, -1.6, 1.6, -0.3, 7.4, "ledgestone")
+    S.box(-2.35, 2.35, -1.75, 1.75, 7.4, 7.52, "concrete_warm")
+    # four walls pinwheeling from the hearth, 3.2 m where they carry roof, 1.0 m where they run into the desert
+    for (x0, x1, y0, y1, zt) in [(2.2, 20.0, -0.3, 0.3, 3.2), (20.0, 36.0, -0.3, 0.3, 1.0),
+                                 (-17.0, -2.2, 1.0, 1.6, 3.6), (-24.0, -17.0, 1.0, 1.6, 3.0), (-50.0, -24.0, 1.0, 1.6, 1.0),
+                                 (1.0, 1.6, 1.6, 14.0, 3.2), (1.0, 1.6, 14.0, 30.0, 1.0),
+                                 (-1.6, -1.0, -9.0, -1.6, 3.6), (-1.6, -1.0, -27.0, -9.0, 1.0)]:
+        W.box(x0, x1, y0, y1, -0.3, zt, "ledgestone")
+        W.box(x0 - 0.02, x1 + 0.02, y0 - 0.02, y1 + 0.02, zt, zt + 0.06, "concrete_warm")       # cast coping
+    # living (south-west quadrant): the highest plane, cantilevering 8 m west and 6 m south
+    plinth(B, -17.0, -1.6, -9.4, 1.0, z0, "travertine")
+    glazing(F, G, (-17.0, -9.0), (-1.6, -9.0), z0, 3.6, panel=3.0, slide=True, frame="bronze_dark", mull=(0.04, 0.1))
+    glazing(F, G, (-17.0, -9.0), (-17.0, 1.0), z0, 3.6, panel=3.3, frame="bronze_dark", mull=(0.04, 0.1))
+    roof_plane(B, -25.0, 0.4, -15.0, 2.4, 3.6, 0.5, mat="white_roof", fascia_mat="white_roof", soffit="white_roof",
+               core=(-24.0, 0.0, -14.0, 2.0))
+    furnish(B, Frame2((-17.0, -8.9), 0.0), 15.4, 9.6, z0, 3.3, "living", B.rng, back=None, ceiling=False)
+    # dining and kitchen (south-east): a lower plane slipping under the first, cantilevering south over the pool
+    plinth(B, -1.0, 20.0, -7.4, -0.3, z0, "travertine")
+    glazing(F, G, (-1.0, -7.0), (20.0, -7.0), z0, 3.2, panel=3.0, slide=True, frame="bronze_dark", mull=(0.04, 0.1))
+    W.box(19.4, 20.0, -7.0, -0.3, -0.3, 3.2, "ledgestone")
+    roof_plane(B, -1.2, 23.0, -12.5, 1.2, 3.2, 0.4, mat="white_roof", fascia_mat="white_roof", soffit="white_roof",
+               core=(-1.0, 22.0, -11.5, 1.0))
+    furnish(B, Frame2((-1.0, -6.9), 0.0), 9.0, 6.5, z0, 2.9, "kitchen", B.rng, back=None, ceiling=False)
+    furnish(B, Frame2((8.2, -6.9), 0.0), 11.2, 6.5, z0, 2.9, "living", B.rng, back=None, ceiling=False)
+    # bedrooms (north): the third plane, mostly hidden behind the walls
+    plinth(B, -22.0, 18.0, 1.6, 12.0, z0, "travertine")
+    W.box(-22.0, 18.0, 11.4, 12.0, -0.3, 3.2, "ledgestone")
+    roof_plane(B, -24.0, 20.0, 0.3, 15.0, 3.2, 0.4, mat="white_roof", fascia_mat="white_roof", soffit="white_roof")
+    # the floating suite: a white box over the sunken water court, glazed west and south in deep frames
+    bx0, bx1, by0, by1, bz = -44.0, -27.0, -7.0, 3.0, 1.15
+    S.box(-41.0, -39.6, -3.0, 0.6, -0.9, bz - 0.3, "ledgestone")                          # recessed stone piers
+    S.box(-32.0, -30.6, -3.0, 0.6, -0.9, bz - 0.3, "ledgestone")
+    S.box(bx0, bx1, by0, by1, bz - 0.3, bz, "white_roof")
+    W.box(bx0, bx1, by1 - 0.35, by1, bz, bz + 3.0, "stucco_sand")
+    W.box(bx1 - 0.35, bx1, by0, by1, bz, bz + 3.0, "stucco_sand")
+    # south face: stucco with a long deep-framed horizontal window
+    ox0, ox1 = bx0 + 1.2, bx1 - 2.4
+    for (x0_, x1_, z0_, z1_) in [(bx0, ox0, bz, bz + 3.0), (ox1, bx1 - 0.35, bz, bz + 3.0), (ox0, ox1, bz, bz + 0.45),
+                                 (ox0, ox1, bz + 2.65, bz + 3.0)]:
+        W.box(x0_, x1_, by0, by0 + 0.35, z0_, z1_, "stucco_sand")
+    for (x0_, x1_, z0_, z1_) in [(ox0 - 0.25, ox0, bz + 0.2, bz + 2.9), (ox1, ox1 + 0.25, bz + 0.2, bz + 2.9),
+                                 (ox0 - 0.25, ox1 + 0.25, bz + 0.2, bz + 0.45), (ox0 - 0.25, ox1 + 0.25, bz + 2.65, bz + 2.9)]:
+        S.box(x0_, x1_, by0 - 0.7, by0, z0_, z1_, "white_roof")
+    glazing(F, G, (ox0, by0 + 0.12), (ox1, by0 + 0.12), bz + 0.45, bz + 2.65, panel=2.9, frame="bronze_dark", mull=(0.04, 0.1))
+    # west face: solid stucco with one deep-framed picture window on the desert
+    for (y0_, y1_, z0_, z1_) in [(by0 + 0.35, by0 + 1.6, bz, bz + 3.0), (by0 + 7.4, by1 - 0.35, bz, bz + 3.0),
+                                 (by0 + 1.6, by0 + 7.4, bz, bz + 0.45), (by0 + 1.6, by0 + 7.4, bz + 2.65, bz + 3.0)]:
+        W.box(bx0, bx0 + 0.35, y0_, y1_, z0_, z1_, "stucco_sand")
+    for (y0_, y1_, z0_, z1_) in [(by0 + 1.35, by0 + 1.6, bz + 0.2, bz + 2.9), (by0 + 7.4, by0 + 7.65, bz + 0.2, bz + 2.9),
+                                 (by0 + 1.35, by0 + 7.65, bz + 0.2, bz + 0.45), (by0 + 1.35, by0 + 7.65, bz + 2.65, bz + 2.9)]:
+        S.box(bx0 - 0.7, bx0, y0_, y1_, z0_, z1_, "white_roof")
+    glazing(F, G, (bx0 + 0.12, by0 + 1.6), (bx0 + 0.12, by0 + 7.4), bz + 0.45, bz + 2.65, panel=3.0, frame="bronze_dark",
+            mull=(0.04, 0.1))
+    roof_plane(B, bx0 - 2.6, bx1 + 0.6, by0 - 3.0, by1 + 0.6, bz + 3.0, 0.38, mat="white_roof", fascia_mat="white_roof",
+               soffit="white_roof", core=(bx0, bx1, by0, by1))
+    furnish(B, Frame2((bx0 + 0.2, by0 + 0.2), 0.0), bx1 - bx0 - 0.6, by1 - by0 - 0.6, bz, 2.95, "bedroom", B.rng,
+            back=None, ceiling=False)
+    # a glazed gallery joins the suite to the living room along the west wall
+    plinth(B, -27.0, -17.0, -1.6, 1.0, z0 + 0.45, "travertine")
+    glazing(F, G, (-27.0, -1.6), (-17.0, -1.6), z0 + 0.45, 3.0, panel=2.5, frame="bronze_dark", mull=(0.04, 0.1))
+    roof_plane(B, -27.4, -16.6, -2.6, 1.6, 3.0, 0.3, mat="white_roof", fascia_mat="white_roof", soffit="white_roof")
+    # the water court under the suite and a long pool on the terrace
+    wc = B.mb("water", bevel=0.0)
+    B.mb("pooltile", bevel=0.0).box(-45.0, -24.0, -16.0, -2.5, -1.1, -0.95, "int_dark")
+    wc.box(-45.0, -24.0, -16.0, -2.5, -0.95, -0.1, "pool")
+    for (a0, a1, b0, b1) in [(-45.4, -23.6, -16.4, -16.0), (-45.4, -45.0, -16.0, -2.5), (-24.0, -23.6, -16.0, -2.5)]:
+        S.box(a0, a1, b0, b1, -1.1, -0.3, "concrete_warm")
+    T = B.mb("terrace", bevel=0.0)
+    slab_around(T, (-24.0, 24.0, -22.0, -9.4), (1.0, 22.0, -19.5, -15.6), z0 - 0.25, z0, "travertine")
+    T.box(-23.7, 23.7, -21.7, -9.7, -0.6, z0 - 0.25, "int_dark")
+    pool(B.mb("pooltile", bevel=0.0), 1.0, 22.0, -19.5, -15.6, z0, 1.4, 0.0, "travertine", water_drop=0.03,
+         wm=B.mb("water", bevel=0.0))
+    B.place("lounge", (6.0, -13.0), z0, math.radians(190))
+    B.place("lounge", (7.5, -12.6), z0, math.radians(175))
+    B.place("outdoor_set", (-20.0, -12.0), z0, 0.2)
+    # interior light fittings in the soffits
+    for (u0, u1, v0, v1, z) in [(-17.0, -1.6, -9.0, 1.0, 3.6), (-1.0, 19.4, -7.0, -0.3, 3.2)]:
+        for u in np.arange(u0 + 1.4, u1 - 0.5, 2.6):
+            for v in np.arange(v0 + 1.5, v1 - 0.4, 2.6):
+                I.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, z - 0.02, z - 0.015, "downlight")
+    cam = (-50.0, -64.0, 1.6)
+    # planted desert garden: decomposed granite, agave drifts, barrel cactus, ocotillo, desert trees, boulders
+    if not ARGS.noveg:
+        rng = B.rng
+        beds = lambda x, y: ((y < -22.6) & (y > -30) & (x > -23) & (x < 28)) | ((x < -46.2) & (x > -54) & (y > -20) & (y < 6))
+        pts = scatter_pts(rng, (-54, 28, -30, 6), 900, beds, zf)
+        B.flora_scatter("garden_agave", "agave", pts[:60], scale=(0.8, 1.4))
+        B.flora_scatter("garden_barrel", "barrel", pts[60:95], scale=(0.6, 1.0))
+        B.plants("garden_rocks", ["namaqualand_boulder_02", "namaqualand_boulder_04"], pts[95:115], height=0.7,
+                 scale=(0.5, 1.6), sink=0.15)
+        B.flora_scatter("ocotillo_specimen", "ocotillo", np.array([[-27.5, -24.5, 0.0], [25.0, -24.0, 0.0],
+                                                                    [-50.0, -14.0, 0.0], [31.0, -6.0, 0.0]]))
+        B.plants("palo_verde", ["searsia_burchellii"], np.array([[27.0, -13.0, 0.0], [-49.0, 7.0, 0.0], [-28.0, 9.0, 0.0]]),
+                 height=5.0, scale=(0.9, 1.1))
+        fg = scatter_pts(rng, (-62, -20, -64, -40), 60, lambda x, y: np.hypot(x + 50, y + 64) > 7, zf)
+        B.plants("creosote_fg", ["searsia_lucida"], fg[:22], height=1.4, scale=(0.6, 1.3))
+        B.plants("rocks_fg", ["namaqualand_boulder_04", "namaqualand_boulder_05"], fg[22:40], height=0.5,
+                 scale=(0.4, 1.4), sink=0.12)
+    house_zone = lambda x, y: ~((x > -56) & (x < 30) & (y > -31) & (y < 20))
+    desert_planting(B, zf, cam, house_zone, G0, joshua=0, yucca=30, creosote=1600, grass=1.6, barrel=80,
+                    ocotillo=70, agave=70, rocks=160)
+    B.finish()
+    sky("qwantani_morning_puresky", 118.0, 1.0)
+    camera(cam, (-21.0, -3.0), focal=50.0, shift=(0.0, 0.035))
+    return dict(exposure=0.0)
 
 
 # ---------------------------------------------------------------------------------------------- 2 hillside
@@ -1741,7 +2479,7 @@ def cut_terrain(natural, cuts):
     return fn
 
 
-@house(2, "Terrace House on the Slope", "Modern hillside house")
+@house(2, "The Terraced Residence", "Hillside residence (stepped terraces, dry-laid stone)")
 def h02(B):
     def natural(x, y):
         z = np.where(y > -15, 0.3 * (y + 2), -3.9 + 0.12 * (y + 15))
@@ -1832,73 +2570,139 @@ def h02(B):
     return dict(exposure=0.0)
 
 
-# ---------------------------------------------------------------------------------------------- 3 glass pavilion
-@house(3, "Meadow Pavilion", "Glass pavilion residence")
+# ---------------------------------------------------------------------------------------------- 3 hillside (Bel Air)
+def light_scoop(mb, xc, width, ys, zr, R, t=0.18, mat="plaster", n=14):
+    """A north-light scoop on a flat roof: a quarter-round shell rising from the roof at y = ys and curving up and
+    over to a vertical glazed mouth facing north at y = ys + R, end walls flat."""
+    th = np.linspace(0, math.pi / 2, n)
+    yo, zo = ys + R - R * np.cos(th), zr + R * np.sin(th)                       # outer arc
+    yi, zi = ys + R - (R - t) * np.cos(th), zr + (R - t) * np.sin(th)           # inner arc
+    x0, x1 = xc - width / 2, xc + width / 2
+    out = [np.c_[np.full(n, x), yo, zo] for x in (x0, x1)]
+    inn = [np.c_[np.full(n, x), yi, zi] for x in (x0 + t, x1 - t)]
+    mb.loft([out[0], out[1]], mat, closed=False, smooth=True)
+    mb.loft([inn[1], inn[0]], mat, closed=False, smooth=True)
+    for xa, xb in ((x0, x0 + t), (x1 - t, x1)):                               # end walls: solid quarter discs, t thick
+        for x, up in ((xa, False), (xb, True)):
+            ring = np.r_[np.c_[np.full(n, x), yo, zo], [[x, ys + R, zr]]]
+            k = len(ring)
+            mb.add(np.r_[ring.mean(0, keepdims=True), ring], [[0, i + 1, (i + 1) % k + 1] if up else [0, (i + 1) % k + 1, i + 1]
+                                                               for i in range(k)], mat)
+
+
+@house(3, "Casa de Luz", "Hillside residence (north-light scoops, board-formed concrete)")
 def h03(B):
-    M["lawn_ground"] = lawn_mat()
-    M["meadow_ground"] = meadow_mat()
-    S, F, G, I = B.mb("structure"), B.mb("frames"), B.mb("glass"), B.mb("interior")
-    fz, cz = 1.25, 4.55                      # floor finish, ceiling
-    S.box(-13, 13, -6, 6, 0.85, fz, "steel_white")                        # floor plate with white steel fascia
-    S.box(-13, 13, -6, 6, cz, cz + 0.5, "steel_white")                    # roof plate
-    for x in (-12.0, -4.0, 4.0, 12.0):
-        for y in (-6.13, 6.13):
-            S.box(x - 0.1, x + 0.1, y - 0.12, y + 0.12, 0.0, cz + 0.5, "steel_white")
-    gx, gy = 11.6, 4.6
-    glazing(F, G, (-gx, -gy), (gx, -gy), fz, cz, panel=3.0, frame="steel_white", mull=(0.04, 0.1))
-    glazing(F, G, (-gx, gy), (gx, gy), fz, cz, panel=3.0, frame="steel_white", mull=(0.04, 0.1))
-    glazing(F, G, (-gx, -gy), (-gx, gy), fz, cz, panel=3.0, frame="steel_white", mull=(0.04, 0.1))
-    glazing(F, G, (gx, -gy), (gx, gy), fz, cz, panel=3.0, frame="steel_white", mull=(0.04, 0.1))
-    I.box(-13, 13, -6, 6, fz - 0.02, fz, "travertine")
-    I.box(-12.95, 12.95, -5.95, 5.95, cz - 0.02, cz, "int_ceiling")
-    # walnut core (kitchen, bath) free of the ceiling, a fireplace block
-    I.box(-3.2, 3.2, -1.5, 1.8, fz, fz + 2.6, "int_walnut")
-    I.box(-3.0, 3.0, -1.7, -1.5, fz, fz + 0.92, "int_stone")
-    I.box(7.0, 9.0, 2.0, 3.8, fz, fz + 1.0, "concrete")
-    for u in np.arange(-10.5, 11.0, 3.0):
-        for v in (-3.2, 3.2):
-            I.box(u - 0.07, u + 0.07, v - 0.07, v + 0.07, cz - 0.03, cz - 0.02, "downlight")
-    furnish(B, Frame2((-gx, -gy), 0.0), 8.0, 3.6, fz, cz - fz, "living", B.rng, back=None, ceiling=False)
-    furnish(B, Frame2((3.6, -gy), 0.0), 8.0, 3.4, fz, cz - fz, "bedroom", B.rng, back=None, ceiling=False, lights=False)
-    B.place("dining", (-7.5, 2.8), fz, 0.0)
-    for j in (-0.7, 0.7):
-        for k in (-1, 1):
-            B.place("chair", (-7.5 + j, 2.8 + 0.62 * k), fz, math.pi / 2 + math.pi / 2 * k + math.pi / 2)
-    curtain(I, (gx - 3.5, -gy + 0.2), (gx - 0.1, -gy + 0.2), fz + 0.03, cz - 0.05)
-    curtain(I, (gx - 0.2, -gy + 0.2), (gx - 0.2, 1.0), fz + 0.03, cz - 0.05)
-    curtain(I, (-gx + 0.2, -gy + 0.2), (-gx + 1.0, -gy + 0.2), fz + 0.03, cz - 0.05)
-    # entry terrace (travertine) and steps
-    T = B.mb("terrace")
-    T.box(-22, -12.9, -9.5, -2.5, 0.0, 0.62, "travertine")
-    T.box(-22, -12.9, -10.3, -9.5, 0.0, 0.31, "travertine")
-    T.box(-13.0, -12.0, -5.0, -2.6, 0.0, 0.94, "travertine")
-    B.place("outdoor_set", (-18.0, -6.0), 0.62, 0.2)
-    flat_lawn_site(B, mat="meadow_ground")
-    lawn = B.mb("lawn", bevel=0.0)
-    lawn.box(-26, 16, -14, 10, -0.3, 0.01, "lawn_ground")
-    cam = (-25.0, -31.0, 1.45)
-    near = lambda x, y: (x > -26) & (x < 16) & (y > -14) & (y < 10)
-    B.grass("lawn", "lawn", lambda x, y: near(x, y) & ~((x > -22.2) & (x < -12.8) & (y > -10.4) & (y < -2.4)),
-            lambda x, y: np.full_like(x, 0.01), (-26, 16, -14, 10), 110.0, cam=cam, maxdist=20)
-    B.grass("meadow", "meadow", lambda x, y: ~near(x, y), lambda x, y: np.zeros_like(x), (-70, 60, -60, 50), 12.0,
-            cam=cam, maxdist=30)
+    """Bel Air. A board-formed concrete podium is set into the chaparral slope and its walls continue along the
+    contours as slate retaining walls. Above it a long white bar opens south to the canyon behind a deep balcony;
+    six curved scoops on its roof face north and wash the rooms with even north light. A pool terrace extends
+    the bar west over the hillside, its edge falling away to the canyon."""
+    B.int_power = 1.0
+    M["chaparral_ground"] = M.ground("chaparral_ground", [("dry_decay_leaves", 2.5, (0.6, 0.6, 0.55)),
+                                                         ("forest_ground_04", 3.0, (0.78, 0.74, 0.62))], 0.07, 0.36, 0.56)
+    M["canyon"] = M.mountain("canyon", (0.05, 0.048, 0.035), (0.11, 0.1, 0.075), (0.045, 0.055, 0.028), d0=400.0,
+                             d1=16000.0, hmax=0.6)
+    G0 = (-160, 140, -120, 170)
+
+    def nat(x, y):
+        z = 0.24 * np.minimum(y, 18) + 0.05 * np.maximum(y - 18, 0) + 1.6 * (vfbm(x, y, 30, 4, 51) - 0.5) \
+            + 3.0 * (vfbm(x, y, 90, 2, 52) - 0.5)
+        return z + 19.0 * np.exp(-(((x + 66) / 30) ** 2 + ((y + 46) / 20) ** 2))      # the neighbouring spur
+
+    def site(x, y):
+        z = nat(x, y)
+        podium = (x > -36.5) & (x < 21) & (y > -6.5) & (y < 16.5)
+        z = np.where(podium, np.minimum(z, -0.05), z)
+        below = (x > -40) & (x < 25) & (y > -14) & (y <= -6.5)
+        return np.where(below, np.minimum(z, -1.4 + 0.24 * (y + 6.5)), z)
+    zf = site
+    heightfield(B, "terrain", zf, *G0, 0.6, "chaparral_ground")
+    mountain_range(B, "canyon", -9000, 9000, -9000, -1200, 420, -3200, 900, seed=55, base=-40.0, front=None,
+                   key="ridge_s", nx=700, ny=200)
+    mountain_range(B, "canyon", -8000, 8000, 900, 6000, 520, 2600, 900, seed=57, base=-10.0, front=600, key="ridge_n",
+                   nx=700, ny=200)
+    B.mb("canyon_floor", bevel=0.0).box(-9000, 9000, -9000, -1200, -60, -40, "canyon")
+
+    S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
+    # podium: board-formed concrete, recessed glazing, set into the slope
+    W.box(-20.0, 18.0, 13.0, 13.6, -0.3, 3.3, "concrete_board")
+    W.box(-20.0, -19.4, 0.0, 13.0, -0.3, 3.3, "concrete_board")
+    W.box(17.4, 18.0, 0.0, 13.0, -0.3, 3.3, "concrete_board")
+    for x in (-8.0, 5.0):
+        W.box(x - 0.3, x + 0.3, 0.0, 13.0, -0.3, 3.3, "concrete_board")
+    glazing(F, G, (-19.4, 1.4), (17.4, 1.4), 0.0, 3.3, panel=2.6, frame="steel_dark", slide=True)
+    S.box(-20.4, 18.4, -0.6, 13.6, 3.3, 3.75, "concrete_board")                    # main floor slab, a 2 m balcony
+    furnish(B, Frame2((-19.4, 1.5), 0.0), 11.0, 11.0, 0.02, 3.25, "living", B.rng, back=None, ceiling=True)
+    furnish(B, Frame2((-7.7, 1.5), 0.0), 12.4, 11.0, 0.02, 3.25, "study", B.rng, back=None, ceiling=True, lights=False)
+    furnish(B, Frame2((5.3, 1.5), 0.0), 12.0, 11.0, 0.02, 3.25, "bedroom", B.rng, back=None, ceiling=True)
+    # the white bar
+    zm, zc = 3.75, 7.0
+    W.box(-20.4, 18.4, 13.0, 13.6, zm, zc, "plaster")
+    W.box(-20.4, -19.8, 3.4, 13.0, zm, zc, "plaster")
+    W.box(17.8, 18.4, 3.4, 13.0, zm, zc, "plaster")
+    glazing(F, G, (-19.8, 3.4), (17.8, 3.4), zm, zc, panel=2.4, frame="steel_dark", slide=True, mull=(0.04, 0.1))
+    balustrade(F, G, (-20.3, -0.5), (18.3, -0.5), zm, 1.05)
+    S.box(-20.6, 18.6, -0.8, 13.8, zc, zc + 0.45, "plaster")                     # roof slab, 3.8 m over the balcony
+    B.mb("soffit").box(-20.55, 18.55, -0.75, 3.4, zc - 0.02, zc, "soffit")
+    I.box(-19.8, 17.8, 3.4, 13.0, zc - 0.03, zc - 0.01, "soffit")
+    furnish(B, Frame2((-19.8, 3.5), 0.0), 15.0, 9.4, zm, zc - zm - 0.05, "living", B.rng, back="int_wall",
+            ceiling=False)
+    furnish(B, Frame2((-4.6, 3.5), 0.0), 9.0, 9.4, zm, zc - zm - 0.05, "kitchen", B.rng, back="int_walnut", ceiling=False)
+    furnish(B, Frame2((4.6, 3.5), 0.0), 13.0, 9.4, zm, zc - zm - 0.05, "bedroom", B.rng, back="int_wall", ceiling=False)
+    curtain(I, (15.0, 3.6), (17.6, 3.6), zm + 0.03, zc - 0.05)
+    # six north-light scoops on the roof, glazed mouths facing the hill
+    sc = B.mb("scoops", bevel=0.0)
+    for k, xc in enumerate(np.arange(-15.5, 16.0, 6.2)):
+        light_scoop(sc, xc, 3.8, 5.2, zc + 0.45, 2.5)
+        glazing(F, G, (xc - 1.72, 7.7), (xc + 1.72, 7.7), zc + 0.45, zc + 0.45 + 2.32, panel=1.75, frame="steel_dark",
+                mull=(0.04, 0.08), sill=0.04, head=0.04)
+    # the pool terrace west of the bar on a slate-clad base; infinity edge to the canyon
+    S.box(-36.0, -20.4, -2.0, 13.6, -0.3, zm - 0.3, "slate_wall")
+    T = B.mb("terrace", bevel=0.0)
+    slab_around(T, (-36.0, -20.4, -2.0, 13.6), (-34.6, -21.6, -1.4, 2.6), zm - 0.3, zm, "travertine")
+    pool(B.mb("pooltile", bevel=0.0), -34.6, -21.6, -1.4, 2.6, zm, 1.3, 0.0, "travertine", water_drop=0.0,
+         wm=B.mb("water", bevel=0.0))
+    balustrade(F, G, (-36.0, 13.4), (-36.0, 4.0), zm, 1.05)
+    B.place("lounge", (-30.0, 5.0), zm, math.radians(180))
+    B.place("lounge", (-28.4, 5.0), zm, math.radians(185))
+    B.place("outdoor_set", (-24.0, 9.0), zm, 0.0)
+    # podium forecourt and slate retaining walls stepping down the slope along the contours
+    P = B.mb("paving", bevel=0.0)
+    P.box(-20.0, 18.0, -6.0, 0.0, -0.3, 0.02, "travertine")
+    for (x0, x1, y0, y1, zb, zt) in [(-40.0, 25.0, -6.6, -6.0, -3.2, 0.2), (-40.0, -39.4, -6.0, 16.0, -3.2, 0.2),
+                                     (-44.0, 30.0, -14.6, -14.0, -6.0, -2.9), (18.0, 30.0, 13.0, 13.6, -0.3, 3.3)]:
+        W.box(x0, x1, y0, y1, zb, zt, "slate_wall")
+    B.mb("bed", bevel=0.0).box(-44.0, 30.0, -14.0, -6.6, -3.5, -1.45, "chaparral_ground")
+    cam = (-58.0, -40.0, float(nat(np.array(-58.0), np.array(-40.0))) + 1.65)
     if not ARGS.noveg:
-        treeline(B, ["jacaranda_tree"], [(-6.0, 17.0, 0), (14.0, 21.0, 0)], (13, 16))
         rng = B.rng
-        pts = np.c_[ring_points(rng, 0, 30, 0, 30, 40), np.zeros(40)]
-        pts = pts[(pts[:, 1] > 14)]
-        treeline(B, ["island_tree_01", "island_tree_02", "island_tree_03"], pts, (8, 14))
-        treeline(B, ["island_tree_01"], [(22.0, -10.0, 0.0)], (7, 8))
-        pts = scatter_pts(rng, (-30, 20, -16, 12), 60, lambda x, y: ~near(x, y) | (y > 8.5), None)
-        B.plants("shrubs", ["shrub_02", "fern_02"], pts, height=0.9)
+        bed = scatter_pts(rng, (-43.5, 29.5, -13.6, -7.0), 520, None, None)
+        bed[:, 2] = -1.45
+        B.plants("bed_shrubs", ["searsia_lucida", "shrub_02", "shrub_04"], bed[:200], height=1.0, scale=(0.6, 1.4))
+        B.flora_scatter("bed_yucca", "chaparral_yucca", bed[200:250], scale=(0.8, 1.3))
+        B.plants("bed_grass", ["grass_medium_02"], bed[250:], height=0.55, scale=(0.6, 1.3))
+        B.plants("olive", ["island_tree_01"], np.array([[-37.5, -10.0, -1.45], [12.0, -10.5, -1.45]]), height=6.5,
+                 scale=(0.9, 1.1))
+    house_zone = lambda x, y: ~((x > -46) & (x < 31) & (y > -15) & (y < 17))
+    view = lambda x, y: np.hypot(x - cam[0], y - cam[1]) > 5
+    if not ARGS.noveg:
+        rng = B.rng
+        pts = thin_points(rng, scatter_pts(rng, G0, 36000, lambda x, y: house_zone(x, y) & view(x, y), zf), cam, 70, 1.0)
+        B.plants("chaparral", ["searsia_lucida", "shrub_02", "searsia_burchellii"], pts, height=1.8, scale=(0.5, 1.5))
+        pts = thin_points(rng, scatter_pts(rng, G0, 900, lambda x, y: house_zone(x, y) & view(x, y), zf), cam, 30)
+        B.flora_scatter("yucca_wild", "chaparral_yucca", pts, scale=(0.7, 1.2))
+        pts = scatter_pts(rng, G0, 110, lambda x, y: house_zone(x, y) & (np.hypot(x - cam[0], y - cam[1]) > 24), zf)
+        treeline(B, ["island_tree_01", "island_tree_02", "island_tree_03"], pts, (6, 11))
+        treeline(B, ["island_tree_02"], [(-48.0, -16.0, float(zf(np.array(-48.0), np.array(-16.0))))], (8, 9))
+    B.grass("dry_grass", "dry", lambda x, y: house_zone(x, y) & view(x, y) & (vfbm(x, y, 10, 3, 61) > 0.45), zf,
+            (-90, 40, -80, 30), 5.0, cam=cam, maxdist=30)
     B.finish()
-    sky("kloofendal_48d_partly_cloudy_puresky", 220.0, 1.0)
-    camera(cam, (-1.5, 0.0), focal=40.0, shift=(0.0, 0.1))
-    return dict(exposure=0.1)
+    sky("rustig_koppie_puresky", 200.0, 1.0)
+    camera(cam, (-8.0, 4.0), focal=35.0, shift=(0.0, -0.05))
+    return dict(exposure=0.0)
 
 
 # ---------------------------------------------------------------------------------------------- 4 coastal
-@house(4, "Dune House", "Coastal house")
+@house(4, "The Tideline Residence", "Coastal residence (timber-finned volume over a glazed floor)")
 def h04(B):
     def zf(x, y):
         s = np.clip((x - 4.0) / 30.0, 0, 1)
@@ -1979,11 +2783,11 @@ def _rot_outline(o, ang, c=(0.0, 0.0)):
     return np.c_[p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca] + c
 
 
-@house(5, "Casa Onda", "Sculptural residence")
+@house(5, "Casa del Viento", "Sculptural coastal residence (concrete shell)")
 def h05(B):
-    """A single white concrete shell, 0.3 m thick, that rises and dips over a glass enclosure and finally bends
-    down to the ground as its own east support."""
-    M["lawn_ground"] = lawn_mat()
+    """Pacific Palisades. A single white concrete shell, 0.3 m thick, rises and dips over a glass enclosure and
+    finally bends down to the ground as its own east support; it stands on the grassland at the top of a coastal
+    bluff, the ocean and a far headland behind it (v2: the generic lawn of v1 replaced by the bluff site)."""
     S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
     sh = B.mb("shell", bevel=0.0)
     # profile of the shell (x, z): a wave, then a cubic bend into the ground
@@ -2056,26 +2860,54 @@ def h05(B):
          wm=B.mb("water", bevel=0.0))
     B.place("lounge", (11.0, -9.6), 0.04, math.radians(200))
     B.place("lounge", (12.4, -9.4), 0.04, math.radians(170))
-    flat_lawn_site(B, mat="lawn_ground", hole=(-16.0, 14.0, -12.5, -6.4))
-    cam = (-13.0, -33.0, 2.0)
+    # the site: the top of a coastal bluff, grassland and sage scrub running to an irregular edge, the ocean below
+    M["coast_ground"] = M.ground("coast_ground", [("sparse_grass", 3.0, (0.92, 0.88, 0.68)),
+                                                 ("dry_ground_01", 3.0, (1.0, 0.94, 0.82))], 0.08, 0.45, 0.62)
+    M["far_coast"] = M.mountain("far_coast", (0.05, 0.05, 0.04), (0.12, 0.11, 0.08), (0.05, 0.06, 0.03), d0=2000.0,
+                                d1=42000.0, hmax=0.92)
+
+    def site(x, y):
+        z = 0.35 * (vfbm(x, y, 22, 3, 72) - 0.5) * np.clip((np.hypot(x + 1, y) - 18) / 10, 0, 1) + 0.004 * y
+        e = 31.0 + 12.0 * (vfbm(x, 0 * x, 40, 3, 71) - 0.5)
+        d = y - e
+        z = np.where(d > 0, z - 0.8 - 37.0 * np.clip(d / 10, 0, 1) ** 0.6, z - 0.8 * np.clip((d + 7) / 7, 0, 1) ** 2)
+        basin = (x > -12.2) & (x < 9.2) & (y > -11.8) & (y < -8.2)
+        return np.where(basin, -1.6, z)
+    heightfield(B, "terrain", site, -150, 150, -100, 70, 0.6, "coast_ground")
+    B.mb("sea", bevel=0.0).box(-8000, 8000, 20, 8000, -37.0, -35.0, "sea")
+    mountain_range(B, "far_coast", -45000, 7000, 18000, 46000, 750, 30000, 5200, seed=81, base=-35.0, key="headland")
+    cam = (-13.0, -33.0, 2.0 + float(site(np.array(-13.0), np.array(-33.0))))
     keep = lambda x, y: ~(((x > -16.2) & (x < 14.2) & (y > -12.7) & (y < -6.2)) | ((((x + 1) / 13.6) ** 2 + (y / 6.8) ** 2) < 1.0)
                           | ((x > 14) & (x < 18) & (np.abs(y) < 7)))
-    B.grass("lawn", "lawn", keep, lambda x, y: np.zeros_like(x), (-50, 50, -60, 20), 150.0, cam=cam, maxdist=22)
+    top = lambda x, y: keep(x, y) & (y < 29.0 + 12.0 * (vfbm(x, 0 * x, 40, 3, 71) - 0.5))
+    garden = lambda x, y: (x > -26) & (x < 24) & (y > -23) & (y < 10)
+    B.grass("coast_grass", "dry", lambda x, y: top(x, y) & ~garden(x, y) & (vfbm(x, y, 9, 3, 73) > 0.45), site,
+            (-70, 70, -60, 45), 7.0, cam=cam, maxdist=30)
+    B.grass("garden_grass", "coastal", lambda x, y: keep(x, y) & garden(x, y), site, (-26, 24, -23, 10), 60.0, cam=cam,
+            maxdist=22)
     if not ARGS.noveg:
         rng = B.rng
-        pts = np.c_[ring_points(rng, 0, 10, 26, 60, 70, math.radians(10), math.radians(170)), np.zeros(70)]
-        treeline(B, ["island_tree_01", "island_tree_02", "island_tree_03", "jacaranda_tree"], pts, (8, 15))
-        treeline(B, ["island_tree_01"], [(-22.0, -9.0, 0.0), (23.0, -4.0, 0.0)], (6.5, 8))
-        pts = scatter_pts(rng, (-25, 30, 7, 16), 80, None)
-        B.plants("beds", ["shrub_02", "fern_02", "shrub_03"], pts, height=0.8, scale=(0.6, 1.4))
+        pts = thin_points(rng, scatter_pts(rng, (-120, 120, -80, 45), 6000, lambda x, y: top(x, y) & ~garden(x, y) &
+                                           (np.hypot(x - cam[0], y - cam[1]) > 6), site), cam, 45, 1.1)
+        B.plants("sage_scrub", ["searsia_lucida", "shrub_04", "shrub_02"], pts, height=0.75, scale=(0.5, 1.4))
+        pts = thin_points(rng, scatter_pts(rng, (-120, 120, 10, 45), 5000, lambda x, y: top(x, y) & (y > 14), site), cam, 40)
+        B.plants("iceplant", ["crystalline_iceplant"], pts, height=0.22, scale=(0.8, 1.8))
+        pts = thin_points(rng, scatter_pts(rng, (-60, 60, -40, 40), 1600, top, site), cam, 30)
+        B.plants("bunch_grass", ["grass_medium_02"], pts, height=0.7, scale=(0.6, 1.4))
+        treeline(B, ["island_tree_01"], [(-26.0, -12.0, 0.0), (25.0, -4.0, 0.0)], (6.5, 8.5))
+        treeline(B, ["island_tree_03"], [(30.0, 18.0, float(site(np.array(30.0), np.array(18.0)))),
+                                       (38.0, 10.0, float(site(np.array(38.0), np.array(10.0)))),
+                                       (-44.0, 16.0, float(site(np.array(-44.0), np.array(16.0))))], (8, 11))
+        pts = scatter_pts(rng, (-26, 24, -23, 10), 420, lambda x, y: keep(x, y) & (vfbm(x, y, 6, 2, 74) > 0.55), site)
+        B.plants("garden_groundcover", ["crystalline_iceplant", "shrub_04"], pts, height=0.16, scale=(0.5, 1.0))
     B.finish()
-    sky("kloofendal_43d_clear_puresky", 215.0, 1.0)
+    sky("aristea_wreck_puresky", 215.0, 1.0)
     camera(cam, (1.5, 0.0), focal=38.0, shift=(0.0, 0.07))
     return dict(exposure=0.0)
 
 
 # ---------------------------------------------------------------------------------------------- 6 courtyard
-@house(6, "Court of the Jacaranda", "Courtyard house")
+@house(6, "The Sycamore Court Residence", "Urban courtyard residence")
 def h06(B):
     M["lawn_ground"] = lawn_mat()
     S, W, F, G, I, R = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior"), B.mb("roof")
@@ -2136,17 +2968,36 @@ def h06(B):
 
 
 # ---------------------------------------------------------------------------------------------- 7 cantilever
-@house(7, "Long Span House", "Cantilevered residence")
+@house(7, "The Monolith Residence", "Cantilevered hillside residence (charred timber over glass)")
 def h07(B):
-    M["lawn_ground"] = lawn_mat()
-    zf = lambda x, y: 0.05 * y + 0.25 * fbm(x, y, 30, 2, 7) * np.clip((np.abs(x) + np.abs(y)) / 30 - 0.5, 0, 1)
+    """Trousdale Estates. A charred-timber box cantilevers over a glass pavilion on a hillside pad; past the pad's
+    edge the land falls away to the basin, with far ridges in the haze (v2: the lawn of v1 replaced by a dry garden
+    of gravel, agave and olives, and the view)."""
+    M["garden_dg"] = M.ground("garden_dg", [("gravelly_sand", 2.5, (1.0, 0.95, 0.86)), ("gravel_floor", 2.0, (0.95, 0.93, 0.9))],
+                              0.12, 0.45, 0.6)
+    M["hill_scrub"] = M.ground("hill_scrub", [("dry_decay_leaves", 3.0, (0.62, 0.58, 0.5)), ("forest_ground_04", 3.0, (0.7, 0.66, 0.56))],
+                               0.08, 0.4, 0.6, haze=((0.7, 0.75, 0.8), 150, 1500, 0.6), sky_haze=True)
+    M["city"] = M.city("city", d0=300.0, d1=30000.0, hmax=0.82)
+    M["far_ridge"] = M.mountain("far_ridge", (0.05, 0.05, 0.04), (0.12, 0.11, 0.09), (0.05, 0.06, 0.035), d0=1500.0,
+                                d1=45000.0, hmax=0.85)
+    edge = lambda x, y: np.maximum(y - 15.0, -24.0 - x)
+    zf = lambda x, y: 0.12 * (vfbm(x, y, 20, 3, 77) - 0.5)
+
     def site(x, y):
         z = zf(x, y)
+        d = edge(x, y)
+        z = np.where(d > 0, z - 160.0 * (1 - np.exp(-d / 55.0)) - 6.0 * (vfbm(x, y, 40, 4, 78) - 0.5) * np.clip(d / 20, 0, 1), z)
         pad = (x > -13) & (x < 23) & (y > -11) & (y < 7)
         z = np.where(pad, np.minimum(z, -0.05), z)
         basin = (x > 9.0) & (x < 21.5) & (y > -9.5) & (y < -1.0)
         return np.where(basin, -1.8, z)
-    heightfield(B, "terrain", site, -150, 150, -120, 200, 0.8, "lawn_ground")
+    heightfield(B, "terrain", site, -260, 140, -120, 300, 0.8, "garden_dg")
+    B.mb("basin", bevel=0.0).box(-40000, 40000, -40000, 40000, -162.0, -160.0, "city")
+    M["canyon_hills"] = M.mountain("canyon_hills", (0.045, 0.045, 0.032), (0.1, 0.095, 0.07), (0.04, 0.05, 0.026),
+                                   d0=300.0, d1=14000.0, hmax=0.7)
+    mountain_range(B, "canyon_hills", -14000, 14000, 350, 7000, 300, 2600, 1100, seed=93, base=-165.0, front=500,
+                   key="canyon_hills", nx=1400, ny=420)
+    mountain_range(B, "far_ridge", -45000, 25000, 16000, 42000, 650, 26000, 4500, seed=91, base=-160.0, key="far_ridge")
     S, W, F, G, T = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("timber")
     # ground pavilion 16 x 10 m, fully glazed; a concrete core and a blade wall carry the box above
     S.box(-8.4, 8.4, -5.4, 5.4, -0.4, 0.05, "concrete")
@@ -2192,142 +3043,153 @@ def h07(B):
     B.place("lounge", (-4.4, -8.3), 0.04, math.radians(170))
     B.place("planter", (-10.5, -9.5), 0.04, 0.0)
     cam = (27.0, -26.0, 1.65)
-    keep = lambda x, y: ~((x > -13) & (x < 23) & (y > -11) & (y < 7))
-    B.grass("lawn", "lawn", keep, zf, (-40, 60, -60, 30), 220.0, cam=cam, maxdist=24)
+    keep = lambda x, y: ~((x > -13) & (x < 23) & (y > -11) & (y < 7)) & (edge(x, y) < -1.0)
     if not ARGS.noveg:
         rng = B.rng
-        pts = np.c_[ring_points(rng, 5, 10, 22, 70, 60, math.radians(20), math.radians(175)), np.zeros(60)]
-        pts[:, 2] = zf(pts[:, 0], pts[:, 1])
-        treeline(B, ["island_tree_01", "island_tree_02", "island_tree_03", "jacaranda_tree"], pts, (8, 15))
-        treeline(B, ["island_tree_02"], [(-18.0, -6.0, zf(np.array(-18.0), np.array(-6.0)))], (6, 7))
+        # olives along the edge of the pad and in the garden; drought-tolerant beds of agave, low shrubs, grasses
+        ol = [(-20.0, -4.0), (-21.0, 6.0), (-16.0, 12.5), (-6.0, 13.0), (5.0, 13.2), (27.0, 11.0), (-18.0, -16.0)]
+        treeline(B, ["island_tree_01", "island_tree_02"], [(x, y, 0.0) for x, y in ol], (5.5, 7.5))
+        beds = lambda x, y: keep(x, y) & (vfbm(x, y, 7, 2, 79) > 0.52) & (np.hypot(x - cam[0], y - cam[1]) > 5)
+        pts = scatter_pts(rng, (-24, 40, -40, 15), 2600, beds, zf)
+        B.plants("beds_low", ["shrub_04", "searsia_lucida"], pts[:900], height=0.6, scale=(0.6, 1.3))
+        B.plants("beds_grass", ["grass_medium_02"], pts[900:1700], height=0.6, scale=(0.6, 1.3))
+        B.flora_scatter("beds_agave", "agave", pts[1700:1820], scale=(0.8, 1.4))
         pts = np.array([(x, -11.2, 0.0) for x in np.arange(-12, 22, 0.7)])
         B.plants("hedge", ["shrub_02"], pts, height=0.7, scale=(0.8, 1.0))
+        hs = thin_points(rng, scatter_pts(rng, (-260, 140, -120, 300), 14000, lambda x, y: edge(x, y) > 2.0, site), cam, 90, 0.9)
+        B.plants("hill_scrub", ["searsia_lucida", "shrub_02", "searsia_burchellii"], hs, height=2.0, scale=(0.6, 1.5))
+        tr = scatter_pts(rng, (-260, 140, -120, 300), 160, lambda x, y: edge(x, y) > 6.0, site)
+        treeline(B, ["island_tree_01", "island_tree_02", "island_tree_03"], tr, (6, 11))
     B.finish()
     sky("kloofendal_48d_partly_cloudy_puresky", 200.0, 1.0)
     camera(cam, (3.0, 1.0), focal=35.0, shift=(0.0, 0.12))
     return dict(exposure=0.0)
 
 
-# ---------------------------------------------------------------------------------------------- 8 earth-sheltered
-@house(8, "Hill House", "House integrated into the landscape (earth-sheltered, green roof)")
+# ---------------------------------------------------------------------------------------------- 8 desert (Coachella Valley)
+@house(8, "The Solstice Residence", "Desert courtyard residence (stone walls under a single roof plane)")
 def h08(B):
-    R, C = 32.0, (0.0, 32.0)
-    HW = 15.0                       # half-width of the facade arc
-    ROOF = 4.35
+    """La Quinta, Coachella Valley. One great roof plane, 44 x 30 m, hovers on a clerestory band over long walls
+    of warm rubble sandstone; a court is cut out of its middle. The walls slide out from under the roof into the
+    desert as garden walls. A narrow pool runs due west from the living room toward the setting sun, the axis of
+    the composition. The mountains rise close behind."""
+    B.int_power = 2.2
+    desert_mats(haze=(0.85, 0.72, 0.68), rock_tint=(1.05, 0.86, 0.72))
+    G0 = (-190, 160, -170, 170)
 
-    def fy(x):
-        return C[1] - np.sqrt(np.maximum(R * R - x * x, 0))
-
-    def surface(x, y):
-        """The visible ground: court and meadow in front, the planted roof and the hill behind."""
-        r = np.hypot(x - C[0], y - C[1])
-        t = R - r                                   # > 0 behind the facade
-        front = 0.045 * np.minimum(y, 0) + 0.02 * np.maximum(y, 0)
-        cw = np.clip((t + 11.0) / 2.5, 0, 1) * np.clip((HW + 2.5 - np.abs(x)) / 2.5, 0, 1) * (t < 0.5)
-        front = front + (np.maximum(front, -0.02) - front) * cw
-        roof = ROOF + 0.12 + 0.13 * np.maximum(t, 0) + 0.6 * fbm(x, y, 25, 3, 8) * np.clip(t / 12, 0, 1)
-        w = np.where(t >= 0, 1.0, np.where(np.abs(x) > HW + 0.2, np.clip(1 + t / 10.0, 0, 1), 0.0))
-        w = w * w * (3 - 2 * w)
-        z = front + (roof - front) * w
-        z += 0.4 * fbm(x, y, 18, 2, 3) * np.clip((np.abs(x) - 20) / 10, 0, 1)
+    def nat(x, y):
+        z = 0.014 * x + 0.6 * (vfbm(x, y, 35, 4, 41) - 0.5) + 0.25 * (vfbm(x, y, 7, 3, 3) - 0.5)
         return z
 
-    def zf(x, y):
-        """Terrain mesh: as the surface, but dug out under the house (the roof meadow is its own mesh)."""
-        t = R - np.hypot(x - C[0], y - C[1])
-        inside = (np.abs(x) < HW + 0.25) & (t > -0.3) & (t < 10.0)
-        return np.where(inside, -0.5, surface(x, y))
-    M["meadow_ground"] = meadow_mat()
-    heightfield(B, "terrain", zf, -110, 110, -90, 150, 0.4, "meadow_ground")
-    # the planted roof: soil from just behind the fascia back to where the hill takes over
-    xr = np.linspace(-HW - 0.35, HW + 0.35, 120)
-    sr = np.linspace(0.0, 1.0, 40)
-    Xr = np.repeat(xr[None], len(sr), 0)
-    Yr = fy(np.minimum(np.abs(Xr), HW))[None, :][0] + 0.1 + sr[:, None] * 10.8
-    Zr = surface(Xr, Yr) + 0.02
-    B.mb("roof_meadow", bevel=0.0).grid(Xr, Yr, Zr, "meadow_ground")
+    def site(x, y):
+        z = nat(x, y)
+        pad = (x > -58) & (x < 32) & (y > -36) & (y < 30)
+        w = np.clip(np.minimum.reduce([x + 64, 36 - x, y + 40, 34 - y]) / 6.0, 0, 1)
+        return np.where(pad, 0.0, z * (1 - w))
+    zf = edge_fade(site, *G0, 40.0)
+    heightfield(B, "terrain", zf, *G0, 0.7, "desert_floor")
+    far_plain(B, "valley_floor", hole=(G0[0] + 1, G0[1] - 1, G0[2] + 1, G0[3] - 1))
+    mountain_range(B, "far_rock", -14000, 14000, 900, 9000, 1250, 3600, 1300, seed=21, base=-0.6, front=1100, east=True,
+                   nx=2000, ny=600)
+    mountain_range(B, "far_rock", -40000, 40000, 9000, 40000, 1700, 18000, 4000, seed=23, base=-0.6, key="mountains2")
+
     S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
-    angs = np.linspace(-math.asin(HW / R), math.asin(HW / R), 41)
-    ring = lambda rr: np.c_[C[0] + rr * np.sin(angs), C[1] - rr * np.cos(angs)]
-    # roof: a curved concrete slab with a deep overhang and a crisp fascia; the soil sits behind the fascia
-    a_out, a_in = ring(R + 1.5), ring(R - 1.0)
-    for i in range(len(angs) - 1):
-        quad = np.array([a_out[i], a_out[i + 1], a_in[i + 1], a_in[i]])
-        S.prism(quad, 3.65, ROOF + 0.05, "concrete")
-    B.mb("soffit").loft([np.c_[a_out, np.full(len(angs), 3.64)], np.c_[ring(R - 0.2), np.full(len(angs), 3.64)]],
-                        "soffit", closed=False, smooth=False)
-    # glazing between concrete fins
-    g = ring(R - 0.2)
-    for i in range(len(angs) - 1):
-        a, b = g[i], g[i + 1]
-        G.quad([(a[0], a[1], 0.1), (b[0], b[1], 0.1), (b[0], b[1], 3.64), (a[0], a[1], 3.64)], "glass")
-    for i in range(0, len(angs), 4):
-        t = g[min(i + 1, len(g) - 1)] - g[max(i - 1, 0)]
-        n = np.array([t[1], -t[0]]) / np.hypot(*t)
-        c = g[i] - n * 0.2
-        W.obox((c[0], c[1], 1.87), (0.3, 0.9, 3.55), math.atan2(t[1], t[0]), "concrete")
-    for zz in (0.1, 3.58):
-        for i in range(len(angs) - 1):
-            a, b = g[i], g[i + 1]
-            t = b - a
-            F.obox(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, zz + 0.03), (float(np.hypot(*t)) + 0.01, 0.12, 0.06),
-                   math.atan2(t[1], t[0]), "steel_dark")
-    for i in range(0, len(angs) - 1, 2):
-        a = g[i]
-        t = g[i + 1] - g[i]
-        F.obox((a[0], a[1], 1.87), (0.05, 0.1, 3.5), math.atan2(t[1], t[0]), "steel_dark")
-    # floor, interior back wall (concrete), rooms along the arc
-    S.prism(np.r_[ring(R + 0.0), ring(R - 9.0)[::-1]], -0.3, 0.1, "concrete")
-    I.loft([np.c_[ring(R - 9.0), np.full(len(angs), 0.1)], np.c_[ring(R - 9.0), np.full(len(angs), 3.64)]],
-           "int_walnut", closed=False, smooth=False)
-    I.prism(np.r_[ring(R - 0.25), ring(R - 9.0)[::-1]], 3.6, 3.64, "int_ceiling")
-    for k, (a0, kind) in enumerate([(-0.42, "bedroom"), (-0.18, "living"), (0.07, "kitchen"), (0.27, "living")]):
-        p0 = (C[0] + (R - 0.35) * math.sin(a0), C[1] - (R - 0.35) * math.cos(a0))
-        furnish(B, Frame2(p0, a0), 7.0, 6.5, 0.1, 3.5, kind, B.rng, back=None, ceiling=False, lights=True)
-    for a0 in np.linspace(-0.4, 0.4, 7):
-        p = (C[0] + (R - 4.5) * math.sin(a0), C[1] - (R - 4.5) * math.cos(a0))
-        I.box(p[0] - 0.07, p[0] + 0.07, p[1] - 0.07, p[1] + 0.07, 3.59, 3.6, "downlight")
-    # wing walls: battered concrete retaining walls holding the berms at both ends of the facade
-    for sgn in (-1, 1):
-        x = sgn * (HW + 0.35)
-        y1 = float(fy(np.array(HW))) + 0.5
-        y0 = y1 - 10.0
-        v = [(x - 0.2, y0, -0.4), (x + 0.2, y0, -0.4), (x + 0.2, y1, -0.4), (x - 0.2, y1, -0.4),
-             (x - 0.2, y0, 0.25), (x + 0.2, y0, 0.25), (x + 0.2, y1, ROOF + 0.1), (x - 0.2, y1, ROOF + 0.1)]
-        W.add(v, BOX_F, "concrete_board")
-    # court: gravel with stepping slabs, a low concrete bench, a light well rising from the roof meadow
-    P = B.mb("paving", bevel=0.0)
-    court = np.r_[ring(R + 9.0), ring(R + 1.6)[::-1]]
-    P.prism(court, -0.3, 0.0, "gravel")
-    for k in range(8):
-        a0 = -0.05 + 0.0 * k
-        r0 = R + 2.0 + k * 1.0
-        p = (C[0] + r0 * math.sin(a0), C[1] - r0 * math.cos(a0))
-        P.obox((p[0], p[1], 0.02), (1.6, 0.6, 0.08), a0, "concrete")
-    S.prism(superellipse(7.0, 16.0, 1.3, 1.3, 2.0, 32), ROOF - 0.5, ROOF + 1.7, "concrete", smooth=True)
-    G.fill(np.c_[superellipse(7.0, 16.0, 1.15, 1.15, 2.0, 32), np.full(32, ROOF + 1.68)], "glass_dark")
-    cam = (10.0, -31.0, float(zf(np.array(10.0), np.array(-31.0))) + 3.2)
-    rr = lambda x, y: np.hypot(x - C[0], y - C[1])
-    keep = lambda x, y: ~((np.abs(x) < HW + 0.6) & (rr(x, y) < R + 9.2) & (rr(x, y) > R - 0.6))
-    B.grass("meadow", "meadow", keep, surface, (-60, 60, -50, 60), 40.0, cam=cam, maxdist=40)
+    z0, zw, zr = 0.2, 2.75, 3.45          # floor, top of the stone walls, underside of the roof (clerestory between)
+    plinth(B, -18.0, 18.0, -14.3, 14.3, z0, "concrete_warm", gap=0.25, depth=0.5, slab=0.2)
+    # stone walls: those under the roof stop at 2.75 m and the roof floats over a glass band; the rest run out
+    for (x0, x1, y0, y1, zt) in [(-34.0, -18.0, -15.0, -14.3, 1.1), (-18.0, 18.7, -15.0, -14.3, zw), (18.7, 34.0, -15.0, -14.3, 1.1),
+                                 (-18.7, -18.0, -32.0, -15.0, 1.1), (-18.7, -18.0, -15.0, -7.0, zw),
+                                 (-18.7, -18.0, 8.0, 15.0, zw), (-18.7, -18.0, 15.0, 28.0, 1.1),
+                                 (18.0, 18.7, -15.0, 15.0, zw), (-18.7, 18.7, 14.3, 15.0, zw),
+                                 (-6.7, -6.0, -14.3, -9.0, zw), (8.0, 8.7, -14.3, -9.0, zw)]:
+        W.box(x0, x1, y0, y1, -0.3, zt, "sandstone_rubble")
+        if zt < zw:
+            W.box(x0 - 0.02, x1 + 0.02, y0 - 0.02, y1 + 0.02, zt, zt + 0.06, "concrete_warm")
+    # clerestory glazing between the wall heads and the roof, all round
+    for (p0, p1) in [((-18.35, -14.65), (18.35, -14.65)), ((18.35, -14.65), (18.35, 14.65)),
+                     ((18.35, 14.65), (-18.35, 14.65)), ((-18.35, 14.65), (-18.35, 8.0)), ((-18.35, -7.0), (-18.35, -14.65))]:
+        glazing(F, G, p0, p1, zw, zr, panel=2.4, frame="bronze_dark", mull=(0.04, 0.08), sill=0.04, head=0.04)
+    # the west front: 15 m of sliding glass between the stone ends, the living room behind it
+    glazing(F, G, (-18.2, -7.0), (-18.2, 8.0), z0, zr, panel=3.0, slide=True, frame="bronze_dark", mull=(0.04, 0.1))
+    # court: glazed on four sides, a palo verde, a still basin, decomposed granite
+    cx0, cx1, cy0, cy1 = -6.0, 8.0, -6.0, 6.0
+    for (p0, p1) in [((cx0, cy0), (cx1, cy0)), ((cx1, cy0), (cx1, cy1)), ((cx1, cy1), (cx0, cy1)), ((cx0, cy1), (cx0, cy0))]:
+        glazing(F, G, p0, p1, z0, zr, panel=2.8, slide=True, frame="bronze_dark", mull=(0.04, 0.1))
+    Ct = B.mb("court", bevel=0.0)
+    Ct.box(cx0, cx1, cy0, cy1, -0.2, z0 - 0.02, "dg")
+    B.mb("pooltile", bevel=0.0).box(cx0 + 1.0, cx0 + 6.0, cy0 + 1.0, cy0 + 3.2, -0.5, -0.4, "int_dark")
+    B.mb("water", bevel=0.0).box(cx0 + 1.0, cx0 + 6.0, cy0 + 1.0, cy0 + 3.2, -0.4, z0 - 0.05, "pool")
+    # the roof: one plane with the court cut out; deep 6 m overhang west, 3 m south
+    rx0, rx1, ry0, ry1, rt = -24.0, 21.0, -18.0, 17.5, 0.6
+    core = lambda a0, a1, b0, b1: (max(a0, -18.4), min(a1, 18.4), max(b0, -14.7), min(b1, 14.7))
+    for (a0, a1, b0, b1) in [(rx0, rx1, ry0, cy0 - 0.6), (rx0, rx1, cy1 + 0.6, ry1), (rx0, cx0 - 0.6, cy0 - 0.6, cy1 + 0.6),
+                             (cx1 + 0.6, rx1, cy0 - 0.6, cy1 + 0.6)]:
+        roof_plane(B, a0, a1, b0, b1, zr, rt, mat="stucco_sand", fascia_mat="bronze_dark", soffit="soffit",
+                   fascia=0.32, core=core(a0, a1, b0, b1))
+    for (a0, a1, b0, b1) in [(cx0 - 0.6, cx1 + 0.6, cy0 - 0.6, cy0 - 0.57), (cx0 - 0.6, cx1 + 0.6, cy1 + 0.57, cy1 + 0.6),
+                             (cx0 - 0.6, cx0 - 0.57, cy0 - 0.6, cy1 + 0.6), (cx1 + 0.57, cx1 + 0.6, cy0 - 0.6, cy1 + 0.6)]:
+        F.box(a0, a1, b0, b1, zr + rt - 0.32, zr + rt + 0.02, "bronze_dark")
+    # interiors
+    I.box(-18.0, 18.0, -14.3, 14.3, z0, z0 + 0.02, "travertine")
+    furnish(B, Frame2((-18.0, 7.8), -math.pi / 2), 14.6, 11.5, z0 + 0.02, zr - z0 - 0.05, "living", B.rng, back=None,
+            ceiling=False)
+    furnish(B, Frame2((cx0, cy0 - 0.2), math.pi), 8.0, 8.0, z0 + 0.02, zr - z0 - 0.05, "kitchen", B.rng, back=None,
+            ceiling=False, lights=True)
+    for u in np.arange(-16.5, 17.0, 2.6):
+        for v in np.arange(-12.8, 13.5, 2.6):
+            if not (cx0 - 0.8 < u < cx1 + 0.8 and cy0 - 0.8 < v < cy1 + 0.8):
+                I.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, zr - 0.02, zr - 0.015, "downlight")
+    curtain(I, (-17.9, -6.8), (-17.9, -5.0), z0 + 0.03, zr - 0.05)
+    # the west terrace and the solstice pool running out into the desert
+    T = B.mb("terrace", bevel=0.0)
+    slab_around(T, (-30.0, -18.0, -14.0, 14.0), (-30.0, -20.0, -1.6, 1.6), z0 - 0.25, z0, "concrete_warm")
+    T.box(-29.7, -18.3, -13.7, 13.7, -0.6, z0 - 0.25, "int_dark")
+    pool(B.mb("pooltile", bevel=0.0), -52.0, -20.0, -1.6, 1.6, z0, 1.2, 0.35, "concrete_warm", water_drop=0.02,
+         wm=B.mb("water", bevel=0.0))
+    B.place("lounge", (-24.0, 4.5), z0, math.radians(260))
+    B.place("lounge", (-24.0, 6.2), z0, math.radians(275))
+    B.place("outdoor_set", (-23.0, -9.0), z0, 0.3)
+    cam = (-64.0, -3.4, 1.5)
     if not ARGS.noveg:
         rng = B.rng
-        pts = scatter_pts(rng, (-45, 45, -40, 50), 1400, keep, surface)
-        B.plants("flowers", ["flower_ursinia", "dandelion_01", "flower_gazania"], pts, height=0.3, scale=(0.6, 1.4))
-        pts = scatter_pts(rng, (-60, 60, -30, 70), 110, lambda x, y: keep(x, y) & ((np.abs(x) > 20) | (y > 14)), surface)
-        B.plants("bushes", ["shrub_02", "searsia_lucida"], pts, height=1.2, scale=(0.5, 1.4))
-        pts = scatter_pts(rng, (-80, 80, 20, 110), 26, lambda x, y: np.abs(x) > 18, surface)
-        treeline(B, ["island_tree_01", "island_tree_02", "island_tree_03"], pts, (7, 13))
-    M["far_ground"] = M.ground("far_ground", [("aerial_grass_rock", 30.0, (0.85, 0.9, 0.8))], haze=((0.62, 0.7, 0.8), 300, 2500, 0.6))
-    far_hills(B, 0, 0, 115, 2000, 160, "far_ground", seed=11, base=-3)
+        B.plants("court_tree", ["searsia_burchellii"], np.array([[3.8, 2.2, z0]]), height=5.5, scale=(1.0, 1.0))
+        cp = scatter_pts(rng, (cx0 + 0.4, cx1 - 0.4, cy0 + 0.4, cy1 - 0.4), 30,
+                         lambda x, y: ~((x < cx0 + 6.4) & (y < cy0 + 3.6)), None)
+        cp[:, 2] = z0 - 0.02
+        B.flora_scatter("court_agave", "agave", cp[:9])
+        B.flora_scatter("court_barrel", "barrel", cp[9:16], scale=(0.6, 0.9))
+        beds = lambda x, y: ((x > -34) & (x < -30.4) & (y > -14) & (y < 14) & (np.abs(y) > 2.4)) | \
+                            ((y < -15.4) & (y > -20) & (x > -17.6) & (x < 30))
+        pts = scatter_pts(rng, (-34, 30, -20, 14), 1500, beds, zf)
+        B.flora_scatter("garden_agave", "agave", pts[:50], scale=(0.8, 1.3))
+        B.flora_scatter("garden_barrel", "barrel", pts[50:80], scale=(0.6, 1.0))
+        B.flora_scatter("garden_ocotillo", "ocotillo", np.array([[-32.5, -11.0, 0.0], [-32.0, 9.0, 0.0], [24.0, -18.5, 0.0],
+                                                                  [-21.0, -26.0, 0.0]]))
+        B.plants("palo_verde", ["searsia_burchellii"], np.array([[-36.0, -24.0, 0.0], [-38.0, 19.0, 0.0], [-58.0, 16.0, 0.0]]),
+                 height=5.0, scale=(0.8, 1.1))
+        fg = scatter_pts(rng, (-80, -36, -30, 16), 1100, lambda x, y: (np.abs(y) > 2.6) & (np.hypot(x - cam[0], y - cam[1]) > 4),
+                         zf)
+        B.plants("fg_stones", ["namaqualand_rocks_01", "namaqualand_stones_01"], fg[:420], height=0.13, scale=(0.5, 1.6),
+                 sink=0.03)
+        B.plants("fg_creosote", ["searsia_lucida"], fg[460:540], height=1.3, scale=(0.6, 1.3))
+        B.plants("fg_low", ["othonna_cerarioides", "searsia_lucida"], fg[600:820], height=0.5, scale=(0.5, 1.3))
+        far_fg = fg[540:575][np.hypot(fg[540:575, 0] - cam[0], fg[540:575, 1] - cam[1]) > 14]
+        B.plants("fg_rocks", ["namaqualand_boulder_04", "namaqualand_boulder_05"], far_fg, height=0.4, scale=(0.4, 1.3),
+                 sink=0.1)
+        B.flora_scatter("fg_barrel", "barrel", fg[575:590][np.hypot(fg[575:590, 0] - cam[0], fg[575:590, 1] - cam[1]) > 16],
+                        scale=(0.5, 0.8))
+    house_zone = lambda x, y: ~((x > -34) & (x < 34) & (y > -36) & (y < 30))
+    pool_axis = lambda x, y: ~((np.abs(y) < 3.2) & (x < -18) & (x > -54))
+    desert_planting(B, zf, cam, lambda x, y: house_zone(x, y) & pool_axis(x, y), G0,
+                    joshua=0, yucca=0, creosote=1800, grass=1.2, barrel=90, ocotillo=110, agave=60, rocks=260)
     B.finish()
-    sky("sunflowers_puresky", 205.0, 1.0)
-    camera(cam, (0.0, 4.0), focal=35.0, shift=(0.0, 0.06))
-    return dict(exposure=0.0)
+    sky("qwantani_sunset_puresky", 252.0, 1.0)
+    camera(cam, (-14.0, -0.6), focal=35.0, shift=(0.0, 0.05))
+    return dict(exposure=0.3)
 
 
 # ---------------------------------------------------------------------------------------------- 9 forest
-@house(9, "House among the Firs", "Timber-and-concrete forest house")
+@house(9, "The Navarro Residence", "Forest residence (timber and concrete)")
 def h09(B):
     zf = lambda x, y: 0.09 * y + 0.7 * fbm(x, y, 22, 3, 5)
     def site(x, y):
@@ -2411,67 +3273,172 @@ def h09(B):
 
 
 # ---------------------------------------------------------------------------------------------- 10 desert
-@house(10, "Wall House in the Desert", "Desert house (rammed earth)")
+def desert_mats(prefix="", tint=(1.0, 1.0, 1.0), haze=(0.78, 0.74, 0.72), rock_tint=(1.0, 0.86, 0.72)):
+    """Desert floor (coarse granitic sand and gravel), the valley floor beyond, and far rock ranges."""
+    t = np.asarray(tint)
+    M[prefix + "desert_floor"] = M.ground(prefix + "desert_floor", [("gravelly_sand", 3.0, tuple(t * (1.06, 0.98, 0.88))),
+                                                                   ("sandy_gravel", 2.6, tuple(t * (0.98, 0.86, 0.7)))],
+                                          0.05, 0.4, 0.66)
+    M[prefix + "valley_floor"] = M.ground(prefix + "valley_floor", [("gravelly_sand", 30.0, tuple(t * (1.05, 0.96, 0.85)))],
+                                          haze=(haze, 200, 7000, 0.8), sky_haze=True)
+    rt = np.asarray(rock_tint)
+    M[prefix + "far_rock"] = M.mountain(prefix + "far_rock", tuple(rt * (0.06, 0.05, 0.042)), tuple(rt * (0.17, 0.14, 0.11)),
+                                        tuple(rt * (0.075, 0.075, 0.05)), haze=haze)
+
+
+def desert_planting(B, zf, cam, keep, area=(-170, 170, -140, 220), joshua=0, yucca=0, creosote=600, grass=6.0,
+                    barrel=0, ocotillo=0, agave=0, rocks=60, low=0, avoid_cam=6.0):
+    """Native Mojave / Colorado Desert ground cover. Creosote is represented by Poly Haven's dry Namaqualand shrubs
+    (wild rooibos, Searsia) as the nearest CC0 stand-ins; the succulents are the procedural models above."""
+    if ARGS.noveg:
+        return
+    rng = B.rng
+    k = lambda x, y: keep(x, y) & (np.hypot(x - cam[0], y - cam[1]) > avoid_cam)
+    if creosote:
+        pts = thin_points(rng, scatter_pts(rng, area, creosote, k, zf), cam, 45)
+        B.plants("creosote", ["searsia_lucida"], pts, height=1.3, scale=(0.5, 1.4))
+    if joshua:
+        pts = thin_points(rng, scatter_pts(rng, area, joshua, k, zf), cam, 80, 1.0)
+        B.flora_scatter("joshua_trees", "joshua", pts, scale=(0.7, 1.15), sink=0.05)
+    if yucca:
+        pts = thin_points(rng, scatter_pts(rng, area, yucca, k, zf), cam, 50)
+        B.flora_scatter("yuccas", "yucca", pts, scale=(0.7, 1.2), sink=0.05)
+    if barrel:
+        pts = thin_points(rng, scatter_pts(rng, area, barrel, k, zf), cam, 25)
+        B.flora_scatter("barrels", "barrel", pts, scale=(0.7, 1.3))
+    if ocotillo:
+        pts = thin_points(rng, scatter_pts(rng, area, ocotillo, k, zf), cam, 60, 1.0)
+        B.flora_scatter("ocotillos", "ocotillo", pts, scale=(0.8, 1.2))
+    if agave:
+        pts = thin_points(rng, scatter_pts(rng, area, agave, k, zf), cam, 25)
+        B.flora_scatter("agaves_wild", "agave_green", pts, scale=(0.7, 1.3))
+    if low:                  # blackbrush / burrobush: low rounded grey-green shrubs (Poly Haven stand-ins)
+        pts = thin_points(rng, scatter_pts(rng, area, low, k, zf), cam, 35)
+        B.plants("low_shrubs", ["othonna_cerarioides", "searsia_lucida"], pts, height=0.55, scale=(0.5, 1.4))
+    if rocks:                # kept out of the immediate foreground, where a single rock would dominate the frame
+        pts = thin_points(rng, scatter_pts(rng, area, rocks, lambda x, y: k(x, y) & (np.hypot(x - cam[0], y - cam[1]) > 14),
+                                           zf), cam, 40)
+        B.plants("rocks", ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_05"], pts,
+                 height=0.6, scale=(0.4, 1.8), sink=0.15)
+    B.grass("bunchgrass", "dry", lambda x, y: k(x, y) & (vfbm(x, y, 14, 3, 21) > 0.56), zf, area, grass, cam=cam,
+            maxdist=35)
+
+
+@house(10, "Casa del Silencio", "Desert residence (rammed earth, cantilevered roof planes)")
 def h10(B):
-    zf = lambda x, y: 0.35 * fbm(x, y, 25, 3, 13) + 0.002 * y
-    M["desert_ground"] = M.ground("desert_ground", [("dry_ground_rocks", 3.0, (1.08, 0.95, 0.82)), ("red_sand", 4.0, (1.1, 1.0, 0.9))], 0.08, 0.4, 0.65)
+    """Joshua Tree. Long rammed-earth walls run east-west with the contours and out into the desert; two thin
+    roof planes at different heights slide past one another over them, the upper one cantilevering 8 m west over
+    the terrace. A small study floats above the lower plane. Granite corestone outcrops close the view north."""
+    B.int_power = 1.6
+    desert_mats(haze=(0.8, 0.74, 0.7))
+    G0 = (-170, 170, -140, 230)
+
+    def nat(x, y):
+        z = 0.012 * y + 0.7 * (vfbm(x, y, 45, 4, 13) - 0.5) + 0.25 * (vfbm(x, y, 9, 3, 5) - 0.5)
+        z += 2.6 * np.exp(-(((x - 24) / 30) ** 2 + ((y - 46) / 24) ** 2))        # talus aprons of the outcrops
+        z += 2.0 * np.exp(-(((x - 52) / 24) ** 2 + ((y - 14) / 20) ** 2))
+        z += 1.6 * np.exp(-(((x + 46) / 22) ** 2 + ((y - 52) / 16) ** 2))
+        return z
+
     def site(x, y):
-        z = zf(x, y)
-        pad = (x > -18) & (x < 18) & (y > -16) & (y < 10)
-        z = np.where(pad, np.minimum(z, -0.05), z)
-        basin = (x > -12.5) & (x < 8.5) & (y > -13.1) & (y < -9.1)
-        return np.where(basin, -1.8, z)
-    heightfield(B, "terrain", site, -150, 150, -120, 220, 0.8, "desert_ground")
+        z = nat(x, y)
+        pad = (x > -26) & (x < 30) & (y > -16) & (y < 10)
+        w = np.clip(np.minimum.reduce([x + 30, 34 - x, y + 20, 14 - y]) / 4.0, 0, 1)
+        return np.where(pad, 0.0, z * (1 - w) + 0.0 * w)
+    zf = edge_fade(site, *G0, 40.0)
+    heightfield(B, "terrain", zf, *G0, 0.8, "desert_floor")
+    far_plain(B, "valley_floor", hole=(G0[0] + 1, G0[1] - 1, G0[2] + 1, G0[3] - 1))
+    mountain_range(B, "far_rock", -26000, 26000, 5000, 14000, 1300, 8500, 2000, seed=4, base=-0.6, front=5500)
+    mountain_range(B, "far_rock", -40000, 40000, 16000, 34000, 2600, 24000, 4500, seed=9, base=-0.6, key="mountains2")
+
     S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
-    S.box(-16.0, 16.0, -6.0, 8.0, -0.4, 0.1, "concrete")
-    # parallel rammed-earth walls (0.6 m), some running out into the landscape as garden walls
-    walls = [(-16.0, -12.0, 9.0, 3.9), (-7.5, -6.0, 8.0, 3.9), (0.5, -9.5, 8.0, 3.9), (8.5, -6.0, 8.0, 3.9),
-             (16.0, -14.0, 9.0, 3.9)]
-    for x, y0, y1, h in walls:
-        W.box(x - 0.3, x + 0.3, y0, y1, -0.3, h, "rammed")
-    W.box(-16.0, 16.0, 7.4, 8.0, -0.3, 3.9, "rammed")
-    # thin roof plates with deep south overhangs and a dark steel fascia
-    for (x0, x1, yo, h) in [(-16.3, -7.2, -6.0, 3.6), (-7.2, 0.8, -8.0, 4.4), (0.8, 8.8, -6.0, 3.6), (8.8, 16.3, -4.5, 3.6)]:
-        S.box(x0, x1, yo, 8.0, h, h + 0.32, "plaster_warm")
-        F.box(x0, x1, yo - 0.05, yo, h - 0.02, h + 0.34, "steel_dark")
-        B.mb("soffit").box(x0 + 0.3, x1 - 0.3, yo + 0.05, 7.4, h - 0.02, h, "soffit")
-        glazing(F, G, (x0 + 0.6, -4.5), (x1 - 0.6, -4.5), 0.1, h, panel=2.2, slide=True)
-    furnish(B, Frame2((-6.7, -4.5), 0.0), 6.6, 11.5, 0.1, 4.25, "living", B.rng, back="int_walnut", ceiling=True)
-    furnish(B, Frame2((1.1, -4.5), 0.0), 6.8, 11.5, 0.1, 3.45, "kitchen", B.rng, back=None, ceiling=True)
-    furnish(B, Frame2((-15.4, -4.5), 0.0), 8.2, 11.5, 0.1, 3.45, "bedroom", B.rng, ceiling=True)
-    furnish(B, Frame2((9.1, -4.5), 0.0), 6.6, 11.5, 0.1, 3.45, "study", B.rng, ceiling=True, lights=False)
-    curtain(I, (-15.2, -4.3), (-13.0, -4.3), 0.12, 3.5)
-    # pool court: stone deck and a long lap pool aligned with the walls
-    P = B.mb("paving", bevel=0.0)
-    slab_around(P, (-16.0, 16.0, -14.0, -6.0), (-12.0, 8.0, -12.6, -9.6), -0.4, 0.08, "travertine")
-    pool(B.mb("pooltile", bevel=0.0), -12.0, 8.0, -12.6, -9.6, 0.08, 1.4, 0.0, "travertine", water_drop=0.06,
+    zf0, h1, h2 = 0.3, 3.3, 2.95                     # floor, living ceiling, wing ceiling
+    # the floor hovers 0.3 m over the desert on a recessed base; the terrace is the same plane, stepping down once
+    plinth(B, -15.4, 20.0, -4.9, 5.4, zf0)
+    T = B.mb("terrace", bevel=0.0)
+    slab_around(T, (-24.0, 6.0, -14.0, -4.9), (-22.0, 2.0, -12.8, -10.6), zf0 - 0.25, zf0, "concrete_warm")
+    T.box(-24.0, 6.0, -14.6, -14.0, -0.3, zf0 - 0.15, "concrete_warm")            # the one step
+    S.box(-23.7, 5.7, -13.7, -5.2, -0.6, zf0 - 0.25, "int_dark")
+    pool(B.mb("pooltile", bevel=0.0), -22.0, 2.0, -12.8, -10.6, zf0, 1.3, 0.0, "concrete_warm", water_drop=0.03,
          wm=B.mb("water", bevel=0.0))
-    B.place("lounge", (11.5, -10.8), 0.08, math.radians(210))
-    B.place("lounge", (13.2, -10.4), 0.08, math.radians(175))
-    cam = (-24.0, -27.0, 1.6)
-    keep = lambda x, y: ~((x > -19) & (x < 19) & (y > -17) & (y < 11))
-    B.grass("dry", "dry", keep, zf, (-60, 40, -70, 20), 3.0, cam=cam, maxdist=30)
+    # rammed-earth walls, 0.6 m, 3.3 m high where they carry roof, dropping to 1.1 m garden walls in the desert
+    for (x0, x1, y0, y1, zt) in [(-40.0, -22.0, 5.4, 6.0, 1.1), (-22.0, 24.0, 5.4, 6.0, h1), (24.0, 38.0, 5.4, 6.0, 1.1),
+                                 (-1.3, -0.7, -9.6, 5.4, h1),                         # cross wall, a fin past the glass
+                                 (-15.6, -15.0, -1.0, 5.4, h1),                       # west wall (glass corner south of it)
+                                 (19.4, 20.0, -3.6, 5.4, h2),                         # east end of the wing
+                                 (-40.0, -24.0, -8.6, -8.0, 0.9)]:                    # a low wall reaching west
+        W.box(x0, x1, y0, y1, -0.3, zt, "rammed")
+    # the wing's south wall: solid earth with two deep horizontal apertures and one full-height opening
+    wall_openings(W, 6.0, 19.4, -3.6, -3.0, -0.3, h2, [(7.0, 11.4, 1.05, 2.15), (13.2, 15.0, zf0, h2 - 0.25),
+                                                       (16.0, 18.6, 1.05, 2.15)], "rammed")
+    glazing(F, G, (7.0, -3.2), (11.4, -3.2), 1.05, 2.15, panel=2.2, frame="bronze_dark")
+    glazing(F, G, (13.2, -3.2), (15.0, -3.2), zf0, h2 - 0.25, panel=1.8, frame="bronze_dark")
+    glazing(F, G, (16.0, -3.2), (18.6, -3.2), 1.05, 2.15, panel=2.6, frame="bronze_dark")
+    # living pavilion: frameless glass corner to the south-west, sliding panels to the terrace
+    glazing(F, G, (-15.0, -4.5), (-1.3, -4.5), zf0, h1, panel=2.75, slide=True, frame="bronze_dark", mull=(0.04, 0.1))
+    glazing(F, G, (-15.0, -4.5), (-15.0, -1.0), zf0, h1, panel=3.5, frame="bronze_dark", mull=(0.04, 0.1))
+    glazing(F, G, (-0.7, -3.0), (6.0, -3.0), zf0, h2, panel=2.2, slide=True, frame="bronze_dark", mull=(0.04, 0.1))
+    # two roof planes at different heights sliding past each other (timber soffits run inside and out)
+    roof_plane(B, -23.0, 1.0, -10.4, 7.0, h1, 0.46, core=(-16.0, 0.6, -5.2, 6.6))
+    roof_plane(B, -3.0, 26.0, -6.6, 7.6, h2, 0.36, core=(-2.6, 20.6, -3.8, 7.2))
+    # the floating study: a rammed-earth box on a recessed base, glazed to the west, a ribbon window south
+    sx0, sx1, sy0, sy1, sz = 4.0, 15.0, -0.6, 6.0, h2 + 0.36
+    S.box(sx0 + 0.4, sx1 - 0.4, sy0 + 0.4, sy1 - 0.4, sz, sz + 0.2, "int_dark")
+    S.box(sx0, sx1, sy0, sy1, sz + 0.2, sz + 0.45, "concrete_warm")
+    W.box(sx0, sx1, sy1 - 0.45, sy1, sz + 0.45, sz + 3.1, "rammed")
+    W.box(sx1 - 0.45, sx1, sy0, sy1, sz + 0.45, sz + 3.1, "rammed")
+    wall_openings(W, sx0 + 0.45, sx1 - 0.45, sy0, sy0 + 0.45, sz + 0.45, sz + 3.1, [(sx0 + 1.6, sx1 - 1.2, sz + 1.25, sz + 2.35)], "rammed")
+    glazing(F, G, (sx0 + 1.6, sy0 + 0.25), (sx1 - 1.2, sy0 + 0.25), sz + 1.25, sz + 2.35, panel=2.4, frame="bronze_dark")
+    glazing(F, G, (sx0 + 0.1, sy0), (sx0 + 0.1, sy1 - 0.45), sz + 0.45, sz + 3.1, panel=2.2, frame="bronze_dark")
+    roof_plane(B, sx0 - 1.4, sx1 + 0.4, sy0 - 0.6, sy1 + 0.3, sz + 3.1, 0.32, core=(sx0, sx1, sy0, sy1))
+    I.box(sx0 + 0.3, sx1 - 0.5, sy0 + 0.5, sy1 - 0.5, sz + 0.45, sz + 0.47, "oak_floor")
+    furnish(B, Frame2((sx0 + 0.1, sy1 - 0.5), -math.pi / 2), 6.0, 8.0, sz + 0.47, 2.6, "study", B.rng, back=None,
+            ceiling=False)
+    # interiors (rammed earth exposed inside; the timber soffit continues as the ceiling)
+    for (u0, u1, v0, v1, z) in [(-15.0, -0.7, -4.5, 5.4, h1), (-0.7, 19.4, -3.0, 5.4, h2)]:
+        for u in np.arange(u0 + 1.5, u1 - 0.5, 2.4):
+            for v in np.arange(v0 + 1.6, v1 - 0.4, 2.5):
+                I.box(u - 0.05, u + 0.05, v - 0.05, v + 0.05, z - 0.02, z - 0.015, "downlight")
+    I.box(-15.0, 19.4, -4.5, 5.4, zf0, zf0 + 0.02, "concrete_light")
+    furnish(B, Frame2((-15.0, -4.4), 0.0), 13.7, 9.8, zf0 + 0.02, h1 - zf0 - 0.05, "living", B.rng, back=None,
+            ceiling=False)
+    furnish(B, Frame2((-0.7, -2.9), 0.0), 6.7, 8.3, zf0 + 0.02, h2 - zf0 - 0.05, "kitchen", B.rng, back=None,
+            ceiling=False)
+    furnish(B, Frame2((6.0, -3.0), 0.0), 13.4, 8.3, zf0 + 0.02, h2 - zf0 - 0.05, "bedroom", B.rng, back=None,
+            ceiling=False)
+    curtain(I, (-14.8, -4.3), (-13.2, -4.3), zf0 + 0.03, h1 - 0.05)
+    # terrace life: lounge chairs by the pool, an outdoor table under the cantilever
+    B.place("lounge", (3.6, -9.4), zf0, math.radians(200))
+    B.place("lounge", (4.9, -8.6), zf0, math.radians(185))
+    B.place("outdoor_set", (-19.0, -7.0), zf0, 0.15)
+    # garden beds against the terrace: agaves, barrel cactus, a yucca
+    cam = (-31.0, -34.0, 1.65)
     if not ARGS.noveg:
         rng = B.rng
-        treeline(B, ["quiver_tree_01", "quiver_tree_02"], [(-20.0, -16.0, 0.0), (20.5, -12.0, 0.0), (-24.0, 6.0, 0.0),
-                                                          (26.0, 4.0, 0.0), (6.0, 18.0, 0.0)], (3.5, 5.5))
-        pts = scatter_pts(rng, (-80, 80, -60, 120), 220, lambda x, y: keep(x, y) & (np.hypot(x + 27, y + 33) > 5), zf)
-        B.plants("shrubs", ["othonna_cerarioides", "searsia_lucida", "wild_rooibos_bush"], pts, height=1.0, scale=(0.5, 1.5))
-        pts = scatter_pts(rng, (-80, 80, -60, 120), 70, lambda x, y: keep(x, y) & (np.hypot(x + 27, y + 33) > 6), zf)
-        B.plants("boulders", ["namaqualand_boulder_02", "namaqualand_boulder_04", "namaqualand_boulder_05"], pts,
-                 height=1.2, scale=(0.4, 1.8), sink=0.25)
-        pts = scatter_pts(rng, (-40, 30, -50, 0), 260, keep, zf)
-        B.plants("flowers", ["flower_gazania", "cheiridopsis_succulent"], pts, height=0.2, scale=(0.6, 1.5))
-    M["far_rock"] = M.ground("far_rock", [("rocky_terrain_02", 40.0, (1.0, 0.82, 0.68))], haze=((0.8, 0.74, 0.7), 500, 3500, 0.7))
-    far_hills(B, 0, 0, 700, 3500, 300, "far_rock", seed=21, base=-5)
+        bed = scatter_pts(rng, (-24.0, 6.0, -17.5, -14.8), 26, None, zf)
+        B.flora_scatter("bed_agave", "agave", bed[:16])
+        B.flora_scatter("bed_barrel", "barrel", bed[16:], scale=(0.6, 0.9))
+        B.flora_scatter("yucca_wall", "yucca", np.array([[-25.2, -9.6, zf(np.array(-25.2), np.array(-9.6))],
+                                                          [21.5, -4.6, 0.0], [-17.0, 7.6, 0.0]]), scale=(0.9, 1.1))
+        jt = np.array([(-18.9, -27.0), (-26.5, -18.6), (40.0, -2.0), (-60.0, 10.0), (14.0, -24.0)])
+        B.flora_scatter("joshua_near", "joshua", np.c_[jt, zf(jt[:, 0], jt[:, 1])], scale=(0.95, 1.15))
+    # granite outcrops behind (the house's northern horizon) and scattered corestones
+    B.boulder_pile("outcrop", 52, 14, 20, zf, n=90, smin=2.0, smax=9.0, seed=3, squash=0.8)
+    B.boulder_pile("outcrop_n", 24, 46, 24, zf, n=90, smin=2.0, smax=10.0, seed=4, squash=0.7)
+    B.boulder_pile("outcrop_w", -46, 54, 14, zf, n=34, smin=1.5, smax=6.5, seed=5, squash=0.8)
+    B.boulder_pile("outcrop_far", 95, 120, 30, zf, n=40, smin=3.0, smax=11.0, seed=7, squash=0.6)
+    house_zone = lambda x, y: ~((x > -28) & (x < 32) & (y > -19) & (y < 12))
+    rocky = lambda x, y: (np.hypot((x - 24) / 26, (y - 46) / 19) > 1.0) & (np.hypot((x - 52) / 21, (y - 14) / 17) > 1.0) & (np.hypot((x + 46) / 15, (y - 54) / 12) > 1.0)
+    desert_planting(B, zf, cam, lambda x, y: house_zone(x, y) & rocky(x, y), G0, joshua=420, yucca=160, creosote=1400,
+                    grass=0.9, barrel=60, ocotillo=0, agave=40, rocks=160, low=5000)
     B.finish()
-    sky("syferfontein_18d_clear_puresky", 160.0, 1.0)
-    camera(cam, (2.0, 0.0), focal=35.0, shift=(0.0, 0.1))
-    return dict(exposure=0.1)
+    sky("syferfontein_6d_clear_puresky", 250.0, 1.0)
+    camera(cam, (1.0, -1.0), focal=37.0, shift=(0.0, 0.05))
+    return dict(exposure=0.2)
 
 
 # ---------------------------------------------------------------------------------------------- 11 lake
-@house(11, "Lake House", "Lake house")
+@house(11, "The Meridian Residence", "Lakeside residence")
 def h11(B):
     def zf(x, y):
         shore = 0.9 + 0.05 * y + 0.5 * fbm(x, y, 20, 3, 17)
@@ -2534,7 +3501,7 @@ def h11(B):
     return dict(exposure=0.15)
 
 
-# ---------------------------------------------------------------------------------------------- 12 terrace
+# ---------------------------------------------------------------------------------------------- 12 urban (Beverly Hills)
 def wall_openings(mb, x0, x1, y0, y1, z0, z1, holes, mat):
     """A wall slab (x0..x1, y0..y1 thick, z0..z1) with rectangular openings [(ox0, ox1, oz0, oz1), ...]."""
     xs = sorted({x0, x1, *[h[0] for h in holes], *[h[1] for h in holes]})
@@ -2547,77 +3514,150 @@ def wall_openings(mb, x0, x1, y0, y1, z0, z1, holes, mat):
             mb.box(xs[i], xs[i + 1], y0, y1, zs[j], zs[j + 1], mat)
 
 
-@house(12, "Four Brick Houses", "Terraced urban townhouses")
+def street_light(B, x, y, h=6.5, arm=1.2, face=1.0, energy=180.0):
+    """A slim modelled street light: square pole, short arm toward the road, a flat luminaire with a warm
+    (2700 K) downward spot."""
+    S = B.mb("streetlights", bevel=0.0)
+    S.box(x - 0.06, x + 0.06, y - 0.06, y + 0.06, 0.0, h, "steel_dark")
+    S.box(x - 0.04, x + 0.04, y, y + face * arm, h - 0.1, h - 0.02, "steel_dark")
+    yl = y + face * arm
+    S.box(x - 0.16, x + 0.16, yl - 0.32, yl + 0.32, h - 0.16, h - 0.04, "steel_dark")
+    S.box(x - 0.14, x + 0.14, yl - 0.3, yl + 0.3, h - 0.165, h - 0.155, "streetlamp")
+    lt = bpy.data.lights.new("streetlight", "SPOT")
+    lt.energy = energy
+    lt.color = (1.0, 0.72, 0.45)
+    lt.spot_size = math.radians(130)
+    lt.spot_blend = 0.6
+    lt.shadow_soft_size = 0.15
+    ob = bpy.data.objects.new("streetlight", lt)
+    ob.location = (x, yl, h - 0.2)
+    B.coll.objects.link(ob)
+
+
+@house(12, "The Cadence Townhouses", "Urban townhouses (terracotta screen, board-formed concrete)")
 def h12(B):
+    """Beverly Hills. Four townhouses behind one street front: a board-formed concrete plinth of garden walls and
+    entry courts, and above it two stories veiled by a screen of terracotta baguettes whose spacing tightens over
+    bedrooms and opens over living rooms, so each house's plan can be read in the rhythm of the street front.
+    Blade walls mark the party lines; loggias and roof gardens step back behind the screen."""
+    B.int_power = 2.4
+    M["streetlamp"] = Mats.emissive("streetlamp", (1.0, 0.75, 0.5), 70.0)
+    M["downlight"] = Mats.emissive("downlight", (1.0, 0.78, 0.55), 90.0)
+    M["lampshade"] = Mats.flat("lampshade", (0.9, 0.85, 0.75), rough=0.9, emit=(1.0, 0.75, 0.5), strength=14.0, transl=0.5)
     S, W, F, G, I = B.mb("structure"), B.mb("walls"), B.mb("frames"), B.mb("glass"), B.mb("interior")
+    Fn = B.mb("fins", bevel=0.0)
     P = B.mb("street", bevel=0.0)
-    P.box(-80, 80, -30, -9.0, -0.3, -0.15, "asphalt")
-    P.box(-80, 80, -9.0, -3.4, -0.3, 0.0, "paving")
-    P.box(-80, 80, -9.2, -9.0, -0.3, 0.0, "concrete")
-    P.box(-80, 80, -40, -30, -0.3, 0.0, "paving")
-    w, ff = 6.6, 3.2
-    for k in range(4):
-        x0 = -13.2 + k * w
+    # street, kerb, parkway, sidewalk
+    P.box(-90, 90, -40, -9.0, -0.3, -0.15, "asphalt")
+    P.box(-90, 90, -9.0, -8.75, -0.3, 0.0, "concrete_light")
+    P.box(-90, 90, -8.75, -6.6, -0.3, -0.05, "gravel")                       # parkway (DG and planting)
+    P.box(-90, 90, -6.6, -3.4, -0.3, 0.0, "paving")
+    P.box(-90, 90, -52, -40, -0.3, 0.0, "paving")
+    P.box(-90, 90, -40.25, -40.0, -0.3, 0.02, "concrete_light")
+    w, n_u = 7.2, 4
+    X0 = -w * n_u / 2
+    zg, z1, z2, zt = 0.45, 4.1, 7.5, 10.9           # ground floor, first, second, roof
+    # the plinth: board-formed concrete garden walls with entry gaps, entry courts behind
+    for k in range(n_u):
+        x0 = X0 + k * w
         x1 = x0 + w
-        st = 0.25 * (k % 2)                    # alternate houses step back a little
-        y0 = -st
-        z0 = 0.45
-        top = z0 + 3 * ff + 0.6 + 0.3 * (k % 2)
-        # brick facade: ground (door + window), first floor (one wide window), second floor (deep loggia)
-        holes = [(x0 + 0.7, x0 + 1.9, z0, z0 + 2.5), (x0 + 2.6, x1 - 0.7, z0 + 0.4, z0 + 2.7),
-                 (x0 + 0.9, x1 - 0.9, z0 + ff + 0.2, z0 + ff + 2.8), (x0 + 0.7, x1 - 0.7, z0 + 2 * ff, z0 + 2 * ff + 2.9)]
-        wall_openings(W, x0, x1, y0 - 0.45, y0, 0.0, top, holes, "brick")
-        W.box(x0 - 0.02, x0 + 0.22, y0 - 0.6, y0, 0.0, top, "brick")                 # party-wall pier
-        W.box(x0 - 0.05, x1 + 0.05, y0 - 0.55, y0 + 0.1, top, top + 0.08, "concrete_light")
-        for (ox0, ox1, oz0, oz1) in holes:
-            W.box(ox0 - 0.05, ox1 + 0.05, y0 - 0.55, y0 - 0.45, oz0 - 0.08, oz0, "concrete_light")   # sill
-        # windows recessed 0.3 behind the face
-        gy = y0 - 0.12
-        glazing(F, G, (x0 + 2.6, gy), (x1 - 0.7, gy), z0 + 0.4, z0 + 2.7, panel=1.6)
-        glazing(F, G, (x0 + 0.9, gy), (x1 - 0.9, gy), z0 + ff + 0.2, z0 + ff + 2.8, panel=1.6, transom=2.1)
-        W.box(x0 + 0.72, x0 + 1.88, gy - 0.05, gy, z0, z0 + 2.48, "int_walnut")                    # door
-        # loggia: glass 1.6 m behind, balustrade at the face
-        glazing(F, G, (x0 + 0.7, y0 + 1.6), (x1 - 0.7, y0 + 1.6), z0 + 2 * ff, z0 + 2 * ff + 2.9, panel=1.6, slide=True)
-        W.box(x0 + 0.7, x1 - 0.7, y0 - 0.45, y0 + 1.6, z0 + 2 * ff - 0.05, z0 + 2 * ff, "concrete_light")
-        balustrade(F, G, (x0 + 0.7, y0 - 0.25), (x1 - 0.7, y0 - 0.25), z0 + 2 * ff, 1.0)
-        S.box(x0, x1, y0, y0 + 12.0, z0 - 0.3, z0, "concrete")
-        S.box(x0, x1, y0, y0 + 12.0, z0 + ff - 0.3, z0 + ff, "concrete")
-        S.box(x0, x1, y0 + 1.6, y0 + 12.0, z0 + 2 * ff - 0.3, z0 + 2 * ff, "concrete")
-        S.box(x0, x1, y0, y0 + 12.0, z0 + 3 * ff - 0.3, z0 + 3 * ff, "concrete")
-        S.box(x0, x1, y0 + 10.0, y0 + 12.0, 0.0, top, "brick")
-        S.box(x0, x0 + 0.2, y0, y0 + 12.0, 0.0, top, "brick")
-        for j, (kind, zz, hh, yy) in enumerate([("kitchen", z0, ff - 0.3, gy), ("living", z0 + ff, ff - 0.3, gy),
-                                                 ("bedroom", z0 + 2 * ff, ff - 0.3, y0 + 1.6)]):
-            furnish(B, Frame2((x0 + 0.25, yy + 0.05), 0.0), w - 0.5, 7.0, zz, hh, kind, np.random.default_rng(k * 7 + j),
-                    back="int_wall", art=(j == 1), lights=(k + j) % 2 == 0)
-        # front garden: low brick wall, planting, steps
-        W.box(x0, x1, -3.4, -3.15, 0.0, 0.7, "brick")
-        W.box(x0 + 0.6, x0 + 2.0, -3.4, y0 - 0.45, 0.0, 0.15, "concrete_light")
-        W.box(x0 + 0.6, x0 + 2.0, -1.4, y0 - 0.45, 0.15, 0.3, "concrete_light")
-        B.mb("soil", bevel=0.0).box(x0 + 2.1, x1 - 0.1, -3.15, y0 - 0.45, 0.0, 0.25, "gravel")
-    # neighbours: plain rendered buildings either side
-    for (x0, x1, h, mat) in [(-30.0, -13.2, 12.5, "plaster_warm"), (13.2, 30.0, 11.0, "plaster")]:
-        holes = [(x, x + 1.4, z, z + 1.8) for x in np.arange(x0 + 1.2, x1 - 1.4, 2.6) for z in (1.0, 4.4, 7.8)]
+        mirror = k % 2 == 1
+        ex = (x1 - 2.3, x1 - 0.9) if mirror else (x0 + 0.9, x0 + 2.3)               # entry gap
+        for (a0, a1) in [(x0, ex[0]), (ex[1], x1)]:
+            if a1 - a0 > 0.05:
+                W.box(a0, a1, -3.4, -3.0, -0.3, 1.25, "concrete_board")
+        W.box(ex[0], ex[1], -3.4, -0.2, -0.3, zg - 0.15, "concrete_light")            # entry path
+        W.box(ex[0], ex[1], -1.4, -0.2, zg - 0.15, zg, "concrete_light")
+        B.mb("soil", bevel=0.0).box(min(x0 + 0.25, ex[1]) if mirror else ex[1], (ex[0] if mirror else x1 - 0.25),
+                                    -3.0, -0.4, -0.3, 0.55, "dg")
+        # ground floor: recessed full-height glass and a timber entry door
+        glazing(F, G, (x0 + 0.35, 0.0), (x1 - 0.35, 0.0), zg, z1 - 0.35, panel=1.8, frame="steel_dark", slide=True)
+        dx = ex[0] + 0.1
+        W.box(dx, dx + 1.2, -0.08, 0.0, zg, zg + 2.7, "int_walnut")
+        # floors and the screen: fins 60 x 240 mm, 0.55 m proud of the glass, spacing following the rooms
+        for zz in (z1, z2):
+            S.box(x0, x1, -0.7, 14.0, zz - 0.35, zz, "concrete_light")
+        S.box(x0, x1, -0.75, 14.0, zt, zt + 0.42, "concrete_light")
+        glazing(F, G, (x0 + 0.35, 0.0), (x1 - 0.35, 0.0), z1, z2 - 0.35, panel=1.8, frame="steel_dark")
+        glazing(F, G, (x0 + 0.35, 2.2), (x1 - 0.35, 2.2), z2, zt, panel=1.8, frame="steel_dark", slide=True)
+        # loggia on the second floor: glass 2.2 m back, planters behind the screen
+        S.box(x0 + 0.35, x1 - 0.35, 0.0, 2.2, z2 - 0.35, z2, "concrete_light")
+        B.mb("planters", bevel=0.0).box(x0 + 0.4, x1 - 0.4, -0.45, 0.05, z2, z2 + 0.55, "concrete_board")
+        # fin rhythm: tight over the bedroom side, open over the living side (mirrored house to house)
+        u, fins = 0.0, []
+        while u < w - 0.5:
+            t = u / w
+            t = 1 - t if mirror else t
+            fins.append(u)
+            u += 0.16 + 0.42 * (0.5 + 0.5 * math.tanh((t - 0.52) * 9.0))
+        for f in fins:
+            fx = x0 + 0.35 + f
+            if fx > x1 - 0.4:
+                break
+            Fn.box(fx, fx + 0.06, -0.75, -0.51, z1 - 0.35, zt, "terracotta", rnd=float(B.rng.random()))
+        S.box(x0, x1, -0.8, -0.45, zt, zt + 0.42, "concrete_light")             # screen head band
+        S.box(x0, x1, -0.8, -0.45, z1 - 0.62, z1 - 0.35, "concrete_light")      # screen base band
+        # blade walls on the party lines, full height, proud of the screen
+        W.box(x0 - 0.15, x0 + 0.15, -1.3, 14.0, -0.3, zt + 0.9, "concrete_board")
+        # interiors
+        rng_k = np.random.default_rng(31 + k)
+        furnish(B, Frame2((x0 + 0.4, 0.1), 0.0), w - 0.8, 8.5, zg, z1 - zg - 0.35, "kitchen" if k % 2 else "living", rng_k,
+                back="int_wall", art=True, ceiling=True)
+        furnish(B, Frame2((x0 + 0.4, 0.1), 0.0), w - 0.8, 8.5, z1, z2 - z1 - 0.35, "living" if k % 2 else "study", rng_k,
+                back="int_wall", art=True, ceiling=True)
+        furnish(B, Frame2((x0 + 0.4, 2.3), 0.0), w - 0.8, 7.0, z2, zt - z2, "bedroom", rng_k, back="int_wall",
+                ceiling=True, lights=(k != 2))
+        # roof garden: a pergola and an olive in a planter, set back from the street
+        S.box(x0 + 0.6, x1 - 0.6, 6.0, 6.12, zt + 3.0, zt + 3.12, "steel_dark")
+        for (px, py) in [(x0 + 0.7, 6.0), (x1 - 0.7, 6.0), (x0 + 0.7, 11.0), (x1 - 0.7, 11.0)]:
+            S.box(px - 0.05, px + 0.05, py - 0.05, py + 0.05, zt + 0.42, zt + 3.1, "steel_dark")
+        for j in range(9):
+            yy = 6.0 + j * 0.62
+            S.box(x0 + 0.6, x1 - 0.6, yy, yy + 0.05, zt + 3.0, zt + 3.16, "steel_dark")
+        B.mb("planters", bevel=0.0).box(x0 + 0.6, x0 + 2.0, 3.0, 4.4, zt + 0.42, zt + 1.1, "concrete_board")
+    W.box(X0 + n_u * w - 0.15, X0 + n_u * w + 0.15, -1.3, 14.0, -0.3, zt + 0.9, "concrete_board")
+    S.box(X0, -X0, 13.4, 14.0, zg, zt + 0.42, "concrete_board")
+    # neighbours: a 1950s stucco apartment block and a lower stucco building
+    for (x0, x1, h, mat, gl) in [(-34.0, X0 - 0.15, 13.2, "plaster_warm", (1.4, 1.7)), (-X0 + 0.15, 32.0, 7.6, "plaster", (2.2, 1.6))]:
+        holes = [(x, x + gl[0], z, z + gl[1]) for x in np.arange(x0 + 1.4, x1 - gl[0] - 0.6, gl[0] + 1.6)
+                 for z in np.arange(1.2, h - 2.2, 3.2)]
         wall_openings(W, x0, x1, -0.45, 0.0, 0.0, h, holes, mat)
-        for (ox0, ox1, oz0, oz1) in holes:
+        for i, (ox0, ox1, oz0, oz1) in enumerate(holes):
             G.quad([(ox0, -0.2, oz0), (ox1, -0.2, oz0), (ox1, -0.2, oz1), (ox0, -0.2, oz1)], "glass_dark")
-            I.box(ox0, ox1, 0.2, 0.3, oz0, oz1, "int_wall")
-        S.box(x0, x1, 0.0, 12.0, 0.0, h, mat)
-    cam = (15.0, -27.0, 1.6)
+            I.box(ox0, ox1, -0.12, -0.08, oz0, oz1, "lampshade" if (i * 7) % 5 == 0 else "int_dark")
+        S.box(x0, x1, 0.0, 14.0, 0.0, h, mat)
+        S.box(x0 - 0.05, x1 + 0.05, -0.6, 14.0, h, h + 0.25, "concrete_light")
+        W.box(x0, x1, -3.4, -3.15, -0.3, 0.6, "plaster")
+    # street lights and trees on the parkway
+    for x in (-24.0, 2.0, 28.0):
+        street_light(B, x, -8.1, face=-1.0, energy=320.0)
+    cam = (17.0, -27.5, 1.6)
     if not ARGS.noveg:
         rng = B.rng
-        treeline(B, ["tree_small_02"], [(-19.0, -7.8, 0.0), (19.8, -7.8, 0.0), (-32.0, -7.8, 0.0)], (6.5, 7.5))
+        treeline(B, ["jacaranda_tree"], [(-40.0, -7.7, 0.0), (-19.5, -7.7, 0.0), (16.5, -7.7, 0.0)], (8.5, 10.0))
         pts = []
-        for k in range(4):
-            x0 = -13.2 + k * w
-            for _ in range(10):
-                pts.append((rng.uniform(x0 + 2.3, x0 + w - 0.3), rng.uniform(-3.0, -1.0), 0.25))
-        B.plants("gardens", ["shrub_02", "fern_02", "shrub_03"], np.array(pts), height=0.7, scale=(0.6, 1.3))
-        B.place("planter", (-11.0, -6.0), 0.0, 0.0)
+        for k in range(n_u):
+            x0 = X0 + k * w
+            for _ in range(26):
+                pts.append((rng.uniform(x0 + 0.4, x0 + w - 0.4), rng.uniform(-2.9, -0.6), 0.55))
+        pts = np.array(pts)
+        B.plants("courts", ["fern_02", "shrub_02", "calathea_orbifolia_01"], pts, height=0.8, scale=(0.6, 1.3))
+        B.plants("court_trees", ["island_tree_01"], np.array([[X0 + 5.6, -1.6, 0.55], [X0 + 2 * w - 5.6, -1.6, 0.55],
+                                                             [X0 + 2 * w + 5.6, -1.6, 0.55], [X0 + 4 * w - 5.6, -1.6, 0.55]]),
+                 height=4.2, scale=(0.9, 1.1))
+        pk = np.array([(x, rng.uniform(-8.6, -6.8), -0.05) for x in np.arange(-60, 60, 0.45)])
+        B.plants("parkway", ["shrub_04", "grass_medium_02"], pk, height=0.45, scale=(0.6, 1.4))
+        lp = []
+        for k in range(n_u):
+            x0 = X0 + k * w
+            lp += [(x, rng.uniform(-0.4, -0.05), z2 + 0.55) for x in np.arange(x0 + 0.6, x0 + w - 0.5, 0.5)]
+        B.plants("loggia_planting", ["shrub_04", "fern_02"], np.array(lp), height=0.5, scale=(0.6, 1.3))
+        B.plants("roof_olives", ["island_tree_01"], np.array([[X0 + k * w + 1.3, 3.7, zt + 1.1] for k in range(n_u)]),
+                 height=2.6, scale=(0.9, 1.1))
     B.finish()
-    sky("kloofendal_48d_partly_cloudy_puresky", 210.0, 1.0)
-    camera(cam, (0.5, 0.0), focal=40.0, shift=(0.0, 0.14))
-    return dict(exposure=0.1)
+    sky("qwantani_dusk_2_puresky", 165.0, 1.0, tint=(0.8, 0.9, 1.2))
+    camera(cam, (-2.5, 3.0), focal=32.0, shift=(0.0, 0.22))
+    return dict(exposure=-0.6)
 
 
 # ================================================================================================ main
@@ -2627,6 +3667,7 @@ def render_house(n, out_dir):
     spec = HOUSES[n]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _img_cache = {}
+    HAZE_NODES.clear()
     M = Mats()
     B = Build(f"house_{n:02d}", seed=n)
     t0 = time.time()
@@ -2636,7 +3677,12 @@ def render_house(n, out_dir):
         return
     setup_render(opts.get("exposure", 0.0), opts.get("look", "AgX - Medium High Contrast"))
     t1 = time.time()
-    path = os.path.join(out_dir, f"house_{n:02d}.jpg")
+    path = os.path.join(out_dir, f"house_{n:02d}.{'png' if ARGS.png else 'jpg'}")
+    if ARGS.png:
+        st = bpy.context.scene.render.image_settings
+        st.file_format = "PNG"
+        st.color_depth = "16"
+        st.compression = 15
     bpy.context.scene.render.filepath = path
     if ARGS.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out_dir, f"house_{n:02d}.blend"))
@@ -2652,12 +3698,109 @@ def render_house(n, out_dir):
     print(f"[house {n:02d}] {spec['title']}: build {t1 - t0:.1f}s render {t2 - t1:.1f}s -> {path}")
 
 
+# Exhibition metadata (concepts.json is written from this with --manifest). Names, locations and areas are
+# provisional; every residence is a conceptual design study (not built, not commissioned).
+META = {
+    1: dict(location='Palm Springs, California', area_sf=6200, description=(
+        'On the alluvial fan below the San Jacinto Mountains, four walls of split-face ledgestone '
+        'pinwheel out from a central stone hearth and continue into the desert as low garden walls, '
+        'binding the house to the ground. Three thin white roof planes at different heights turn around '
+        'the hearth, each cantilevering as much as 26 feet beyond the glass to shade it from the high '
+        'desert sun while framing the mountains. The principal suite, a solid volume of sand-colored '
+        'stucco with deep-framed openings, floats on recessed stone piers above a shallow reflecting '
+        'court, and native desert planting on decomposed granite takes the place of any lawn.'
+    )),
+    2: dict(location='Montecito, California', area_sf=6400, description=(
+        'Three floor plates of concrete and glass step down the slope on walls of dry-laid stone, each '
+        'level drawing back from the one below so that every room gains a terrace, a horizon and a share '
+        'of the olive grove. A pool set into the lowest retaining wall completes the composition, and the'
+        " house becomes a refinement of the hill's old agricultural terraces rather than an object placed"
+        ' upon it.'
+    )),
+    3: dict(location='Bel Air, California', area_sf=7400, description=(
+        'Set into a chaparral ridge above the canyon, a board-formed concrete podium holds the slope, its'
+        ' walls continuing along the contours as retaining walls of stacked slate. Above it a long white '
+        'volume opens south to the view behind a deep balcony and overhanging roof, while six curved '
+        'scoops along its roof turn to the north and wash the rooms below with even, glare-free light. A '
+        'pool terrace extends the main floor west over the hillside, and native shrubs, yucca and olive '
+        'trees knit the terraces back into the landscape.'
+    )),
+    4: dict(location='Malibu, California', area_sf=4200, description=(
+        'Set into the crest of a grass-covered dune, a volume screened in vertical timber fins '
+        'cantilevers over a fully glazed living floor, filtering the coastal glare while framing wide '
+        'views across the water. Open timber treads descend through the beach grass to the shoreline, '
+        'turning the deck into a slow, ceremonial approach to the sea.'
+    )),
+    5: dict(location='Pacific Palisades, California', area_sf=3400, description=(
+        'A single shell of pale concrete rises, dips and lifts again like fabric caught by the wind, '
+        'sheltering a glazed salon at one end and curling down to the ground as its own support at the '
+        'other. It stands on the grassland at the top of a coastal bluff, where frameless glass and fine '
+        'columns keep the rooms open to sage scrub, iceplant and the Pacific beyond, and a long pool '
+        'traces the curve and mirrors its movement.'
+    )),
+    6: dict(location='Beverly Grove, California', area_sf=4600, description=(
+        'Organized around a single great tree, the house turns inward to a stone-paved courtyard and a '
+        'reflecting pool, securing complete privacy from the surrounding neighborhood while every room '
+        'opens to sky and canopy. Minimal steel frames, full-height glass, timber ceilings and walls of '
+        'rough-cut stone let dappled light and the seasons move freely through the plan.'
+    )),
+    7: dict(location='Trousdale Estates, California', area_sf=5200, description=(
+        'A dark volume clad in charred timber rests on a recessed glass pavilion, its weight carried on a '
+        'bold cantilever so that the upper floor appears to hover at the edge of its hillside pad. '
+        'Precisely framed openings carve views from the monolith toward the basin below, while the living '
+        'spaces open fully to a stone terrace, a lap pool and a dry garden of gravel, agave and gnarled '
+        'olive trees.'
+    )),
+    8: dict(location='La Quinta, California', area_sf=6900, description=(
+        'At the foot of the mountains above La Quinta, a single roof plane nearly 150 feet long hovers on '
+        'a band of clerestory glass over long walls of warm rubble sandstone, shading the house from the '
+        'Coachella Valley sun while daylight enters all around its edge. A courtyard cut from the middle of '
+        'the roof holds a desert tree, a still basin and succulents, and the stone walls slide out from '
+        'under the roof to enclose gardens of agave, ocotillo and barrel cactus. A narrow pool runs west '
+        'from the living room into the desert, holding the last light of the winter sun.'
+    )),
+    9: dict(location='Carmel Highlands, California', area_sf=2600, description=(
+        'Raised on a concrete plinth among tall pines, a single-pitched roof lifts toward the view, its '
+        'timber-clad solid end giving way to a corner of floor-to-ceiling glass and an elevated deck. The'
+        ' house touches the slope lightly, letting the forest floor and its grasses run beneath the '
+        'terrace and keeping the canopy present in every room.'
+    )),
+    10: dict(location='Joshua Tree, California', area_sf=4400, description=(
+        'Long walls of rammed earth, drawn from the color and strata of the desert itself, run with the '
+        'contours and out into the landscape, while two thin roof planes at different heights slide past '
+        'one another above them, the upper one cantilevering 26 feet over the terrace. A small study '
+        'floats above the lower roof on a recessed base, and a narrow pool runs the length of the main '
+        'terrace, holding the sky within a landscape of Joshua trees, yucca and granite boulder outcrops.'
+    )),
+    11: dict(location='Lake Arrowhead, California', area_sf=3200, description=(
+        'A single horizontal volume of glass beneath a dark, deep-eaved roof hovers on concrete piers at '
+        "the water's edge, and the lake completes the composition with its reflection. Behind the "
+        'transparent elevation a brick hearth wall anchors the open plan, and a timber dock extends the '
+        'line of the house out over the water.'
+    )),
+    12: dict(location='Beverly Hills, California', area_sf=11800, description=(
+        'Four townhouses share a single street front: a plinth of board-formed concrete garden walls and '
+        'planted entry courts, and above it two stories veiled by a screen of vertical terracotta '
+        'baguettes whose spacing tightens over bedrooms and opens over living rooms, so that each plan '
+        'can be read in the rhythm of the street. Blade walls mark the party lines, loggias and roof '
+        'gardens step back behind the screen, and at dusk the interiors glow through the terracotta, '
+        'giving each residence its own identity within a calm, unified presence.'
+    )),
+}
+
+
 NOTE = "Placeholder: an original render made for this site, to be replaced by the owner's work."
 
 
 def write_manifest(path):
-    items = [dict(id=f"house_{n:02d}", title=h["title"], type=h["type"], note=NOTE, src=f"concepts/house_{n:02d}.jpg",
-                  aspect=1.6, placeholder=True) for n, h in sorted(HOUSES.items())]
+    """concepts.json for the museum: one entry per house, in the order of the twelve frames."""
+    items = []
+    for n, h in sorted(HOUSES.items()):
+        m = META[n]
+        items.append(dict(id=f"house_{n:02d}", title=h["title"], location=m["location"], area_sf=m["area_sf"],
+                          area=f"{m['area_sf']:,} SF", type="Custom Residential", phase="Concept Design",
+                          status="Conceptual design study", description=m["description"], note=NOTE,
+                          src=f"concepts/house_{n:02d}.jpg", aspect=1.6, placeholder=True, provisional=True))
     with open(path, "w") as f:
         json.dump(items, f, indent=1, ensure_ascii=False)
         f.write("\n")
