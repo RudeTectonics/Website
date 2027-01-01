@@ -30,6 +30,9 @@ frame rates. No real device was available.
   Ink Rain trio 2.1 m tall, the long painting 3.8 x 2.85 m, the antechamber's four 1.3 m, the mezzanine's 2.2 and 1.8
   m. Cathedral on Oak stays at 1.83 m (6 ft) and the watercolour at 0.91 m (3 ft), the sizes the owner set in the
   previous brief.
+- The works now hang at about twice their listed sizes (36 x 36 in shown at 1.8 to 2.3 m). At the owner's decision
+  (2 January 2027) the labels keep the works' real dimensions: the hang's scale is a curatorial choice, the label is
+  the object's fact.
 
 ### The garden
 - The pond runs out past the canopy, 36.7 x 26.4 m, with thirty-six planters on a regular 6 x 6 grid (6.6 x 4.5 m):
