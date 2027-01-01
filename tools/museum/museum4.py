@@ -990,10 +990,6 @@ box("gal_ceiling_a", GX1 - T, GX0, SL[1], GY1, GH2, GH2 + 0.6, CONC)
 box("gal_ceiling_b", GX1 - T, GX0, GY0, SL[0], GH2, GH2 + 0.6, CONC)
 box("gal_slot_well", GX1 - T, GX0, SL[1], SL[1] + 0.15, GH2 + 0.6, GH2 + 1.8, CONC)
 # a reveal where the ceiling meets the glazing's head: the ceiling stops short, a dark line between
-# (2 January 2027) the double-height concrete wall's construction joints: a fine dark line at each pour, 3.6 m and
-# 7.2 m up (above the hang), the scale of the building's making
-for zj in (3.6, 7.2):
-    box(f"gal_wall_joint_{zj:.1f}", GX1, GX0, GY0, GY0 + 0.003, zj - 0.006, zj + 0.006, bpy.data.materials["shadow_gap"])
 box("gal_ceiling_reveal", GX1, GX0, GY1 - 0.09, GY1 - 0.05, GH2 - 0.04, GH2, bpy.data.materials["shadow_gap"])
 plane("glow_gal_slot", GX1, GX0, SL[0], SL[1], GH2 + 1.9, light_emitter("slot_glow", (1.0, 0.975, 0.94), 16.0))   # 30 December 2026: less sky, the low sun reads
 gap_strip("ggap_s", GX1, GX0, GY0, GY0 + g)
@@ -1036,24 +1032,31 @@ box("canopy_end", CX_A, xa, GY1, KY1, GH, GH + 0.55, CONC)
 for x in (-17.0, -28.5, -38.0, -49.0, -55.5):
     cyl(f"canopy_col_{x}", x, KY1 - 0.4, 0.0, GH, 0.16, CONC_LIGHT, 32)
 box("court_wall_w", GX1 - T + 2.0, GX1 + 2.0, GY1, KY1 + 4.0, 0, GH + 0.55, CONC)
+box("court_wall_w2", GX1 - T + 2.0, GX1 + 2.0, KY1 + 4.0, 37.0, 0, 3.1, CONC)       # (2 January 2027) out to the green wall
 # (1 January 2027, the owner's brief) the courtyard becomes a still garden: one long rectangular reflecting pond of dark
 # (Ando and Zumthor as a sensibility, not a model: water, concrete, olive trees, light; little else.)
+PLANTER_GLOW = light_emitter("planter_glow", (1.0, 0.8, 0.56), 1.6)            # (2 January 2027) shared by the 36 planters
+UPLIGHT_GLOW = light_emitter("olive_uplight_glow", (1.0, 0.8, 0.55), 0.6)
+GW_UP_GLOW = light_emitter("gw_up_glow", (1.0, 0.82, 0.56), 0.8)
 GARDEN_CONC = textured_stone("garden_concrete", "concrete_slab_wall", 2.2, value=1.32, sat=0.12, rough=(0.62, 0.9), bumpk=0.3)
-# (2 January 2027, the owner's reference image) the garden is now mostly water: one continuous reflecting pond from
-# the east wall to the west, olive trees in precise warm-white concrete planters rising out of it (a shadow gap at the
-# waterline, a concealed line of warm light around each base, uplights in the soil), a terrace along the glazing as the
-# visitors' route, a floating slab from the gallery's door to a platform in the water with a bench, and a continuous
-# green wall, 3.05 m (10 ft) high, closing the garden to the north, washed by a row of uplights.
+# (2 January 2027, second pass, the owner: the water reaches farther out; a 6 x 6 grid of planters in it, gravel at
+# each tree's foot, thin delicate olive trees uplit; the water blue with lights in it) The pond now runs from the terrace
+# along the glazing out past the canopy, 38 m by 26 m; thirty-six warm-white concrete planters stand in it on a regular
+# grid (6.6 m by 4.5 m), each with a shadow gap at the waterline, a concealed line of warm light at its base, gravel at
+# the trunk's foot and two uplights; an aisle of the grid carries a floating walkway from the gallery's door to a
+# platform in the middle of the water; a continuous green wall, 3.05 m (10 ft), closes the garden to the north and east.
 TERR = GY1 + 1.75                                  # the terrace along the glass: from the glazing to here
-POND = (-16.25, -55.4, TERR + 0.3, 16.15)          # water: x0 (east), x1 (west), y0, y1 (inside the coping)
+GRID_X = [-20.55 - 6.6 * k for k in range(6)]      # the planters' columns (the door's aisle falls between the 2nd and 3rd)
+GRID_Y = [10.6 + 4.5 * k for k in range(6)]        # their rows (the canopy's columns at y 17.0 fall between the 2nd and 3rd)
+PHB = 1.0                                          # a planter's half width
+POND = (GRID_X[0] + PHB + 0.85, GRID_X[-1] - PHB - 0.85, TERR + 0.3, GRID_Y[-1] + PHB + 0.9)
 COPE = 0.3
-GW_Y = (16.6, 16.9)                                # the green wall, in front of the canopy's columns
+GW_Y = (POND[3] + COPE + 0.35, POND[3] + COPE + 0.65)          # the green wall across the back
+GW_X = (GX0 - 0.6, GX0 - 0.3)                                  # and down the east side
 for nm, (a0, a1, b0, b1) in {"terrace": (GX1 + 2.0, GX0, GY1 + 0.06, POND[2] - COPE),
-                             "w": (GX1 + 2.0, POND[1] - COPE, POND[2] - COPE, GW_Y[0]), "e": (POND[0] + COPE, GX0, POND[2] - COPE, GW_Y[0]),
+                             "w": (GX1 + 2.0, POND[1] - COPE, POND[2] - COPE, GW_Y[0]), "e": (POND[0] + COPE, GW_X[0], POND[2] - COPE, GW_Y[0]),
                              "n": (POND[1] - COPE, POND[0] + COPE, POND[3] + COPE, GW_Y[0])}.items():
     box(f"court_paving_{nm}", a0, a1, b0, b1, -0.02, 0.03, GARDEN_CONC)
-box("court_paving_back", GX1 + 2.0, GX0, GW_Y[1], KY1, -0.02, 0.03, GARDEN_CONC)
-# the terrace's joints: a fine dark line every 3.5 m, aligned with the glazing's mullions
 JOINT = plain("paving_joint", (0.16, 0.155, 0.15), 0.9)
 for xj in [GX0 - 3.5 * k for k in range(1, 12) if GX0 - 3.5 * k > GX1 + 2.2]:
     box(f"court_joint_{round(xj, 1)}", xj - 0.008, xj + 0.008, GY1 + 0.06, POND[2] - COPE, 0.03, 0.033, JOINT)
@@ -1066,33 +1069,36 @@ for nm, (a0, a1, b0, b1) in {"s": (x1_, x0_, y0_, y0_ + 0.06), "n": (x1_, x0_, y
                              "e": (x0_ - 0.06, x0_, y0_, y1_), "w": (x1_, x1_ + 0.06, y0_, y1_)}.items():
     box(f"pond_wall_{nm}", a0, a1, b0, b1, -0.45, -0.05, DARK_STONE)
 plane("pond_water", x1_, x0_, y0_, y1_, -0.02, WATER, camera_visible=True).visible_shadow = True
-# the underwater light: a warm line under the coping along all four sides (it shines in The Dark)
 for nm, (a0, a1, b0, b1) in {"s": (x1_ + 0.3, x0_ - 0.3, y0_ + 0.05, y0_ + 0.09), "n": (x1_ + 0.3, x0_ - 0.3, y1_ - 0.09, y1_ - 0.05),
                              "e": (x0_ - 0.09, x0_ - 0.05, y0_ + 0.3, y1_ - 0.3), "w": (x1_ + 0.05, x1_ + 0.09, y0_ + 0.3, y1_ - 0.3)}.items():
     box(f"xl_pondline_{nm}", a0, a1, b0, b1, -0.16, -0.13, light_emitter(f"pond_glow_{nm}", (1.0, 0.78, 0.5), 0.15))
-# the floating slab from the door across the water to a platform, a shadow gap beneath each
-PLAT = (DOOR[0] - 1.1, DOOR[1] + 1.1, 11.3, 14.2)
+# the floating walkway up the door's aisle to a platform in the middle of the water, a shadow gap beneath each
+AISLE = (GRID_X[2] + PHB + 0.2, GRID_X[1] - PHB - 0.2)        # x, west to east
+PLAT = (AISLE[0], AISLE[1], 23.9, 27.9)
 SLABS = [("slab_cross", DOOR[0] + 0.05, DOOR[1] - 0.05, y0_ - COPE - 0.15, PLAT[2] + 0.1), ("slab_platform", PLAT[0], PLAT[1], PLAT[2], PLAT[3])]
 for nm, a0, a1, b0, b1 in SLABS:
     box(nm, a0, a1, b0, b1, -0.08, 0.12, GARDEN_CONC)
     box(nm + "_shadow", a0 + 0.12, a1 - 0.12, b0 + 0.12, b1 - 0.12, -0.3, -0.08, DARK_STONE)
-box("platform_bench", PLAT[0] + 0.5, PLAT[1] - 0.5, PLAT[3] - 0.85, PLAT[3] - 0.35, 0.3, 0.58, GARDEN_CONC)        # facing the water and the glass
-box("platform_bench_plinth", PLAT[0] + 0.75, PLAT[1] - 0.75, PLAT[3] - 0.78, PLAT[3] - 0.42, 0.12, 0.3, DARK_STONE)
-# six planters in the water, each a precise box of warm-white concrete standing 0.55 m out of it, a 30 mm shadow gap at
-# the waterline, a concealed line of warm light around the base, soil and two flush uplights at the trunk's foot
-TREE_Z = 0.5
-TRUNKS = [(-19.4, 13.9), (-24.6, 11.4), (-37.4, 13.6), (-42.6, 11.2), (-48.0, 14.0), (-52.8, 11.6)]
+box("platform_bench", PLAT[0] + 0.45, PLAT[0] + 0.95, PLAT[2] + 0.6, PLAT[3] - 0.6, 0.3, 0.58, GARDEN_CONC)        # along its west side
+box("platform_bench_plinth", PLAT[0] + 0.55, PLAT[0] + 0.85, PLAT[2] + 0.8, PLAT[3] - 0.8, 0.12, 0.3, DARK_STONE)
+# the thirty-six planters
+TREE_Z = 0.44
+TRUNKS = [(gx, gy) for gy in GRID_Y for gx in GRID_X]
+RIM = 0.1
 for i, (tx, ty) in enumerate(TRUNKS):
-    hb = 1.25
-    box(f"planter_{i}", tx - hb, tx + hb, ty - hb, ty + hb, 0.0, 0.55, GARDEN_CONC)
-    box(f"planter_{i}_gap", tx - hb + 0.03, tx + hb - 0.03, ty - hb + 0.03, ty + hb - 0.03, -0.42, 0.0, DARK_STONE)
-    box(f"planter_{i}_soil", tx - hb + 0.12, tx + hb - 0.12, ty - hb + 0.12, ty + hb - 0.12, 0.5, 0.52, GRAVEL)
-    for nm, (a0, a1, b0, b1) in {"s": (tx - hb, tx + hb, ty - hb - 0.04, ty - hb - 0.01), "n": (tx - hb, tx + hb, ty + hb + 0.01, ty + hb + 0.04),
-                                 "e": (tx + hb + 0.01, tx + hb + 0.04, ty - hb, ty + hb), "w": (tx - hb - 0.04, tx - hb - 0.01, ty - hb, ty + hb)}.items():
-        box(f"xl_planterline_{i}_{nm}", a0, a1, b0, b1, 0.0, 0.012, light_emitter(f"planter_glow_{i}_{nm}", (1.0, 0.8, 0.56), 1.6))
-    for j, (dx, dy) in enumerate(((0.5, -0.5), (-0.55, 0.45))):
-        cyl(f"olive_uplight_{i}_{j}", tx + dx, ty + dy, 0.52, 0.535, 0.07, light_emitter(f"uplight_{i}_{j}", (1.0, 0.8, 0.55), 0.6), 16)
-# the green wall: a continuous planted wall 3.05 m high, its leaves a fine mottled green; uplights along its foot
+    # a concrete planter, its rim standing 8 cm above a bed of gravel at the tree's foot
+    box(f"planter_{i}", tx - PHB, tx + PHB, ty - PHB, ty + PHB, 0.0, 0.42, GARDEN_CONC)
+    for nm, (a0, a1, b0, b1) in {"s": (tx - PHB, tx + PHB, ty - PHB, ty - PHB + RIM), "n": (tx - PHB, tx + PHB, ty + PHB - RIM, ty + PHB),
+                                 "e": (tx + PHB - RIM, tx + PHB, ty - PHB + RIM, ty + PHB - RIM), "w": (tx - PHB, tx - PHB + RIM, ty - PHB + RIM, ty + PHB - RIM)}.items():
+        box(f"planter_{i}_rim_{nm}", a0, a1, b0, b1, 0.42, 0.5, GARDEN_CONC)
+    box(f"planter_{i}_gap", tx - PHB + 0.03, tx + PHB - 0.03, ty - PHB + 0.03, ty + PHB - 0.03, -0.42, 0.0, DARK_STONE)
+    box(f"planter_{i}_gravel", tx - PHB + RIM, tx + PHB - RIM, ty - PHB + RIM, ty + PHB - RIM, 0.42, 0.455, GRAVEL)
+    for nm, (a0, a1, b0, b1) in {"s": (tx - PHB, tx + PHB, ty - PHB - 0.04, ty - PHB - 0.01), "n": (tx - PHB, tx + PHB, ty + PHB + 0.01, ty + PHB + 0.04),
+                                 "e": (tx + PHB + 0.01, tx + PHB + 0.04, ty - PHB, ty + PHB), "w": (tx - PHB - 0.04, tx - PHB - 0.01, ty - PHB, ty + PHB)}.items():
+        box(f"xl_planterline_{i}_{nm}", a0, a1, b0, b1, 0.0, 0.012, PLANTER_GLOW)
+    for j, (dx, dy) in enumerate(((0.42, -0.42), (-0.45, 0.38))):
+        cyl(f"olive_uplight_{i}_{j}", tx + dx, ty + dy, 0.455, 0.47, 0.05, UPLIGHT_GLOW, 12)
+# the green wall, across the back and down the east side
 def _green_wall_mat():
     m = bpy.data.materials.new("green_wall")
     m.use_nodes = True
@@ -1106,7 +1112,6 @@ def _green_wall_mat():
     ramp.color_ramp.elements[0].color = (0.010, 0.028, 0.010, 1.0)
     ramp.color_ramp.elements[1].color = (0.11, 0.2, 0.07, 1.0)
     ramp.color_ramp.elements.new(0.55).color = (0.045, 0.095, 0.032, 1.0)
-    # clumps half a metre across, leaves a few centimetres: the planted wall's two scales
     cl = nt.nodes.new("ShaderNodeTexNoise"); cl.inputs["Scale"].default_value = 1.6; cl.inputs["Detail"].default_value = 3.0
     mc = nt.nodes.new("ShaderNodeMath"); mc.operation = "MULTIPLY_ADD"; mc.inputs[1].default_value = 0.9; mc.inputs[2].default_value = 0.2
     nt.links.new(tc.outputs["Object"], nz.inputs["Vector"]); nt.links.new(tc.outputs["Object"], vo.inputs["Vector"]); nt.links.new(tc.outputs["Object"], cl.inputs["Vector"])
@@ -1119,12 +1124,17 @@ def _green_wall_mat():
     nt.links.new(vo.outputs["Distance"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 GREEN_WALL = _green_wall_mat()
-box("green_wall", GX1 + 2.0, GX0, GW_Y[0], GW_Y[1], 0.0, 3.05, GREEN_WALL)
-box("green_wall_cap", GX1 + 2.0, GX0, GW_Y[0] - 0.02, GW_Y[1] + 0.02, 3.05, 3.1, GARDEN_CONC)
-box("green_wall_base", GX1 + 2.0, GX0, GW_Y[0] - 0.05, GW_Y[1], 0.0, 0.12, GARDEN_CONC)
-GW_LIGHTS = [GX0 - 1.1 - 2.3 * k for k in range(40) if GX0 - 1.1 - 2.3 * k > GX1 + 2.6]
-for k, xg in enumerate(GW_LIGHTS):
-    cyl(f"gw_uplight_{k}", xg, GW_Y[0] - 0.22, 0.03, 0.045, 0.05, light_emitter(f"gw_up_{k}", (1.0, 0.82, 0.56), 0.8), 12)
+box("green_wall", GX1 + 2.0, GW_X[1], GW_Y[0], GW_Y[1], 0.0, 3.05, GREEN_WALL)
+box("green_wall_e", GW_X[0], GW_X[1], KY1, GW_Y[0], 0.0, 3.05, GREEN_WALL)
+box("green_wall_w", GX1 + 2.0, GX1 + 2.08, TERR, GW_Y[0], 0.0, 3.05, GREEN_WALL)          # a planted skin on the court's west wall
+box("green_wall_cap", GX1 + 2.0, GW_X[1], GW_Y[0] - 0.02, GW_Y[1] + 0.02, 3.05, 3.1, GARDEN_CONC)
+box("green_wall_e_cap", GW_X[0] - 0.02, GW_X[1] + 0.02, KY1, GW_Y[0], 3.05, 3.1, GARDEN_CONC)
+box("court_paving_back", GX1 + 2.0, GW_X[1], GW_Y[1], GW_Y[1] + 1.2, -0.02, 0.03, GARDEN_CONC)
+GW_LIGHTS = [(GX0 - 1.6 - 2.3 * k, GW_Y[0] - 0.22, 0) for k in range(40) if GX0 - 1.6 - 2.3 * k > GX1 + 2.6]
+GW_LIGHTS += [(GW_X[0] - 0.22, KY1 + 1.2 + 2.3 * k, 1) for k in range(20) if KY1 + 1.2 + 2.3 * k < GW_Y[0] - 0.6]
+GW_LIGHTS += [(GX1 + 2.3, TERR + 1.0 + 2.3 * k, 2) for k in range(20) if TERR + 1.0 + 2.3 * k < GW_Y[0] - 0.6]
+for k, (xg, yg, side) in enumerate(GW_LIGHTS):
+    cyl(f"gw_uplight_{k}", xg, yg, 0.03, 0.045, 0.05, GW_UP_GLOW, 12)
 
 # ---------------------------------------------------------------- the drum with its oculus
 DA = math.asin(2.45 / DR)                    # half-angle of the opening, seen from the drum's centre
@@ -1355,13 +1365,19 @@ for k, (seed, hh) in enumerate(((3, 6.0), (8, 6.8), (21, 5.4))):
     o_.hide_render = True
     o_.hide_viewport = True
     PROTOS[f"olive_{k}"] = o_
+# (2 January 2027) the garden's trees: thin, delicate young olives (one or two slender stems, an airy crown)
+for k, (seed, hh, st) in enumerate(((41, 4.8, 1), (57, 5.2, 2), (73, 4.5, 1))):
+    o_ = olive.make_olive(seed, f"proto_olive_thin_{k}", height=hh, leafiness=1.05, girth=0.4, stems=st, leaf=0.55, spread=0.72)
+    o_.hide_render = True
+    o_.hide_viewport = True
+    PROTOS[f"olive_thin_{k}"] = o_
 for i, (tx, ty) in enumerate(TRUNKS):
-    put(f"olive_{i % 3}", tx, ty, (6.2, 6.8, 5.8, 6.4, 6.0, 6.6)[i], (30, 200, 115, 75, 160, 250)[i], z=TREE_Z)
-for (x, y, h, a) in ((-20.0, 24.0, 6.5, 1), (-31.0, 28.0, 7.5, 0), (-42.0, 23.0, 5.8, 2), (-50.0, 30.0, 7.8, 1),
-                     (-61.0, 25.0, 6.6, 0), (-26.0, 38.0, 8.2, 1), (-38.0, 42.0, 7.2, 2), (-57.0, 44.0, 8.4, 0),
-                     (-15.0, 34.0, 6.0, 2), (-68.0, 34.0, 7.4, 1), (-46.0, 52.0, 8.6, 0), (-72.0, 22.0, 6.2, 2)):
+    put(f"olive_thin_{i % 3}", tx, ty, 4.4 + 0.9 * ((i * 7) % 5) / 4, (i * 53) % 360, z=TREE_Z)
+# (2 January 2027) the landscape's olives beyond the garden (those that stood where the pond now runs are gone)
+for (x, y, h, a) in ((-61.0, 25.0, 6.6, 0), (-26.0, 41.0, 8.2, 1), (-38.0, 43.0, 7.2, 2), (-57.0, 44.0, 8.4, 0),
+                     (-66.0, 46.0, 6.0, 2), (-68.0, 34.0, 7.4, 1), (-46.0, 52.0, 8.6, 0), (-72.0, 22.0, 6.2, 2)):
     put(f"olive_{a}", x, y, h)
-for (x, y, h) in ((-24.0, 20.5, 1.1), (-47.0, 20.0, 1.2), (-64.0, 19.5, 1.0)):
+for (x, y, h) in ((-64.0, 19.5, 1.0),):
     put(random.choice(["shrub_02", "shrub_03", "shrub_04"]), x, y, h)
 m = put("mountainside", -40.0, 140.0, 38.0, 0, z=-2.0)
 if m is not None:
@@ -1490,15 +1506,17 @@ def row(sizes, a0, a1):
 # Architecture: twenty slots on the long walls (L: landscape 4.6 x 1.95 m, P: portrait 1.75 x 3.9 m), the featured
 # slot (Javits) on the end wall, 2.7 x 7.03 m. Slot order runs from the entrance toward the end wall.
 L_, P_ = (4.6, 1.95), (1.75, 3.9)
-WEST = "LPLLLPLLPL"
-EAST = "LLLPLLPLLP"
+# (2 January 2027) the projects without an image (Tysons Galleria, St. Anthony, Foothill Recovery, Penn Street) are
+# removed at the owner's request: their frames go, the others keep their slot names and spread along the walls
+WEST = [("w1", "L"), ("w2", "P"), ("w3", "L"), ("w4", "L"), ("w5", "L"), ("w7", "L"), ("w8", "L"), ("w10", "L")]
+EAST = [("e1", "L"), ("e2", "L"), ("e3", "L"), ("e5", "L"), ("e6", "L"), ("e7", "P"), ("e8", "L"), ("e9", "L")]
 ACZ = 2.8
 for side, pattern, nx in (("w", WEST, 1.0), ("e", EAST, -1.0)):
-    sizes = [L_ if c == "L" else P_ for c in pattern]
+    sizes = [L_ if c == "L" else P_ for (_, c) in pattern]
     cs, gap = row(sizes, AY0 + 2.6, AY1 - 2.0)
     print(f"[frames] arch {side} gap {gap:.2f} m", flush=True)
-    for k, ((w, h), cyy) in enumerate(zip(sizes, cs)):
-        frame(f"arch_{side}{k + 1}", -AW * nx * -1 if False else (-AW if side == "w" else AW), cyy, ACZ, w, h, nx, 0.0, "architecture")
+    for ((sid, _), (w, h), cyy) in zip(pattern, sizes, cs):
+        frame(f"arch_{sid}", -AW if side == "w" else AW, cyy, ACZ, w, h, nx, 0.0, "architecture")
 frame("arch_end", 0.0, AY1, 4.75, 2.7, 2.7 / 0.3843, 0.0, -1.0, "architecture")
 
 
@@ -1538,31 +1556,47 @@ for f in FRAMES:
 # a smaller painting; on the end wall there, the watercolour at 0.91 m (3 ft), centred alone on its wall. On the
 # mezzanine, two larger paintings, seen across the double height. The portrait (8 x 10 ft) keeps the end wall above.
 SQ = 0.914
-INK = [(0.746, "art_s8"), (0.691, "art_s9"), (0.721, "art_s10")]            # the three portraits' proportions (w / h)
-ink_h, x_ = 1.45, -33.35
-ink = []
-for asp, fid in INK:
-    w_ = ink_h * asp
-    ink.append((fid, x_ - w_ / 2, 1.75, w_, ink_h))
-    x_ -= w_ + 0.22 + 2 * (max(0.08, 0.075 * ink_h) + 0.024)        # 22 cm between the frames themselves
-for fid, cx, cz, w_, h_ in (("art_s1", -18.7, 1.78, 1.55, 1.55), ("art_s2", -22.8, 1.62, 1.2, 1.2), ("art_s3", -24.55, 1.62, 1.2, 1.2),
-                             ("art_s4", -27.7, 1.66, 1.25, 1.25), ("art_s5", -30.8, 1.0, 1.0, 1.0), ("art_s6", -30.8, 2.4, 1.0, 1.0),
-                             *ink,
-                             ("art_s7", -39.8, 1.75, 1.4, 1.4),
-                             ("art_s11", -46.9, 2.1, 2.4, 1.8),
-                             ("art_u1", -51.7, 1.55, 0.44, 0.70), ("art_u2", -54.3, 1.6, 0.95, 0.95),
-                             ("art_m1", -52.7, MZ + 1.8, 1.5, 1.5), ("art_m2", -55.95, MZ + 1.65, 1.2, 1.2)):
+# (2 January 2027, the owner: "all way bigger") the paintings at a monumental scale along the double-height wall, laid
+# out from the entrance westward with a measured gap between groups; Cathedral on Oak keeps its 1.83 m (6 ft) and the
+# watercolour its 0.91 m (3 ft), as the owner specified them
+def outer_w(w, h):
+    return w + 2 * (max(0.08, 0.075 * max(w, h)) + 0.024)
+INK = [(0.746, "art_s8"), (0.691, "art_s9"), (0.721, "art_s10")]
+HANG = []                                          # (id, centre x, centre z, w, h, float)
+x_ = GX0 - 0.75
+def place(fid, w, h, zc, gap_after, float_=False):
+    global x_
+    ow = w + 2 * (0.034 if float_ else (max(0.08, 0.075 * max(w, h)) + 0.024))
+    HANG.append((fid, x_ - ow / 2, zc, w, h, float_))
+    x_ -= ow + gap_after
+place("art_s1", 2.3, 2.3, 2.05, 1.0)
+place("art_s2", 1.9, 1.9, 1.95, 0.35)
+place("art_s3", 1.9, 1.9, 1.95, 1.0)
+place("art_s4", 1.8, 1.8, 1.95, 1.0)
+st_x = x_ - outer_w(1.55, 1.55) / 2                # the stacked pair
+HANG += [("art_s5", st_x, 1.15, 1.55, 1.55, False), ("art_s6", st_x, 3.15, 1.55, 1.55, False)]
+x_ -= outer_w(1.55, 1.55) + 1.0
+for i, (asp, fid) in enumerate(INK):
+    place(fid, 2.1 * asp, 2.1, 2.0, 0.25 if i < 2 else 1.0)
+place("art_s7", 2.2, 2.2, 2.05, 1.45)
+place("art_s12", 0.472, 1.83, 1.95, 1.45, True)     # Cathedral on Oak: 6 ft, its wood kept, in a float frame
+place("art_s11", 3.8, 2.85, 2.55, 0.0)
+assert x_ > MZX0 - 0.2, ("the hang runs under the mezzanine", x_)
+print(f"[frames] art hang ends at x {x_:.2f} (mezzanine edge {MZX0})", flush=True)
+for fid, cx, cz, w_, h_, fl in HANG:
+    frame(fid, cx, GY0, cz, w_, h_, 0.0, 1.0, "art", float_frame=fl)
+for fid, cx, cz, w_, h_ in (("art_u1", -51.9, 1.8, 0.688, 1.1), ("art_u2", -55.0, 1.9, 1.5, 1.5),
+                             ("art_m1", -52.6, MZ + 2.0, 2.2, 2.2), ("art_m2", -56.0, MZ + 1.9, 1.8, 1.8)):
     frame(fid, cx, GY0, cz, w_, h_, 0.0, 1.0, "art")
-frame("art_s12", -43.0, GY0, 1.95, 0.472, 1.83, 0.0, 1.0, "art", float_frame=True)     # Cathedral on Oak: 6 ft, its wood kept
 DALI = (2.31, 3.05)
 frame("art_c", GX1, -1.45, 6.0 + DALI[1] / 2, DALI[0], DALI[1], 1.0, 0.0, "art")
-frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 1.85, 1.6, 1.6, -1.0, 0.0, "art")           # east end wall, beside the entrance: the opener
+frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 2.15, 2.6, 2.6, -1.0, 0.0, "art")           # east end wall, beside the entrance: the opener
 frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 1.58, 1.273, 0.914, 1.0, 0.0, "art")        # under the mezzanine: the watercolour, 3 ft high
 AX = [PX0 - (PX0 - XO) * f for f in (0.29, 0.71)]                                  # two centres along the antechamber
-frame("art_d1", AX[0], OPY[0], 1.6, SQ, SQ, 0.0, 1.0, "art")                        # south wall, nearer the gallery
-frame("art_d2", AX[1], OPY[0], 1.6, SQ, SQ, 0.0, 1.0, "art")
-frame("art_d3", AX[1], OPY[1], 1.6, SQ, SQ, 0.0, -1.0, "art")                       # north wall, nearer the chamber
-frame("art_d4", AX[0], OPY[1], 1.6, SQ, SQ, 0.0, -1.0, "art")
+frame("art_d1", AX[0], OPY[0], 1.75, 1.3, 1.3, 0.0, 1.0, "art")                        # south wall, nearer the gallery
+frame("art_d2", AX[1], OPY[0], 1.75, 1.3, 1.3, 0.0, 1.0, "art")
+frame("art_d3", AX[1], OPY[1], 1.75, 1.3, 1.3, 0.0, -1.0, "art")                       # north wall, nearer the chamber
+frame("art_d4", AX[0], OPY[1], 1.75, 1.3, 1.3, 0.0, -1.0, "art")
 
 # Concepts: twelve houses (picture 3.0 x 1.875 m) on the east wall, the south wall and the curved north wall
 HW, HH = 3.0, 1.875
@@ -1835,19 +1869,19 @@ straight_cove("xl_cove_stair", (SX0, STAIR_Y[1] - 0.05), (MZX0 + 0.3, STAIR_Y[1]
 # the courtyard at night: a warm uplight at the foot of each tree, so the garden behind the glass is a lit landscape, not
 # a black wall (the trees themselves are lit by the site; the bake keeps the light on the moss and the stones)
 for k, (tx, ty) in enumerate(TRUNKS):
-    bpy.ops.object.light_add(type="SPOT", location=(tx + 0.5, ty - 0.5, TREE_Z + 0.06))
+    bpy.ops.object.light_add(type="SPOT", location=(tx + 0.42, ty - 0.42, TREE_Z + 0.06))
     o = bpy.context.object
     o.name = f"xl_tree_{k}"
-    o.data.energy = 420.0
+    o.data.energy = 150.0
     o.data.color = (1.0, 0.82, 0.6)
     o.data.spot_size = math.radians(70)
     o.data.spot_blend = 0.8
     o.data.shadow_soft_size = 0.15
-    o.rotation_euler = (Vector((tx, ty, 6.0)) - Vector((tx + 0.5, ty - 0.5, TREE_Z + 0.06))).to_track_quat("-Z", "Y").to_euler()
+    o.rotation_euler = (Vector((tx, ty, 4.5)) - Vector((tx + 0.5, ty - 0.5, TREE_Z + 0.06))).to_track_quat("-Z", "Y").to_euler()
 # (2 January 2027) the green wall at night: a narrow spot at each uplight, grazing up the leaves (the reference's
 # scalloped pools of warm light along the hedge)
-for k, xg in enumerate(GW_LIGHTS):
-    bpy.ops.object.light_add(type="SPOT", location=(xg, GW_Y[0] - 0.22, 0.08))
+for k, (xg, yg, side) in enumerate(GW_LIGHTS):
+    bpy.ops.object.light_add(type="SPOT", location=(xg, yg, 0.08))
     o = bpy.context.object
     o.name = f"xl_greenwall_{k}"
     o.data.energy = 60.0
@@ -1855,7 +1889,8 @@ for k, xg in enumerate(GW_LIGHTS):
     o.data.spot_size = math.radians(38)
     o.data.spot_blend = 0.7
     o.data.shadow_soft_size = 0.04
-    o.rotation_euler = (Vector((xg, GW_Y[0] + 0.05, 2.6)) - Vector((xg, GW_Y[0] - 0.22, 0.08))).to_track_quat("-Z", "Y").to_euler()
+    tgt = Vector((xg, GW_Y[0] + 0.05, 2.6)) if side == 0 else Vector((GW_X[0] + 0.05, yg, 2.6)) if side == 1 else Vector((GX1 + 2.0, yg, 2.6))
+    o.rotation_euler = (tgt - Vector((xg, yg, 0.08))).to_track_quat("-Z", "Y").to_euler()
 
 LIGHT_STATE = {
     # material: (day colour, day strength, exhibition colour, exhibition strength)
@@ -1869,10 +1904,11 @@ LIGHT_STATE = {
     "pond_glow_n": ((1.0, 0.78, 0.5), 0.15, (1.0, 0.74, 0.45), 9.0),
     "pond_glow_e": ((1.0, 0.78, 0.5), 0.15, (1.0, 0.74, 0.45), 9.0),
     "pond_glow_w": ((1.0, 0.78, 0.5), 0.15, (1.0, 0.74, 0.45), 9.0),
-    **{f"uplight_{i}_{j}": ((1.0, 0.8, 0.55), 0.6, (1.0, 0.8, 0.55), 14.0) for i in range(6) for j in range(2)},
-    # (2 January 2027) the planters' concealed lines and the green wall's uplights: barely there by day, warm at night
-    **{f"planter_glow_{i}_{nm}": ((1.0, 0.8, 0.56), 0.25, (1.0, 0.78, 0.52), 7.0) for i in range(6) for nm in "snew"},
-    **{f"gw_up_{k}": ((1.0, 0.82, 0.56), 0.2, (1.0, 0.8, 0.55), 6.0) for k in range(40)},
+    # (2 January 2027) the planters' concealed lines, their uplights, the green wall's uplights: barely there by day,
+    # warm at night (one material each, shared by every fitting)
+    "olive_uplight_glow": ((1.0, 0.8, 0.55), 0.6, (1.0, 0.8, 0.55), 14.0),
+    "planter_glow": ((1.0, 0.8, 0.56), 0.25, (1.0, 0.78, 0.52), 7.0),
+    "gw_up_glow": ((1.0, 0.82, 0.56), 0.2, (1.0, 0.8, 0.55), 6.0),
     "glow_sculpt_mat": ((0.16, 0.62, 0.60), 2.2, (0.16, 0.66, 0.64), 3.6),
     "glow_sculpt_warm_mat": ((1.0, 0.52, 0.22), 2.0, (1.0, 0.55, 0.25), 3.0),
 }

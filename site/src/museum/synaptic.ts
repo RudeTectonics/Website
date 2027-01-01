@@ -2,8 +2,8 @@
  * THE ARCHITECTURE OF AIR (2 January 2027; replaces Synaptic Convergence of 31 December 2026), the installation in the
  * dark chamber at the end of the Art wing. A dialogue between antiquity, geometry and the digital mind.
  *
- * One composition in three architectural voices, all drawn as fine light (additive, linear radiance in the HDR image,
- * so dense places bloom a little), generated here from fixed seeds (the same piece for every visitor):
+ * One composition in fine light (additive, linear radiance in the HDR image, so dense places bloom a little),
+ * generated here from fixed seeds (the same piece for every visitor):
  *
  *   1. A monumental Corinthian column in luminous blue wireframe, 8.6 m tall (about ten diameters): a fluted shaft
  *      of 24 flutes with entasis, an astragal, a bell with two tiers of eight acanthus leaves (lobed, veined, their
@@ -11,24 +11,24 @@
  *      From its middle downward it deliberately returns to the information that defined it: the flutes break into
  *      measured segments that step outward and down, the plan's construction appears (circles of the shaft divided
  *      into 24, the radii of the flutes), points mark the vertices, and the base never arrives at the floor.
- *   2. A fragment of a Roman coffered barrel vault in warm ivory, amber and white, crossing the column where its
- *      dissolution begins, with a groin (a transverse vault) at the column: complete at one end, coming apart at the
- *      other (ribs unfinished, coffers lifted out of the surface along their normals, lines running on into space).
- *   3. The geometry of an oculus: an incomplete coffered dome (28 ribs, five rings of coffers, as the Pantheon's) in
+ *      Tens of thousands of particles keep making it: above the dissolution they arrive out of the air and settle on
+ *      its surface, below it they leave.
+ *   2. The geometry of an oculus: an incomplete coffered dome (28 ribs, five rings of coffers, as the Pantheon's) in
  *      violet with restrained orange, cradling the capital. Its oculus is turned toward the balcony, so that from
- *      there (and only there) the opening is a true circle framing the capital; radial construction lines and
- *      golden-ratio circles extend beyond it.
+ *      there (and only there) the opening is a true circle framing the capital.
+ *   3. (2 January 2027, second pass) A woman's face, 3.4 m tall, in particles, beside the column and turned to the
+ *      balcony: the face of the owner's painting Ink Rain, Facing. One half holds; the other disintegrates into the
+ *      column and the strands round it.
  *
- * Connective geometry: white lines of varied length, curvature and brightness run between the three (volutes to the
- * dome's ribs, the vault's springings to the column's fragments, long verticals through the chamber), a few in
- * champagne. Anamorphosis: from the balcony (and only there) the oculus frames the capital as a true circle (the white
- * arch that aligned from the entrance was removed at the owner's request, 2 January 2027). Embedded mathematics: small thin
- * numerals (coordinates of the geometry's own vertices, the column's ratios, the flutes' angles, the golden ratio,
- * levels in metres) set into the geometry, legible only from close by; a few slowly recompute.
+ * Around them: several hundred glowing strands winding about the column (aqua, cyan, a little copper, as the earlier
+ * installation); white connective lines between the parts; the drawing come loose from its sheet (datum lines at
+ * chosen levels with their elevation markers, broken level rings about the column, two section cuts across the floor
+ * with their bubbles and arrows, a dimension up the column's height, the floor's grid with its bubbles) and perspective
+ * lines rising from the floor's edge toward a point above the capital, fading out before the ceiling. Embedded
+ * mathematics: small thin numerals set into the geometry, legible only from close by; a few slowly recompute. The
+ * Roman vault and the white anamorphic arch were removed at the owner's request (2 January 2027).
  *
- * Movement is restrained: the fragments of the dissolution drift a few centimetres over a minute, a faint signal
- * travels along the connective lines, the numerals breathe. The visitor's own movement is what transforms it.
- * Draw calls: column lines, vault lines, dome lines, connective lines, points, numerals (six).
+ * Draw calls: column, dome, connective lines, strands, drawing, points, column particles, face particles, numerals.
  * Coordinates: three.js metres; the caller gives the centre (the chamber floor is 5 m below it, the ceiling 6 m above).
  */
 import * as THREE from 'three';
@@ -51,6 +51,8 @@ const C = {
   white: [0.92, 0.93, 0.95], champagne: [0.96, 0.86, 0.66],
   ivory: [0.95, 0.90, 0.80], amber: [0.92, 0.58, 0.24], burnt: [0.80, 0.33, 0.10],
   violet: [0.58, 0.42, 0.95], purple: [0.40, 0.18, 0.72],
+  // (2 January 2027) the glow of the earlier installation, for the strands that wrap the column
+  teal: [0.05, 0.30, 0.31], aqua: [0.30, 0.82, 0.73], cyan: [0.52, 0.93, 0.98], copper: [0.72, 0.43, 0.24],
 };
 type RGB = number[];
 
@@ -102,13 +104,14 @@ export class Synaptic {
   proxy: THREE.Mesh;
   private mats: THREE.ShaderMaterial[] = [];
   private pointMat?: THREE.ShaderMaterial;
+  private dustMats: THREE.ShaderMaterial[] = [];
   private gain = 1;
   private gainT = 1;
 
-  constructor(centre: THREE.Vector3, small = false) {
+  constructor(centre: THREE.Vector3, small = false, faceUrl?: string) {
     this.group.position.copy(centre);
     const R = rng(20270102);
-    const column = new Lines(), vault = new Lines(), dome = new Lines(), conn = new Lines();
+    const column = new Lines(), dome = new Lines(), conn = new Lines(), fil = new Lines(), bp = new Lines();
     const points: { p: THREE.Vector3; c: RGB; k: number; s: number }[] = [];
     const labels: { t: string; p: THREE.Vector3; r: THREE.Vector3; u: THREE.Vector3; h: number; c: RGB; live: number }[] = [];
     const anchors = { volute: [] as THREE.Vector3[], frag: [] as THREE.Vector3[], spring: [] as THREE.Vector3[], rib: [] as THREE.Vector3[] };
@@ -148,7 +151,7 @@ export class Synaptic {
     };
     // flutes: the fillets (arrises) and the flute bottoms, as fine vertical lines in segments of 12 cm
     for (let i = 0; i < NF; i++) {
-      for (const [da, depth, k] of [[-0.5, 0, 0.55], [0.0, 0.085, 0.22]] as const) {
+      for (const [da, depth, k] of [[-0.5, 0, 0.7], [0.0, 0.085, 0.3]] as const) {
         const ang = ((i + 0.5 + da) / NF) * Math.PI * 2;
         let prev: THREE.Vector3 | null = null;
         for (let y = yShaft0; y <= yShaft1 + 1e-6; y += 0.12) {
@@ -296,77 +299,6 @@ export class Synaptic {
       labels.push({ t: `${f3(p.x)} ${f3(p.y + 5)} ${f3(-p.z)}`, p, r: rr, u: V3(0, 1, 0), h: 0.03 + 0.02 * R(), c: R() < 0.2 ? C.white : C.ice, live: R() < 0.35 ? 1 : 0 });
     }
 
-    // ============================================================================================ 2. the vault
-    // a barrel vault of radius 1.9 m springing at y = -2.6, its crown through the column at -0.7, its axis turned 35°
-    {
-      const VR = 1.9, ys = -2.6, L = 6.6, NB = 11, rot = THREE.MathUtils.degToRad(35);
-      const ax = V3(Math.cos(rot), 0, -Math.sin(rot)), cr = V3(Math.sin(rot), 0, Math.cos(rot));
-      const at = (s: number, th: number, r = VR) => ax.clone().multiplyScalar(s).add(cr.clone().multiplyScalar(Math.cos(th) * r)).add(V3(0, ys + Math.sin(th) * r, 0));
-      const s0 = -L * 0.42;
-      // fragmentation grows toward the far (+) end
-      const frag = (s: number) => smooth(-0.6, L * 0.58, s);
-      for (let b = 0; b <= NB; b++) {
-        const s = s0 + (b / NB) * L, f = frag(s);
-        // the rib: complete near, unfinished far (its arc stops short, at an angle of its own)
-        const th0 = f > 0.2 ? R() * f * 1.1 : 0, th1 = Math.PI - (f > 0.15 ? R() * f * 1.6 : 0);
-        const pts: THREE.Vector3[] = [], inner: THREE.Vector3[] = [];
-        for (let i = 0; i <= 40; i++) { const th = th0 + (th1 - th0) * (i / 40); pts.push(at(s, th)); inner.push(at(s, th, VR - 0.09)); }
-        vault.poly(pts, b % 2 ? C.ivory : C.white, 0.45 * (1 - 0.4 * f));
-        vault.poly(inner, C.amber, 0.25 * (1 - 0.5 * f));
-        anchors.spring.push(at(s, th0), at(s, th1));
-        if (b === 0 || b === NB) for (const th of [0, Math.PI]) labels.push({ t: `${f3(at(s, th).x)} ${f3(at(s, th).y + 5)}`, p: at(s, th).add(V3(0, 0.04, 0)), r: ax.clone(), u: V3(0, 1, 0), h: 0.035, c: C.champagne, live: 0 });
-      }
-      // longitudinal lines and coffers between the ribs: seven rows over the half circle, each a nest of three squares
-      const NR = 7;
-      for (let b = 0; b < NB; b++) {
-        const sA = s0 + (b / NB) * L, sB = s0 + ((b + 1) / NB) * L, f = frag((sA + sB) / 2);
-        for (let r = 0; r < NR; r++) {
-          if (R() < f * 0.55) continue;                       // coffers missing toward the far end
-          const tA = ((r + 0.08) / NR) * Math.PI, tB = ((r + 0.92) / NR) * Math.PI;
-          const lift = f > 0.3 ? f * f * (0.2 + 0.7 * R()) : 0;     // lifted out of the surface along its normal
-          const n = cr.clone().multiplyScalar(Math.cos((tA + tB) / 2)).add(V3(0, Math.sin((tA + tB) / 2), 0)).multiplyScalar(-lift);
-          for (let k = 0; k < 3; k++) {
-            const inset = k * 0.12, rr = VR + k * 0.045;
-            const q = [at(sA + 0.08 + inset * 0.6, tA + inset * 0.2, rr), at(sB - 0.08 - inset * 0.6, tA + inset * 0.2, rr), at(sB - 0.08 - inset * 0.6, tB - inset * 0.2, rr), at(sA + 0.08 + inset * 0.6, tB - inset * 0.2, rr)].map((p) => p.add(n));
-            const col = k === 2 ? C.amber : k === 1 ? C.ivory : C.white;
-            const kk = (0.42 - k * 0.1) * (1 - 0.3 * f);
-            for (let e = 0; e < 4; e++) vault.seg(q[e], q[(e + 1) % 4], col, kk, kk, n.clone().multiplyScalar(0.15), R());
-          }
-          if (lift > 0.25 && R() < 0.5) {                     // the lifted coffer's line of departure
-            const c0 = at((sA + sB) / 2, (tA + tB) / 2);
-            vault.seg(c0, c0.clone().add(n.clone().multiplyScalar(1.6)), C.amber, 0.25, 0.0);
-            if (R() < 0.4) labels.push({ t: `${f3(lift)}`, p: c0.clone().add(n.clone().multiplyScalar(1.1)), r: ax.clone(), u: V3(0, 1, 0), h: 0.03, c: C.amber, live: 1 });
-          }
-        }
-      }
-      for (let r = 0; r <= NR; r++) {
-        const th = (r / NR) * Math.PI, pts: THREE.Vector3[] = [];
-        const len = L * (1 - (r % 3 === 0 ? 0.35 * R() : 0));
-        for (let i = 0; i <= 44; i++) pts.push(at(s0 + (i / 44) * len, th));
-        vault.poly(pts, C.ivory, 0.32);
-      }
-      // the groin at the column: a transverse vault of the same radius; its diagonals are half-ellipses
-      for (const sg of [-1, 1]) {
-        const pts: THREE.Vector3[] = [];
-        for (let i = 0; i <= 48; i++) {
-          const th = (i / 48) * Math.PI, xc = Math.cos(th) * VR;
-          pts.push(ax.clone().multiplyScalar(sg * xc).add(cr.clone().multiplyScalar(xc)).add(V3(0, ys + Math.sin(th) * VR, 0)));
-        }
-        vault.poly(pts, C.champagne, 0.7);
-      }
-      for (const s of [-0.95, 0.95]) {                        // the transverse vault's own ribs, either side of the column
-        const pts: THREE.Vector3[] = [];
-        for (let i = 0; i <= 40; i++) { const th = (i / 40) * Math.PI; pts.push(cr.clone().multiplyScalar(s).add(ax.clone().multiplyScalar(Math.cos(th) * VR)).add(V3(0, ys + Math.sin(th) * VR, 0))); }
-        vault.poly(pts, C.white, 0.4);
-      }
-      // lines running on from the unfinished end into the chamber
-      for (let i = 0; i < 18; i++) {
-        const th = R() * Math.PI, p = at(s0 + L, th), dir = ax.clone().add(V3((R() - 0.5) * 0.4, (R() - 0.4) * 0.3, (R() - 0.5) * 0.4)).normalize();
-        vault.seg(p, p.clone().add(dir.multiplyScalar(0.8 + R() * 1.8)), C.ivory, 0.22, 0.0);
-      }
-      labels.push({ t: `R ${VR.toFixed(3)}  π/7`, p: at(s0 - 0.1, Math.PI / 2).add(V3(0, 0.08, 0)), r: cr.clone().negate(), u: V3(0, 1, 0), h: 0.04, c: C.champagne, live: 0 });
-    }
-
     // ============================================================================================ 3. the oculus
     {
       // the capital's centre, and the balcony's eye in these coordinates (4.8 m east of the axis, 1.45 m above the centre)
@@ -467,6 +399,208 @@ export class Synaptic {
       }
     }
 
+    // ============================================================================================ strands
+    // (2 January 2027, the owner: more elements wrapping the column, more lines glowing, as the earlier piece) several
+    // hundred fine strands traced through a slow flow that winds about the column's axis, holding to a band around it,
+    // rising and falling; mostly aqua and cyan, some copper; each carries a faint signal along its length
+    {
+      const NS = small ? 60 : 120;
+      for (let i = 0; i < NS; i++) {
+        // each strand a loose helix: it wraps the column once or so while climbing (or falling) two to five metres
+        let r = 0.5 + R() * 0.9, th = R() * Math.PI * 2, y = -4.4 + R() * 7.6;
+        const band = 0.5 + R() * 0.6, spin = R() < 0.82 ? 1 : -1, rise = (R() < 0.6 ? 1 : -1) * (0.035 + R() * 0.05);
+        const col = R() < 0.14 ? C.copper : R() < 0.5 ? C.aqua : R() < 0.85 ? C.cyan : C.ice;
+        const k0 = 0.09 + R() * 0.22, seed = R();
+        let prev = V3(Math.cos(th) * r, y, Math.sin(th) * r);
+        const n = 50 + Math.floor(R() * 50);
+        for (let k = 1; k <= n; k++) {
+          th += spin * (0.045 + 0.025 / (r + 0.3));
+          r += (band - r) * 0.05 + Math.sin(k * 0.29 + seed * 20.0) * 0.01;
+          y += rise + Math.sin(k * 0.17 + seed * 9.0) * 0.008;
+          if (y > 4.2 || y < -4.9) break;
+          const p = V3(Math.cos(th) * r, y, Math.sin(th) * r);
+          const fade = Math.pow(Math.sin(Math.PI * k / n), 0.7);
+          fil.seg(prev, p, col, k0 * fade, k0 * fade, undefined, seed + k * 0.004);
+          prev = p;
+        }
+      }
+    }
+
+    // ============================================================================================ the drawing in space
+    // (2 January 2027, the owner: level lines glowing, elevation and section markers as on a blueprint, perspective lines
+    // fading into the ceiling) the installation as a drawing that has come loose from its sheet
+    {
+      const lab = (t: string, p: THREE.Vector3, r: THREE.Vector3, h: number, c: RGB, live = 0) => labels.push({ t, p, r, u: V3(0, 1, 0), h, c, live });
+      // datum lines: long level lines across the chamber at chosen heights, each with an elevation marker at its end
+      const LEVELS = [-5.0 + 0.02, -3.2, -1.6, 0.0, 1.25, 2.55, 3.68, 5.2];
+      LEVELS.forEach((y, i) => {
+        const a = R() * Math.PI, L = 9 + R() * 5, d = V3(Math.cos(a), 0, Math.sin(a)), o = V3(-d.z, 0, d.x).multiplyScalar((R() - 0.5) * 1.6);
+        const p0 = o.clone().add(d.clone().multiplyScalar(-L / 2)).setY(y), p1 = o.clone().add(d.clone().multiplyScalar(L / 2)).setY(y);
+        const dash = i % 3 === 1;
+        const N = dash ? 40 : 1;
+        for (let k = 0; k < N; k++) {
+          const t0 = k / N, t1 = dash ? t0 + 0.6 / N : 1;
+          bp.seg(p0.clone().lerp(p1, t0), p0.clone().lerp(p1, t1), i % 2 ? C.cyan : C.white, 0.42, 0.42, undefined, R());
+        }
+        // the elevation marker: a small inverted triangle on the line, a short leader and the level
+        const m = p1.clone().add(d.clone().multiplyScalar(-0.6));
+        const tl = m.clone().add(d.clone().multiplyScalar(-0.09)).add(V3(0, 0.15, 0)), tr = m.clone().add(d.clone().multiplyScalar(0.09)).add(V3(0, 0.15, 0));
+        bp.seg(tl, tr, C.white, 0.8); bp.seg(tr, m, C.white, 0.8); bp.seg(m, tl, C.white, 0.8);
+        bp.seg(tl.clone().add(V3(0, 0.0, 0)), tl.clone().add(d.clone().multiplyScalar(-0.5)), C.white, 0.6);
+        lab(`${y + 5 >= 0 ? '+' : ''}${(y + 5).toFixed(3)}`, tl.clone().add(d.clone().multiplyScalar(-0.5)).add(V3(0, 0.05, 0)), d.clone().negate(), 0.085, C.white);
+        // level rings about the column at the same heights, broken
+        if (y > -4.8 && y < 4.0) {
+          const rr = 1.4 + R() * 1.3, s0 = R() * Math.PI * 2, span = Math.PI * (0.8 + R() * 0.9);
+          const pts: THREE.Vector3[] = [];
+          for (let j = 0; j <= 48; j++) { const t = s0 + span * j / 48; pts.push(V3(Math.cos(t) * rr, y, Math.sin(t) * rr)); }
+          bp.poly(pts, C.aqua, 0.38);
+        }
+      });
+      // section cuts: a dash-dot line across the floor and up, with its bubbles (a circle, a diameter, the letter above,
+      // the sheet below) and the arrows that give the direction of view
+      const sect = (letter: string, a: number, yy: number) => {
+        const d = V3(Math.cos(a), 0, Math.sin(a)), n = V3(-d.z, 0, d.x);
+        const p0 = d.clone().multiplyScalar(-6.2).setY(yy), p1 = d.clone().multiplyScalar(6.2).setY(yy);
+        for (let k = 0; k < 30; k++) {
+          const t0 = k / 30;
+          bp.seg(p0.clone().lerp(p1, t0), p0.clone().lerp(p1, t0 + 0.022), C.white, 0.5);
+          bp.seg(p0.clone().lerp(p1, t0 + 0.028), p0.clone().lerp(p1, t0 + 0.031), C.white, 0.5);
+        }
+        for (const [end, sg] of [[p0, -1], [p1, 1]] as const) {
+          const c = end.clone().add(d.clone().multiplyScalar(sg * 0.42));
+          const ring: THREE.Vector3[] = [];
+          for (let j = 0; j <= 40; j++) { const t = (j / 40) * Math.PI * 2; ring.push(c.clone().add(d.clone().multiplyScalar(Math.cos(t) * 0.32)).add(V3(0, Math.sin(t) * 0.32, 0))); }
+          bp.poly(ring, C.white, 0.85);
+          bp.seg(c.clone().add(d.clone().multiplyScalar(-0.32)), c.clone().add(d.clone().multiplyScalar(0.32)), C.white, 0.7);
+          const ar = c.clone().add(n.clone().multiplyScalar(0.45));
+          bp.seg(c.clone().add(n.clone().multiplyScalar(0.32)), ar, C.white, 0.7);
+          bp.seg(ar, ar.clone().add(n.clone().multiplyScalar(-0.12)).add(d.clone().multiplyScalar(0.07)), C.white, 0.7);
+          bp.seg(ar, ar.clone().add(n.clone().multiplyScalar(-0.12)).add(d.clone().multiplyScalar(-0.07)), C.white, 0.7);
+          lab(letter, c.clone().add(d.clone().multiplyScalar(-0.055)).add(V3(0, 0.06, 0)), d, 0.2, C.white);
+          lab(sg < 0 ? '1' : '2', c.clone().add(d.clone().multiplyScalar(-0.03)).add(V3(0, -0.24, 0)), d, 0.13, C.white);
+        }
+        lab(`SECTION ${letter}-${letter}`, p1.clone().add(d.clone().multiplyScalar(-2.4)).add(V3(0, 0.08, 0)), d, 0.1, C.white);
+      };
+      sect('A', 0.35, -4.97);
+      sect('B', 0.35 + Math.PI / 2, -4.97);
+      // a dimension line up the column's height, with its ticks
+      {
+        const x = 1.3, z = -0.9, y0 = -5.0, y1 = 3.68;
+        bp.seg(V3(x, y0, z), V3(x, y1, z), C.white, 0.55);
+        for (const yy of [y0, -0.2, y1]) bp.seg(V3(x - 0.1, yy - 0.1, z), V3(x + 0.1, yy + 0.1, z), C.white, 0.8);
+        lab('8.680', V3(x + 0.08, -0.9, z), V3(0, 0, -1), 0.09, C.white);
+      }
+      // the floor's grid, faint, with its bubbles at the ends of the lines
+      for (let g = -3; g <= 3; g++) {
+        const off = g * 2.4;
+        bp.seg(V3(off, -4.99, -7.0), V3(off, -4.99, 7.0), C.teal, 0.5);
+        bp.seg(V3(-7.0, -4.99, off), V3(7.0, -4.99, off), C.teal, 0.5);
+        for (const [cc, t] of [[V3(off, -4.98, -7.35), String.fromCharCode(68 + g)], [V3(-7.35, -4.98, off), String(g + 4)]] as const) {
+          const ring: THREE.Vector3[] = [];
+          for (let j = 0; j <= 28; j++) { const a = (j / 28) * Math.PI * 2; ring.push(cc.clone().add(V3(Math.cos(a) * 0.28, 0, Math.sin(a) * 0.28))); }
+          bp.poly(ring, C.cyan, 0.6);
+          labels.push({ t, p: cc.clone().add(V3(-0.05, 0.005, 0.06)), r: V3(1, 0, 0), u: V3(0, 0, -1), h: 0.2, c: C.cyan, live: 0 });
+        }
+      }
+      // perspective lines: from the floor's edge toward a point above the column, fading out before the ceiling
+      const VP = V3(0, 11.0, 0), NPL = small ? 20 : 36;
+      for (let i = 0; i < NPL; i++) {
+        const a = (Math.floor(i / 2) / (NPL / 2)) * Math.PI * 2 + (i % 2) * 0.05 + R() * 0.06, rr = 6.9 + R() * 0.6;
+        const p0 = V3(Math.cos(a) * rr, -4.98, Math.sin(a) * rr);
+        const N = 16;
+        for (let k = 0; k < N; k++) {
+          const t0 = k / N * 0.68, t1 = (k + 1) / N * 0.68;
+          const f0 = Math.pow(1 - k / N, 1.8), f1 = Math.pow(1 - (k + 1) / N, 1.8);
+          bp.seg(p0.clone().lerp(VP, t0), p0.clone().lerp(VP, t1), i % 6 === 0 ? C.cyan : C.white, 0.16 * f0, 0.16 * f1);
+        }
+      }
+    }
+
+    // ============================================================================================ particles
+    // (2 January 2027, the owner: particles creating the column) tens of thousands of fine points on the column's
+    // surface, its flutes and its bell. Above the dissolution each one keeps arriving out of the air and settling into
+    // place (the column is always being made); below it the flow reverses and they leave, outward and down, into the
+    // chamber. Each point has its own slow cycle, so the arrival never stops and never pulses.
+    const dust = (g: THREE.BufferGeometry, vs: string, order: number) => {
+      const m = new THREE.ShaderMaterial({
+        vertexShader: vs,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain; varying vec3 vC; varying float vA;
+void main(){ vec2 q = gl_PointCoord - 0.5; float d = dot(q, q); if (d > 0.25) discard; gl_FragColor = vec4(vC * vA * uGain * exp(-d * 10.0), 1.0); }`, 2.6),
+        uniforms: { uPx: { value: 900 }, uTime: { value: 0 }, uGain: { value: 1 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(m); this.dustMats.push(m);
+      const o = new THREE.Points(g, m);
+      o.renderOrder = order; o.frustumCulled = false;
+      this.group.add(o);
+    };
+    {
+      const N = small ? 12000 : 28000;
+      const P = new Float32Array(N * 3), O = new Float32Array(N * 3), A = new Float32Array(N * 2), Cc = new Float32Array(N * 3);
+      const rTop0 = radiusAt(yShaft1);
+      const bell = (y: number) => rTop0 * (1 + 0.28 * Math.pow(Math.max(0, (y - yCap) / (yAbacus - yCap)), 1.6));
+      for (let i = 0; i < N; i++) {
+        const y = yShaft0 + Math.pow(R(), 0.92) * (yTop - yShaft0);
+        const a = R() * Math.PI * 2;
+        let r: number;
+        if (y < yCap) r = radiusAt(y) * (1 - 0.0425 * (1 - Math.cos(a * NF)));       // the flutes' profile
+        else r = bell(y) * (1 + (y < yAbacus ? 0.3 * Math.pow(R(), 2) : 0.42));       // the leaves' volume, the abacus
+        const dd = dis(y);
+        const rad = V3(Math.cos(a), 0, Math.sin(a)), tan = V3(-rad.z, 0, rad.x);
+        const home = rad.clone().multiplyScalar(r).setY(y).add(rad.clone().multiplyScalar(dd * dd * (0.2 + 1.2 * R())));
+        const out = rad.clone().multiplyScalar(0.6 + 2.6 * R()).add(tan.multiplyScalar((R() - 0.2) * 2.2)).add(V3(0, (R() - 0.5) * 1.6 - dd * 1.2, 0));
+        P.set([home.x, home.y, home.z], i * 3); O.set([out.x, out.y, out.z], i * 3); A.set([R(), dd], i * 2);
+        const c = R() < 0.7 ? C.ice : R() < 0.6 ? C.cyan : C.white, kk = 0.13 + 0.17 * R();
+        Cc.set([c[0] * kk, c[1] * kk, c[2] * kk], i * 3);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      g.setAttribute('off', new THREE.BufferAttribute(O, 3));
+      g.setAttribute('sd', new THREE.BufferAttribute(A, 2));
+      g.setAttribute('color', new THREE.BufferAttribute(Cc, 3));
+      dust(g, /* glsl */`uniform float uPx, uTime; attribute vec3 off; attribute vec2 sd; attribute vec3 color; varying vec3 vC; varying float vA;
+void main(){
+  float ph = fract(uTime * 0.03 + sd.x * 7.0);
+  float arrive = 1.0 - smoothstep(0.0, 0.35, ph); arrive *= arrive;        // out of the air, then at rest
+  float leave = smoothstep(0.45, 1.0, ph);                                   // at rest, then away
+  float k = mix(arrive, leave, smoothstep(0.05, 0.5, sd.y));
+  vec3 p = position + off * k;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vC = color; vA = (1.0 - 0.75 * k) * (1.0 - 0.35 * sd.y);
+  gl_PointSize = clamp(uPx * 0.011 / -mv.z, 1.0, 3.2); gl_Position = projectionMatrix * mv;
+}`, 14);
+    }
+    // (2 January 2027, the owner: a half woman's face in particles, almost disintegrating into the whole) the face of the
+    // owner's own painting Ink Rain, Facing (work_20), turned to particles by tools/museum/face_particles.py: 3.4 m
+    // tall, beside the column and turned to the balcony. One half holds; the other comes apart, its particles drifting
+    // across into the column and the strands round it, always leaving, never quite gone.
+    if (faceUrl) {
+      fetch(faceUrl).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((buf) => {
+        const f = new Float32Array(buf), n0 = Math.floor(f.length / 6), step = small ? 2 : 1, n = Math.floor(n0 / step);
+        const P = new Float32Array(n * 3), A = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { const j = i * step * 6; P.set([f[j], f[j + 1], f[j + 2]], i * 3); A.set([f[j + 3], f[j + 4], f[j + 5]], i * 3); }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        g.setAttribute('bds', new THREE.BufferAttribute(A, 3));
+        dust(g, /* glsl */`uniform float uPx, uTime; attribute vec3 bds; varying vec3 vC; varying float vA;
+void main(){
+  float D = bds.y, s = bds.z;
+  // the coming apart: the further into the dissolving half, the further each particle has travelled, drifting toward
+  // (and past) the column on a slow cycle of its own, rising a little, turning
+  float ph = fract(uTime * 0.018 + s * 5.0);
+  float go = D * D * (0.35 + 2.6 * ph);
+  vec3 p = position + vec3(-go * 1.1, go * (0.25 + 0.5 * sin(s * 40.0)), (s - 0.5) * go * 1.4);
+  p.y += sin(uTime * 0.2 + s * 60.0) * 0.012 * (1.0 + 6.0 * D);
+  // placed: beside the column, looking along +x (to the balcony), its dissolving half toward the column
+  vec3 w = vec3(p.z + 0.35, p.y + 0.45, -1.32 - p.x);
+  vec4 mv = modelViewMatrix * vec4(w, 1.0);
+  vC = mix(vec3(0.95, 0.93, 0.9), vec3(0.62, 0.86, 1.0), D) * (0.18 + 0.5 * bds.x);
+  vA = (1.0 - 0.8 * D * ph) * (1.0 - smoothstep(0.92, 1.0, ph) * D);
+  gl_PointSize = clamp(uPx * 0.012 / -mv.z, 1.0, 3.0); gl_Position = projectionMatrix * mv;
+}`, 14);
+      }).catch(() => { /* the face is an addition: without it the installation stands as it is */ });
+    }
+
     // ============================================================================================ build
     const mk = (L: Lines, emit: number, signal = 0, order = 12) => {
       const m = new THREE.ShaderMaterial({
@@ -480,7 +614,7 @@ export class Synaptic {
       o.frustumCulled = false;
       this.group.add(o);
     };
-    mk(column, 2.6); mk(vault, 2.2); mk(dome, 2.4); mk(conn, 2.0, 0.8, 13);
+    mk(column, 2.7); mk(dome, 2.4); mk(conn, 2.0, 0.8, 13); mk(fil, 2.8, 0.9, 13); mk(bp, 2.2, 0, 12);
 
     // points: the vertices where the column becomes information
     {
@@ -507,7 +641,7 @@ void main(){ vec2 q = gl_PointCoord - 0.5; float d = dot(q, q); if (d > 0.25) di
 
     // numerals: one atlas of thin glyphs, one draw call of quads set into the geometry
     {
-      const uniq = [...new Set('0123456789.,:-+=°/√φπθ×xyzrhDRØ^ ENTASI'.split(''))];
+      const uniq = [...new Set('0123456789.,:-+=°/√φπθ×xyzrhDRØ^ ENTASIOBCFGL'.split(''))];
       const COLS = 8, ROWS = Math.ceil(uniq.length / COLS), CELL = 64;
       const cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = ROWS * CELL;
       const tex = new THREE.CanvasTexture(cv);
@@ -568,7 +702,7 @@ void main(){ float a = texture2D(map, vUv).r; if (a < 0.02) discard; gl_FragColo
       this.group.add(o);
     }
 
-    // picking: the volume it occupies (the column, the vault's span, the dome)
+    // picking: the volume it occupies (the column, the face, the dome)
     this.proxy = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ visible: false }));
     this.proxy.scale.set(3.2, 4.6, 3.2);
     this.proxy.position.copy(centre);
@@ -582,5 +716,6 @@ void main(){ float a = texture2D(map, vUv).r; if (a < 0.02) discard; gl_FragColo
     this.gain += (this.gainT - this.gain) * (1 - Math.exp(-dt * 0.8));
     for (const m of this.mats) { m.uniforms.uTime.value = time; m.uniforms.uGain.value = this.gain; }
     if (this.pointMat) this.pointMat.uniforms.uPx.value = viewportH * 0.9;
+    for (const m of this.dustMats) m.uniforms.uPx.value = viewportH * 0.9;
   }
 }

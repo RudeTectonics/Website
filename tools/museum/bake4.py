@@ -53,7 +53,7 @@ sc = bpy.context.scene
 GLASS_OBJ, HAZE_OBJ, FRAMES = M["GLASS_OBJ"], M["HAZE_OBJ"], M["FRAMES"]
 VEG_ASSETS = {"island_tree_01", "island_tree_02", "island_tree_03", "tree_small_02", "jacaranda_tree", "searsia_lucida", "fern_02",
               "shrub_01", "shrub_02", "shrub_03", "shrub_04", "grass_medium_01", "grass_medium_02", "shrub_sorrel_01", "celandine_01",
-              "periwinkle_plant", "moss_01", "olive_0", "olive_1", "olive_2"}
+              "periwinkle_plant", "moss_01", "olive_0", "olive_1", "olive_2", "olive_thin_0", "olive_thin_1", "olive_thin_2"}
 ROCKS = {"boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_04", "rock_moss_set_01", "rock_moss_set_02", "mountainside"}
 WEB_TRIS = {"island_tree_01": 70000, "island_tree_02": 60000, "island_tree_03": 60000, "tree_small_02": 50000,
             "searsia_lucida": 24000, "fern_02": 5000, "shrub_01": 9000, "shrub_02": 9000, "shrub_03": 9000, "shrub_04": 9000,
@@ -352,6 +352,8 @@ meta = {"version": 5, "units": "metres; Blender coordinates (x east, y north, z 
         "line_cams": {"c0": M["wp"]((0, -M["HY"] + 0.25, 0.16), (0, M["AY1"], 0.0), 52),
                       "c1": M["wp"]((0, -14.6, 0.9), (0, M["AY1"], 2.6), 54)},
         "sky": {"strength": M["SKY_STRENGTH"], "horizon": [0.93, 0.93, 0.92], "mid": [0.70, 0.78, 0.90], "zenith": [0.30, 0.50, 0.86]},
+        # (2 January 2027) the garden's grid of planters, for the underwater lights the site draws in the water
+        "pond": {"box": list(M["POND"]), "grid_x": M["GRID_X"], "grid_y": M["GRID_Y"], "half": M["PHB"]},
         "signs": {"architecture": [0, M["HY"], M["PN"][1] + 1.1], "art": [-M["HX"], 3.0, M["PSH_W"] + 1.0],
                   "vision": [M["HX"], 3.0, M["PSH_E"] + 1.0]},
         # the shafts of sun the browser draws as faint haze (30 December 2026): aperture, direction, slats (museum4.py)
@@ -612,7 +614,7 @@ for o in solid + ([water_obj] if water_obj else []):
                 block[r[0], r[1]] = True
     o.evaluated_get(deps).to_mesh_clear()
 # plants with trunks block a small circle; ferns and grass do not
-RAD = {"olive_0": 0.5, "olive_1": 0.5, "olive_2": 0.5, "island_tree_01": 0.45, "island_tree_02": 0.45, "island_tree_03": 0.45, "tree_small_02": 0.3, "searsia_lucida": 0.5,
+RAD = {"olive_0": 0.5, "olive_1": 0.5, "olive_2": 0.5, "olive_thin_0": 0.3, "olive_thin_1": 0.3, "olive_thin_2": 0.3, "island_tree_01": 0.45, "island_tree_02": 0.45, "island_tree_03": 0.45, "tree_small_02": 0.3, "searsia_lucida": 0.5,
        "shrub_01": 0.45, "shrub_02": 0.45,
        "shrub_03": 0.45, "shrub_04": 0.45, "jacaranda_tree": 0.4}
 for o in veg:

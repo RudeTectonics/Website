@@ -107,7 +107,7 @@ body.in-project .t-brand { color: var(--bone); }
 /* compass (2 January 2027): a square, the atrium in plan, drawn in hairlines. ATRIUM stands at its centre with the
    light beneath it; the galleries sit outside the square where they lie from the atrium (Architecture to the north,
    Art to the west with the Installation beyond it, Concepts to the east), each on a short axis line */
-#compass { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; width: 480px; height: 140px;
+#compass { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; width: 480px; height: 140px;
   animation: fade-in 1.6s 0.3s var(--ease) both; --sq: 100px; }
 .c-plan { position: absolute; inset: 0; pointer-events: none; }
 .c-plan svg { width: 100%; height: 100%; overflow: visible; }
@@ -116,7 +116,7 @@ body.in-project .t-brand { color: var(--bone); }
 .c-mark { fill: var(--ink); transition: transform 0.8s var(--ease), opacity 0.4s; opacity: 0; }
 #compass[data-at='architecture'] .c-mark { transform: translate(0, -34px); opacity: 1; }
 #compass[data-at='art'] .c-mark { transform: translate(-34px, 0); opacity: 1; }
-#compass[data-at='installation'] .c-mark { transform: translate(-80px, 0); opacity: 1; }
+#compass[data-at='installation'] .c-mark { transform: translate(0, 34px); opacity: 1; }
 #compass[data-at='vision'] .c-mark { transform: translate(34px, 0); opacity: 1; }
 #compass.moving .c-mark { opacity: 0.4; }
 #compass button { position: absolute; font-size: 9.5px; font-weight: 300; letter-spacing: 0.28em; text-transform: uppercase; color: var(--ink-3); padding: 10px 8px;
@@ -126,15 +126,18 @@ body.in-project .t-brand { color: var(--bone); }
 #compass .c-n { left: 50%; top: -17px; transform: translateX(-50%); }
 #compass .c-s { left: 50%; top: 48px; transform: translateX(-50%); padding: 8px 6px 4px; letter-spacing: 0.34em; padding-left: calc(6px + 0.34em); color: var(--ink-2); }
 #compass .c-w { right: calc(50% + 61px); top: 55px; }
-#compass .c-g { right: calc(50% + 120px); top: 55px; }
+#compass .c-g { left: 50%; top: 121px; transform: translateX(-50%); }        /* (2 January 2027) at the square's foot, as the owner asked */
 #compass .c-e { left: calc(50% + 61px); top: 55px; }
-#compass .c-l { left: 50%; top: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 7px; font-size: 8.5px; letter-spacing: 0.24em;
+#compass .c-l { left: 50%; top: 70px; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; padding: 5px 9px;
   border-radius: 1px; color: var(--ink-2); }
-/* the light control: a hairline dot and its word, with the faintest glow so it reads as something to touch */
-#compass .c-l .l-icon { width: 7px; height: 7px; border-radius: 50%; border: 0.7px solid currentColor; position: relative; overflow: hidden; flex: none;
-  box-shadow: 0 0 6px 1px rgba(255, 238, 205, 0.55); }
-#compass .c-l .l-icon::after { content: ''; position: absolute; inset: 0; background: currentColor; transform: translateX(100%); transition: transform 0.9s var(--ease); }
-#compass .c-l[aria-pressed='true'] .l-icon::after { transform: translateX(0); }
+/* (2 January 2027) the light control is a light bulb in hairline: drawn out in The Light, glowing warm in The Dark
+   (the museum's own lights on); the words stay for screen readers and as a tooltip */
+#compass .c-l .l-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#compass .c-l .l-bulb { width: 17px; height: 17px; overflow: visible; }
+#compass .c-l .l-bulb path { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: fill 0.6s, stroke 0.6s; }
+#compass .c-l[aria-pressed='true'] .l-bulb .b-glass { fill: rgba(255, 214, 150, 0.9); stroke: rgba(255, 226, 180, 0.95); filter: drop-shadow(0 0 4px rgba(255, 196, 120, 0.8)); }
+#compass .c-l[aria-pressed='true'] .l-bulb .b-fil { stroke: rgba(120, 70, 20, 0.9); }
+/* the light control: the bulb, with the faintest glow so it reads as something to touch */
 #compass .c-l::before { content: ''; position: absolute; inset: 2px -4px; border-radius: 10px; pointer-events: none; opacity: 0.55; transition: opacity 0.4s;
   background: radial-gradient(closest-side, rgba(255, 244, 222, 0.5), rgba(255, 244, 222, 0)); }
 #compass .c-l:hover::before { opacity: 1; }
@@ -146,8 +149,7 @@ body[data-light='exhibition'] .c-sq, body[data-light='exhibition'] .c-axis, body
 body[data-light='exhibition'] .c-tick, body[data-place='installation'] .c-tick { stroke: rgba(236, 232, 224, 0.7); }
 body[data-light='exhibition'] .c-mark, body[data-place='installation'] .c-mark { fill: rgba(250, 247, 240, 0.95); }
 body[data-light='exhibition'] #compass .c-l::before, body[data-place='installation'] #compass .c-l::before { background: radial-gradient(closest-side, rgba(255, 214, 160, 0.22), rgba(255, 214, 160, 0)); opacity: 0.8; }
-body[data-light='exhibition'] #compass .c-l .l-icon { box-shadow: 0 0 7px 1px rgba(255, 206, 140, 0.5); }
-.c-here { position: absolute; left: 0; right: 0; bottom: -4px; margin: 0; text-align: center; font: italic 300 12px/1 var(--serif); color: var(--ink-2); pointer-events: none; }
+.c-here { display: none; position: absolute; left: 0; right: 0; bottom: -4px; margin: 0; text-align: center; font: italic 300 12px/1 var(--serif); color: var(--ink-2); pointer-events: none; }
 body.in-project #compass, body.in-project #hint, body.in-project .m-textlink { animation: none; opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* a project: the photograph in WebGL, its text in a charcoal panel */
@@ -224,19 +226,19 @@ body.textmode { overflow: auto; }
   .t-name { display: none; }
   #top nav { gap: 14px; flex-wrap: wrap; }
   #top nav button { font-size: 10px; letter-spacing: 0.12em; }
-  /* narrow screens: the Installation steps below Art (beyond it, as the chamber lies beyond the gallery) */
-  #compass { width: 330px; transform: translateX(-50%) scale(0.92); transform-origin: 50% 100%; bottom: 8px; }
+  /* narrow screens: the same square, a little smaller, lifted clear of the screen's edge (and of a phone's home bar)
+     so that the Installation at its foot has room */
+  #compass { width: 330px; transform: translateX(-50%) scale(0.92); transform-origin: 50% 100%; bottom: max(30px, calc(env(safe-area-inset-bottom) + 12px)); }
   #compass button { padding: 15px 10px; }
   #compass .c-n { top: -22px; }
   #compass .c-w, #compass .c-e { top: 51px; }
   #compass .c-s { padding: 14px 10px 3px; top: 42px; }
   #compass .c-l { padding: 4px 10px 14px; }
-  #compass .c-g { right: calc(50% + 50px); top: 82px; }
+  #compass .c-g { top: 117px; padding: 9px 10px 14px; }
   /* the two controls inside the square keep their fine look but take a finger's width */
   #compass .c-s::after { content: ''; position: absolute; inset: -8px -14px 0; }
   #compass .c-l::after { content: ''; position: absolute; inset: 0 -14px -10px; }
-  .c-axis-g { display: none; }
-  #compass[data-at='installation'] .c-mark { transform: translate(-34px, 14px); }
+
   #hint { display: none; }
   .m-textlink { right: 14px; bottom: 12px; }
   #info { top: auto; left: 0; width: auto; height: 46vh; padding: 52px 22px 28px; transform: translateY(100%); }

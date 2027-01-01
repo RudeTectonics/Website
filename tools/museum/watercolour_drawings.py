@@ -46,6 +46,13 @@ drawings (private/plates/*) and photographs are not touched: these are complemen
 
     python3 tools/museum/watercolour_drawings.py [STUDY ...] [--dst DIR] [--debug DIR] [--list]
 
+    python3 tools/museum/watercolour_drawings.py --photo SRC [SRC ...] [--out DST | --suffix _wc] [--interior]
+
+Photo-only mode draws any photograph with no study behind it (ink only from its own edges, same palette, hierarchy,
+paper and runs; a recipe chosen from the picture: dusk / night scenes get a slate sky stroke behind the silhouette).
+It writes SRC_wc.jpg next to SRC at the source's size (worked at 2400 px), plus SRC_wc_t.jpg at the size of SRC_t.jpg
+when that thumbnail exists (the panel's thumbnail strip loads <src>_t.jpg). --interior: no sky.
+
 --dst writes somewhere else (to compare versions without touching the site). Deterministic (seeded per study);
 about 20-35 s per study on 4 CPU cores.
 The previous graphite-and-wash outputs are kept in private_backup/sketches_v2_backup/ (enhance_drawings.py remakes
@@ -294,6 +301,9 @@ def refine_sky(st, reach=45):
     img = cv2.bilateralFilter(ph8, 7, 30, 5)
     cv2.watershed(img, markers)
     new = markers == 1
+    # watershed marks the image's 1-px border as a boundary (-1): the frame is not a silhouette, restore it
+    new[0, :], new[-1, :] = new[1, :], new[-2, :]
+    new[:, 0], new[:, -1] = new[:, 1], new[:, -2]
     new = cv2.morphologyEx(new.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)).astype(bool)
     grown = (new & ~st.sky).mean()
     st.sky = new
@@ -1155,7 +1165,9 @@ def region(st, name, opt):
         m = (1 - st.skyf) * smoothstep(lo, lo + 0.15, st.Lg) * (1 - st.cool) * (1 - st.veg)
     elif name == 'halo':        # the sky just behind the silhouette (a watercolourist's loose stroke of sky)
         w = opt.get('width', 0.08) * min(st.H, st.W)
-        dist = cv2.distanceTransform(st.sky.astype(np.uint8), cv2.DIST_L2, 5)
+        b = int(w) + 2                           # the frame is not a silhouette: sky continues beyond it
+        sk = np.pad(st.sky.astype(np.uint8), b, mode='edge')
+        dist = cv2.distanceTransform(sk, cv2.DIST_L2, 5)[b:-b, b:-b]
         m = st.sky * (1 - smoothstep(0.25 * w, w, dist))
     else:
         m = ED.region(st, name, opt)
@@ -1352,17 +1364,15 @@ def make_paper(H, W):
     return paper.astype(np.float32), tooth
 
 
-def process(name, dst, debug=None):
-    P = STUDIES[name]
-    seed = zlib.crc32(name.encode()) & 0xffff
-    rng = np.random.default_rng(seed)
-    t0 = time.time()
-    st = load(name)
+def draw(st, P, seed, rng, sky_fn=None):
+    """The drawing of a loaded study or photograph: paper, analysis, ink, hatching, washes. Returns the RGB sheet
+    (uint8), the reveal layers (r = ink, g = tone) and the selected lines."""
     H, W = st.H, st.W
-    log(f"{name} {W}x{H} (u={st.u:.2f}): {P['title']}")
     paper, st.tooth = make_paper(H, W)
     st.tooth_s = blur(st.tooth, 0.8 * st.u)          # pigment settles in the tooth's hollows, not in single fibres
     ED.analyse(st, P)
+    if sky_fn is not None:
+        sky_fn(st)
     refine_sky(st, P.get('sky_reach', 45))
     gradients(st)
     fld = drawing_field(st, P, rng)
@@ -1381,6 +1391,28 @@ def process(name, dst, debug=None):
     tone = 1 - (1 - Hh) * (1 - np.clip(wash_dark / 0.6, 0, 1) * 0.75)
     layers = np.stack([np.clip(A * 255 + 0.5, 0, 255), np.clip(tone * 255 + 0.5, 0, 255), np.zeros((H, W))],
                       -1).astype(np.uint8)
+    return out, layers, sel
+
+
+def debug_classes(st, sel, path):
+    dbg = (st.photo * 0.35 + 255 * 0.65).astype(np.uint8).copy()
+    colr = {'profile': (220, 0, 0), 'primary': (0, 60, 230), 'secondary': (0, 150, 0), 'hairline': (120, 120, 120)}
+    for c in sel:
+        cv2.polylines(dbg, [np.round(c.pts * 4).astype(np.int32)], False, (230, 140, 0) if c.tex else colr[c.cls],
+                      max(1, int(2 * st.u)), cv2.LINE_AA, shift=2)
+    s_ = 1500 / max(st.W, st.H)
+    Image.fromarray(dbg).resize((int(st.W * s_), int(st.H * s_)), Image.LANCZOS).save(path, quality=88)
+
+
+def process(name, dst, debug=None):
+    P = STUDIES[name]
+    seed = zlib.crc32(name.encode()) & 0xffff
+    rng = np.random.default_rng(seed)
+    t0 = time.time()
+    st = load(name)
+    H, W = st.H, st.W
+    log(f"{name} {W}x{H} (u={st.u:.2f}): {P['title']}")
+    out, layers, sel = draw(st, P, seed, rng)
     od = os.path.join(dst, name)
     os.makedirs(od, exist_ok=True)
     im = Image.fromarray(out, 'RGB')
@@ -1391,17 +1423,142 @@ def process(name, dst, debug=None):
     Image.fromarray(layers, 'RGB').save(os.path.join(od, 'layers.png'), optimize=True)
     if debug:
         os.makedirs(debug, exist_ok=True)
-        dbg = (st.photo * 0.35 + 255 * 0.65).astype(np.uint8).copy()
-        colr = {'profile': (220, 0, 0), 'primary': (0, 60, 230), 'secondary': (0, 150, 0), 'hairline': (120, 120, 120)}
-        for c in sel:
-            cv2.polylines(dbg, [np.round(c.pts * 4).astype(np.int32)], False, (230, 140, 0) if c.tex else colr[c.cls],
-                          max(1, int(2 * st.u)), cv2.LINE_AA, shift=2)
-        s_ = 1500 / max(W, H)
-        Image.fromarray(dbg).resize((int(W * s_), int(H * s_)), Image.LANCZOS).save(
-            os.path.join(debug, f'{name}_classes.jpg'), quality=88)
+        debug_classes(st, sel, os.path.join(debug, f'{name}_classes.jpg'))
     corner = out[4:28, 4:28].reshape(-1, 3).mean(0)
     log(f"wrote {name} in {time.time() - t0:.0f}s: corner {corner.round(1)}  sizes " + str(
         {f: os.path.getsize(os.path.join(od, f)) // 1024 for f in ('sketch.jpg', 'sketch_wall.jpg', 'layers.png')}))
+
+
+# ----------------------------------------------------------------------------- photo-only mode
+# Any photograph (a project image with no graphite study behind it) drawn in the same language: the ink comes only
+# from the photograph's own edges (LSD lines, smooth contours, the sky silhouette; no original strokes to vote),
+# the washes from its regions, with a recipe chosen from the picture itself (night / dusk scenes get a slate sky
+# stroke behind the silhouette, interiors no sky). Worked at WORK px on the long side, written at the source's size.
+WORK = 2400
+
+
+def load_photo(path, work=WORK):
+    im = Image.open(path).convert('RGB')
+    w0, h0 = im.size
+    s = work / max(w0, h0)
+    W, H = round(w0 * s), round(h0 * s)
+    st = Study()
+    st.name = os.path.basename(path)
+    st.H, st.W, st.u = H, W, max(H, W) / 3072.0
+    st.diag = math.hypot(W, H)
+    st.La0 = np.zeros((H, W), np.float32)       # no original study: nothing votes, nothing to snap
+    st.Ta0 = np.zeros((H, W), np.float32)
+    st.photo = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32)
+    return st, (w0, h0)
+
+
+def photo_sky(st):
+    """The sky of an arbitrary photograph, day or night: smooth, blue / neutral / glowing, connected to the top of
+    the frame; clouds and lamps inside it filled. (find_sky assumes a light sky and the study's own marks.)"""
+    u, H, W = st.u, st.H, st.W
+    L, hue, sat = st.L, st.hue, st.sat
+    m1 = blur(L, 3 * u)
+    lstd = np.sqrt(np.maximum(blur(L * L, 3 * u) - m1 * m1, 0))
+    blue = (hue > 175) & (hue < 295) & (sat > 0.08)
+    neutral = (sat < 0.22) & (L > 0.5)
+    glow = (L > 0.55) & (sat < 0.55) & ((hue < 60) | (hue > 300))     # a sunset band low in the sky
+    green = (hue > 65) & (hue < 165) & (sat > 0.18)
+    cand = (lstd < 0.035) & (blue | neutral | glow) & ~green & (L > 0.08)
+    cand = cv2.morphologyEx(cand.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    n, lab, stt, _ = cv2.connectedComponentsWithStats(cand, connectivity=4)
+    top = set(np.unique(lab[:max(2, H // 60), :]).tolist()) - {0}
+    keep = [i for i in top if stt[i, cv2.CC_STAT_AREA] > 0.004 * H * W]
+    sky = np.isin(lab, keep)
+    sky = cv2.morphologyEx(sky.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)).astype(bool)
+    inv = (~sky).astype(np.uint8)
+    n2, lab2, st2, _ = cv2.connectedComponentsWithStats(inv, connectivity=4)
+    for i in range(1, n2):                    # clouds, lamps, birds: islands inside the sky
+        x, y, w, h, a = st2[i]
+        if a < 0.03 * H * W and y > 0 and y + h < H - 1 and x > 0 and x + w < W - 1:
+            sky[lab2 == i] = True
+        elif a < 0.003 * H * W:
+            sky[lab2 == i] = True
+    band = max(3, int(0.06 * H))             # the frame's top rows (vignetting, a dark zenith) belong to the sky
+    cols = sky[:band].any(0)
+    if cols.any():
+        first = np.argmax(sky[:band], axis=0)
+        rows = np.arange(band)[:, None]
+        sky[:band] |= (rows < first[None, :]) & cols[None, :]
+    if sky.mean() < 0.01:
+        sky[:] = False
+    st.sky = sky
+    st.skyf = blur(sky.astype(np.float32), 1.5 * u)
+    for k in ('veg', 'cool', 'yellow'):
+        setattr(st, k, getattr(st, k) * (1 - st.skyf))
+    st.warm_raw = st.warm_raw & ~sky
+    d = 1.0 - st.Lg                           # darkness, normalised over the drawn (non-sky) area
+    v = d[~sky] if (~sky).any() else d.ravel()
+    lo, hi = np.percentile(v, [4, 99.5])
+    st.dn_raw = np.clip((d - lo) / max(hi - lo, 1e-6), 0, 1)
+    log(f"photo sky: {sky.mean():.1%}")
+
+
+def photo_recipe(st, interior=False):
+    """The treatment of a photograph, from the picture: its light (day, dusk / night) and whether it has a sky
+    (interior: none, so a white ceiling is drawn as a surface, not left as sky)."""
+    ph8 = np.clip(st.photo, 0, 255).astype(np.uint8)
+    L = cv2.cvtColor(ph8, cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32) / 255
+    # a quick sky probe: the smooth, bluish pixels of the top band; dark ones mean dusk or night
+    hsv = cv2.cvtColor(ph8, cv2.COLOR_RGB2HSV_FULL).astype(np.float32)
+    hue, sat = hsv[..., 0] * (360 / 256), hsv[..., 1] / 255
+    m1 = blur(L, 3 * st.u)
+    lstd = np.sqrt(np.maximum(blur(L * L, 3 * st.u) - m1 * m1, 0))
+    b = max(4, st.H // 6)
+    skyish = (hue[:b] > 175) & (hue[:b] < 295) & (sat[:b] > 0.1) & (lstd[:b] < 0.035)
+    if skyish.mean() > 0.05:
+        night = float(np.median(L[:b][skyish])) < 0.42
+    else:
+        night = float(np.median(L)) < 0.3
+    night = night and not interior
+    washes = []
+    if night:     # the evening sky as a loose stroke behind the silhouette, the rest of the sky left as paper
+        washes.append(('halo', 'slate', 0.32, dict(width=0.07)))
+    washes += [
+        ('lit', 'limestone', 0.28, dict(lo=0.5, reserve_q=0.7)),
+        ('cool', 'bluegrey', 0.45, dict(tone=(0.4, 1.0), reserve_q=0.7)),
+        ('veg', 'olive', 0.45, dict(simp=6)),
+        ('veg_dark', 'olive', 0.3, dict(simp=5)),
+        ('warm', 'sienna', 0.45, dict(minsat=0.38, simp=6, min_area=0.0006)),
+        ('glow', 'goldochre', 0.5 if night else 0.42, dict(minsat=0.3, simp=8, wet=0.7)),
+        ('shadow', 'violet', 0.26 if night else 0.4, dict(t=0.65 if night else 0.55)),
+        ('shadow', 'warmgrey', 0.25, dict(t=0.8, simp=8)),
+    ]
+    return dict(
+        title=st.name, why='photo-only drawing' + (' (dusk / night)' if night else ''),
+        sky=dict(off=True),                    # photo_sky() finds it instead
+        lines=dict(budgets=(1.3, 5.5, 7.5, 6.0), fg=(0.9, 1.1)),
+        field=dict(centre=(0.5, 0.5), radii=(0.62, 0.6), dissolve=(0.84, 0.97), margin=0.045),
+        hatch=dict(share=0.04, angle=50, cross=0.01),
+        washes=washes, night=night, interior=interior)
+
+
+def process_photo(src, dst, debug=None, work=WORK, interior=False):
+    """Draw one photograph; write dst at the source's size (and dst's _t thumbnail when the source has one)."""
+    t0 = time.time()
+    seed = zlib.crc32(os.path.abspath(src).split('/museum/')[-1].encode()) & 0xffff
+    rng = np.random.default_rng(seed)
+    st, (w0, h0) = load_photo(src, work)
+    P = photo_recipe(st, interior)
+    log(f"{src} {w0}x{h0} -> work {st.W}x{st.H}: {P['why']}{' (interior)' if interior else ''}")
+    out, _, sel = draw(st, P, seed, rng, sky_fn=None if interior else photo_sky)
+    im = Image.fromarray(out, 'RGB').resize((w0, h0), Image.LANCZOS)
+    os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
+    im.save(dst, quality=92, optimize=True, progressive=True)
+    stem, ext = os.path.splitext(src)
+    th = stem + '_t' + ext
+    if os.path.exists(th):                     # the panel's thumbnail strip loads <src>_t.jpg
+        tw, tH = Image.open(th).size
+        dstem, dext = os.path.splitext(dst)
+        im.resize((tw, tH), Image.LANCZOS).save(dstem + '_t' + dext, quality=88, optimize=True)
+    if debug:
+        os.makedirs(debug, exist_ok=True)
+        debug_classes(st, sel, os.path.join(debug, os.path.basename(os.path.splitext(dst)[0]) + '_classes.jpg'))
+    log(f"wrote {dst} ({w0}x{h0}, {os.path.getsize(dst) // 1024} KB) in {time.time() - t0:.0f}s")
 
 
 def main():
@@ -1411,7 +1568,22 @@ def main():
     ap.add_argument('--dst', default=DST, help='output folder (default: the site\'s private sketches folder)')
     ap.add_argument('--debug', default=None, help='write line-class images to this folder')
     ap.add_argument('--list', action='store_true', help='print each study\'s treatment and exit')
+    ap.add_argument('--photo', nargs='+', default=None, metavar='SRC',
+                    help='photo-only mode: draw these photographs instead of the studies')
+    ap.add_argument('--out', default=None, metavar='DST', help='photo-only: output path (one SRC only)')
+    ap.add_argument('--suffix', default='_wc', help='photo-only: without --out, write SRC<suffix>.jpg next to SRC')
+    ap.add_argument('--work', type=int, default=WORK, help='photo-only: working size, long side in px')
+    ap.add_argument('--interior', action='store_true',
+                    help='photo-only: an interior (no sky; light ceilings and walls are surfaces)')
     a = ap.parse_args()
+    if a.photo:
+        if a.out and len(a.photo) > 1:
+            sys.exit('--out takes a single --photo')
+        PAPER = SK.make_paper()
+        for src in a.photo:
+            stem, ext = os.path.splitext(src)
+            process_photo(src, a.out or (stem + a.suffix + '.jpg'), a.debug, a.work, a.interior)
+        return
     if a.list:
         for k, v in STUDIES.items():
             print(f"{k}: {v['title']}\n  {v['why']}\n")

@@ -9,7 +9,7 @@
  * - An inscription beside the entrance to each gallery, on the wall to its right (2 January 2027; they were above the
  *   portals), as museum wall text: the gallery's name over a hairline, the sentence in light serif capitals and
  *   lower case, graphite letters applied to the wall rather than words in the interface.
- * - (2 January 2027) The plaque is now monumental, 4.4 x 2.5 m, its text in the site's light faces in three columns.
+ * - (2 January 2027) The plaque is now monumental and upright, 2.5 x 4.0 m, its text in the site's light faces in two columns.
  *
  * Both are drawn once into textures (fonts loaded first) and kept for a lost-context restore (gpu.ts).
  */
@@ -66,13 +66,14 @@ export class Entrance {
       g.fillStyle = '#000'; g.fillRect(0, 0, CW, CH);
       g.fillStyle = '#fff';
       g.textBaseline = 'alphabetic';
-      const M = 0.34 * PXM, GAP = 0.2 * PXM, NC = 3, colW = (CW - 2 * M - GAP * (NC - 1)) / NC;
+      // (2 January 2027) portrait, at the owner's request: two columns on the upright stone, three on a wide one
+      const NC = at.w > at.h ? 3 : 2, M = 0.3 * PXM, GAP = 0.18 * PXM, colW = (CW - 2 * M - GAP * (NC - 1)) / NC;
       const head = Math.round(0.03 * PXM);
       g.font = `300 ${head}px Jost, "Helvetica Neue", Arial, sans-serif`;
       const sp = 0.34 * head;
       spaced(g, bio.title.toUpperCase(), M, M + head, sp);
       g.fillRect(M, M + head * 2.1, 0.09 * PXM, Math.max(1, 0.0014 * PXM));
-      const fs = Math.round(0.047 * PXM), lh = fs * 1.55;
+      const fs = Math.round((NC === 2 ? 0.052 : 0.047) * PXM), lh = fs * 1.5;
       g.font = `300 ${fs}px ${SERIF}`;
       const lines: { t: string; gap: boolean }[] = [];
       for (const para of bio.body) { const ls = wrap(g, para, colW); ls.forEach((t, i) => lines.push({ t, gap: i === 0 && lines.length > 0 })); }
@@ -80,7 +81,7 @@ export class Entrance {
       const total = lines.reduce((s2, l) => s2 + hgt(l), 0);
       // the columns' block centred in the stone below the heading
       const room = CH - M - (M + head * 3.6);
-      const top = M + head * 3.6 + Math.max(0, (room - total / NC) * 0.42);
+      const top = M + head * 3.6 + Math.max(0, (room - total / NC) * 0.5);
       // columns of even length, each break moved to a paragraph's start where one is within three lines
       const breaks: number[] = [];
       let acc = 0;

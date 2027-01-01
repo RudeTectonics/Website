@@ -50,7 +50,7 @@ window.__museum = { state: 'loading' };
 
 // ------------------------------------------------------------------------------------------------ content
 
-interface More { src: string; caption: string; kind: 'photo' | 'drawing'; aspect?: number }
+interface More { src: string; caption: string; kind: 'photo' | 'drawing'; aspect?: number; /** (2 January 2027) the watercolour after it, for the wall */ wc?: string }
 interface Project {
   id: string; wing: string; frame: string; name: string; short: string; location: string; type: string; status: string;
   facts: [string, string][]; concept: string; description: string; role: string[]; credits: string;
@@ -63,7 +63,7 @@ interface Content {
   contact: { title: string; body: string }; art: WingItem[]; vision: WingItem[];
 }
 
-interface Photo { src: string; author: string; licence: string; licence_url: string; file_page: string; date?: string; shows?: string; adapted?: string }
+interface Photo { src: string; author: string; licence: string; licence_url: string; file_page: string; date?: string; shows?: string; adapted?: string; wc?: string }
 /** a listed project: its name and place, with the owner's own images where they have been supplied (images), or else an
  *  openly licensed photograph of the completed building (photo), or neither (a card that says its image is to come) */
 interface Reserved { name: string; location: string; type?: string; photo?: Photo; images?: More[] }
@@ -250,8 +250,18 @@ function loadWalls(room: string): Promise<void> {
     if (it.kind === 'project') jobs.push(wallStudy(it.p).then((s) => { if (s) hang(slot, s.sketch, s.paper); else labelEls.get(slot)?.classList.add('pending'); }));
     // a listed project: an openly licensed photograph of the completed building where one exists, otherwise a card
     // that says plainly that its image is still to come
-    else if (it.kind === 'reserved' && it.r.images?.length) jobs.push(photoCard(wallImage(it.r, fd.w / fd.h), undefined, fd.w / fd.h, true, fd.h > 4 ? 1400 : 1024).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
-    else if (it.kind === 'reserved' && it.r.photo) jobs.push(photoCard(it.r.photo.src, `Photograph: ${it.r.photo.author}, ${it.r.photo.licence}, Wikimedia Commons`, fd.w / fd.h).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
+    // (2 January 2027, the owner: every image in the hall a watercolour) the wall hangs the watercolour made after the
+    // photograph where there is one, and the photograph only if the watercolour cannot load; opened, the project still
+    // shows its photographs
+    else if (it.kind === 'reserved' && it.r.images?.length) {
+      const im = wallImage(it.r, fd.w / fd.h), card = (src: string) => photoCard(src, undefined, fd.w / fd.h, true, fd.h > 4 ? 1400 : 1024);
+      jobs.push((im.wc ? card(im.wc).catch(() => card(im.src)) : card(im.src)).then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
+    } else if (it.kind === 'reserved' && it.r.photo) {
+      const ph = it.r.photo, card = (src: string, credit: string) => photoCard(src, credit, fd.w / fd.h);
+      const credit = `Photograph: ${ph.author}, ${ph.licence}, Wikimedia Commons`;
+      jobs.push((ph.wc ? card(ph.wc, `Watercolour after a photograph by ${ph.author}, ${ph.licence}, Wikimedia Commons`).catch(() => card(ph.src, credit)) : card(ph.src, credit))
+        .then((t) => hang(slot, t, [0.949, 0.941, 0.925])).catch(() => hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925])));
+    }
     else if (it.kind === 'reserved') hang(slot, titleCard(it.r.name, it.r.location, fd.w / fd.h), [0.949, 0.941, 0.925]);
     else if (it.kind === 'art') jobs.push(loadTexture(BASE + it.a.thumb, true, true).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
     else jobs.push(loadTexture(BASE + it.h.src.replace(/\.jpg$/, '_s.jpg'), true, true).catch(() => loadTexture(BASE + it.h.src, true, true)).then((t) => hang(slot, t, [1, 1, 1])).catch(() => undefined));
@@ -339,7 +349,7 @@ function setLightMode(m: number, instant = false) {
   if (!world?.hasExhibition) { b.hidden = true; return; }
   lightMode = m;
   b.setAttribute('aria-pressed', String(m === 1));
-  (b.querySelector('.l-word') as HTMLElement).textContent = m ? 'The Dark' : 'The Light';
+  (b.querySelector('.l-word') as HTMLElement).textContent = m ? 'The Dark' : 'The Light'; b.title = m ? 'The Dark' : 'The Light';
   b.setAttribute('aria-label', m ? 'Lighting: The Dark. Switch to The Light' : 'Lighting: The Light. Switch to The Dark');
   document.body.dataset.light = m ? 'exhibition' : 'day';
   if (m) {
@@ -882,7 +892,7 @@ function wallImage(r: Reserved, aspect: number) {
   let k = 0;
   ims.forEach((m, i) => { if (loss(m.aspect) < loss(ims[k].aspect) - 0.15) k = i; });
   if (k) ims.unshift(...ims.splice(k, 1));
-  return ims[0].src;
+  return ims[0];
 }
 async function photoCard(src: string, credit: string | undefined, aspect: number, fill = false, long = 1024) {
   const draw = () => photoCanvas(src, credit, aspect, fill, long);
@@ -1594,7 +1604,7 @@ function tourStops(): TourStop[] {
   const by = (pre: string, key: (f: { centre: number[] }) => number) => ids(pre).sort((a, b) => key(a) - key(b)).map((f) => f.id);
   // the atrium, then the Architecture hall: up its east wall, Javits at the end, down the west wall
   view('atrium', [0, -12], [0, 17, 6.4]);
-  view('biography', [9.8, 11.2], [14, 11.2, 1.75], 56);
+  view('biography', [8.8, 11.2], [14, 11.2, 2.3], 58);
   by('arch_e', (f) => f.centre[1]).forEach(atWork);
   atWork('arch_end');
   by('arch_w', (f) => -f.centre[1]).forEach(atWork);
@@ -1623,8 +1633,8 @@ function tourStops(): TourStop[] {
   // out through the garden door, across the water to the olives, along the pond, and back in
   view('garden-door', [-30.75, 5.2], [-30.75, 14, 1.8], 62);
   // (2 January 2027) the garden is a pond: the slab from the door, the platform in the water, the terrace along the glass
-  view('garden-slab', [-30.75, 9.6], [-44, 13.4, 2.6], 64);
-  view('garden-platform', [-30.75, 12.6], [-52, 12.6, 1.6], 66);
+  view('garden-slab', [-30.75, 9.6], [-30.75, 30, 2.2], 64);
+  view('garden-platform', [-29.2, 25.9], [-55, 20, 1.6], 66);
   view('garden-terrace', [-46.5, 7.5], [-20, 12.0, 1.2], 66);
   view('garden-in', [-30.75, 5.0], [-30.75, -4, 1.8], 60);
   // through the atrium east to Concepts: round its walls, then beneath the installation
@@ -2011,7 +2021,7 @@ async function boot() {
   // every frame, into a full-size half-float target, cost more GPU time and memory than anything else on screen
   world = new World(BASE + 'world/', def as unknown as WorldDef, renderer, { small: small || phone, reflections: false, vegetation: true });
   beams = new Beams((def as unknown as { beams?: BeamDef[] }).beams ?? [], phone ? 6 : 12);
-  sculpture = new Synaptic(b2t([SC.x, SC.y, SC.z]), phone);
+  sculpture = new Synaptic(b2t([SC.x, SC.y, SC.z]), phone, BASE + 'installation/face.bin');
   world.scene.add(sculpture.group);
   // reflections: the room's probe, desktop only (high). On phones its six views from the room's middle drew the
   // neighbouring rooms' light maps onto the GPU (peak memory 313 -> 434 MB in the test): stability comes first there
@@ -2084,7 +2094,7 @@ async function boot() {
     // Architecture Gallery; the inscriptions above the three galleries' entrances (atrium: walls at x = +-14, y = 17)
     // (2 January 2027) the plaque at four times its area; each inscription on the wall to the right of its portal
     // (as one faces it), its left edge 0.8 m from the opening, centred at eye level
-    entrance = new Entrance(content.about, { centre: [14.0, 11.2, 1.72], normal: [-1, 0, 0], w: 4.4, h: 2.5 }, [
+    entrance = new Entrance(content.about, { centre: [14.0, 11.2, 2.45], normal: [-1, 0, 0], w: 2.5, h: 4.0 }, [
       { title: 'Architecture', text: '\u201CArchitecture gives physical form to the invisible relationships between human existence, space, and time.\u201D', at: [5.0, 17.0, 1.62], normal: [0, -1, 0], width: 2.4, cap: 0.05 },
       { title: 'Art', text: '\u201CArt is not an explanation of reality, but an invitation to perceive what reality alone cannot reveal.\u201D', at: [-14.0, 8.0, 1.62], normal: [1, 0, 0], width: 2.4, cap: 0.05 },
       { title: 'Concepts of the Mind', text: '\u201CEvery act of creation begins in the space between what is known and what the mind refuses to accept as impossible.\u201D', at: [14.0, -2.0, 1.62], normal: [-1, 0, 0], width: 2.4, cap: 0.05 },

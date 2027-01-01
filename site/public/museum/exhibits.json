@@ -40,38 +40,33 @@
       "src": "private/projects/lvcc/01.jpg",
       "caption": "The West Hall at dusk",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/lvcc/01_wc.jpg"
      },
      {
       "src": "private/projects/lvcc/02.jpg",
       "caption": "The lobby and its glass wall",
       "kind": "photo",
-      "aspect": 1.169
+      "aspect": 1.169,
+      "wc": "private/projects/lvcc/02_wc.jpg"
      },
      {
       "src": "private/projects/lvcc/03.jpg",
       "caption": "The West Hall at night",
       "kind": "photo",
-      "aspect": 1.657
+      "aspect": 1.657,
+      "wc": "private/projects/lvcc/03_wc.jpg"
      },
      {
       "src": "private/projects/lvcc/04.jpg",
       "caption": "The west end at night",
       "kind": "photo",
-      "aspect": 1.367
+      "aspect": 1.367,
+      "wc": "private/projects/lvcc/04_wc.jpg"
      }
     ]
    },
    "portfolio_id": "lvcc-west-hall"
-  },
-  {
-   "slot": "arch_e4",
-   "reserved": {
-    "name": "Tysons Galleria – Anchor Store Redevelopment",
-    "location": "McLean, VA",
-    "type": "Retail redevelopment"
-   },
-   "portfolio_id": "tysons-galleria"
   },
   {
    "slot": "arch_w5",
@@ -84,25 +79,29 @@
       "src": "private/projects/charlotte/01.jpg",
       "caption": "The expansion against the skyline at dusk",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charlotte/01_wc.jpg"
      },
      {
       "src": "private/projects/charlotte/02.jpg",
       "caption": "The street facade",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charlotte/02_wc.jpg"
      },
      {
       "src": "private/projects/charlotte/03.jpg",
       "caption": "The pedestrian bridge at dusk",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charlotte/03_wc.jpg"
      },
      {
       "src": "private/projects/charlotte/04.jpg",
       "caption": "The concourse",
       "kind": "photo",
-      "aspect": 0.667
+      "aspect": 0.667,
+      "wc": "private/projects/charlotte/04_wc.jpg"
      }
     ]
    },
@@ -116,59 +115,57 @@
     "type": "Arena and mixed-use district",
     "images": [
      {
+      "src": "private/projects/governors-lake/04.jpg",
+      "caption": "Rendering: the arena plaza at dusk",
+      "kind": "photo",
+      "aspect": 1.775,
+      "wc": "private/projects/governors-lake/04_wc.jpg"
+     },
+     {
       "src": "private/projects/governors-lake/01.jpg",
       "caption": "Rendering: the district from above the lake",
       "kind": "photo",
-      "aspect": 1.775
+      "aspect": 1.775,
+      "wc": "private/projects/governors-lake/01_wc.jpg"
      },
      {
       "src": "private/projects/governors-lake/02.jpg",
       "caption": "Rendering: aerial view",
       "kind": "photo",
-      "aspect": 1.775
+      "aspect": 1.775,
+      "wc": "private/projects/governors-lake/02_wc.jpg"
      },
      {
       "src": "private/projects/governors-lake/03.jpg",
       "caption": "Rendering: the arena from the lakeside steps",
       "kind": "photo",
-      "aspect": 1.775
-     },
-     {
-      "src": "private/projects/governors-lake/04.jpg",
-      "caption": "Rendering: the arena plaza at dusk",
-      "kind": "photo",
-      "aspect": 1.775
+      "aspect": 1.775,
+      "wc": "private/projects/governors-lake/03_wc.jpg"
      },
      {
       "src": "private/projects/governors-lake/05.jpg",
       "caption": "Rendering: the approach to the arena",
       "kind": "photo",
-      "aspect": 1.775
+      "aspect": 1.775,
+      "wc": "private/projects/governors-lake/05_wc.jpg"
      },
      {
       "src": "private/projects/governors-lake/06.jpg",
       "caption": "Rendering: inside the arena",
       "kind": "photo",
-      "aspect": 1.775
+      "aspect": 1.775,
+      "wc": "private/projects/governors-lake/06_wc.jpg"
      },
      {
       "src": "private/projects/governors-lake/07.jpg",
       "caption": "Arena seating model",
       "kind": "drawing",
-      "aspect": 1.617
+      "aspect": 1.617,
+      "wc": "private/projects/governors-lake/07_wc.jpg"
      }
     ]
    },
    "portfolio_id": "governors-lake"
-  },
-  {
-   "slot": "arch_w6",
-   "reserved": {
-    "name": "St. Anthony Athletic Complex",
-    "location": "Long Beach, CA",
-    "type": "Athletic facilities (renovation)"
-   },
-   "portfolio_id": "st-anthony"
   },
   {
    "slot": "arch_e6",
@@ -178,28 +175,32 @@
     "type": "Sports training facility",
     "images": [
      {
-      "src": "private/projects/atlanta-united/01.jpg",
-      "caption": "The training ground building",
-      "kind": "photo",
-      "aspect": 1.881
-     },
-     {
       "src": "private/projects/atlanta-united/02.jpg",
       "caption": "The building beside the pitches at dusk",
       "kind": "photo",
-      "aspect": 1.208
+      "aspect": 1.208,
+      "wc": "private/projects/atlanta-united/02_wc.jpg"
+     },
+     {
+      "src": "private/projects/atlanta-united/01.jpg",
+      "caption": "The training ground building",
+      "kind": "photo",
+      "aspect": 1.881,
+      "wc": "private/projects/atlanta-united/01_wc.jpg"
      },
      {
       "src": "private/projects/atlanta-united/03.jpg",
       "caption": "The performance gym",
       "kind": "photo",
-      "aspect": 1.165
+      "aspect": 1.165,
+      "wc": "private/projects/atlanta-united/03_wc.jpg"
      },
      {
       "src": "private/projects/atlanta-united/04.jpg",
       "caption": "The double-height lounge",
       "kind": "photo",
-      "aspect": 0.925
+      "aspect": 0.925,
+      "wc": "private/projects/atlanta-united/04_wc.jpg"
      }
     ]
    },
@@ -216,37 +217,43 @@
       "src": "private/projects/charleston/01.jpg",
       "caption": "From the river at dusk",
       "kind": "photo",
-      "aspect": 1.499
+      "aspect": 1.499,
+      "wc": "private/projects/charleston/01_wc.jpg"
      },
      {
       "src": "private/projects/charleston/02.jpg",
       "caption": "Across the river at night",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charleston/02_wc.jpg"
      },
      {
       "src": "private/projects/charleston/03.jpg",
       "caption": "The glass entrance pavilion at night",
       "kind": "photo",
-      "aspect": 1.499
+      "aspect": 1.499,
+      "wc": "private/projects/charleston/03_wc.jpg"
      },
      {
       "src": "private/projects/charleston/04.jpg",
       "caption": "The entrance court",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charleston/04_wc.jpg"
      },
      {
       "src": "private/projects/charleston/05.jpg",
       "caption": "The riverfront",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charleston/05_wc.jpg"
      },
      {
       "src": "private/projects/charleston/06.jpg",
       "caption": "The lobby",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/charleston/06_wc.jpg"
      }
     ]
    },
@@ -265,7 +272,9 @@
      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
      "file_page": "https://commons.wikimedia.org/wiki/File:Washington_Marriott_Marquis.jpg",
      "date": "8 November 2023",
-     "shows": "The hotel's corner at 9th Street and Massachusetts Avenue NW: the restored American Federation of Labor Building between the glass towers."
+     "shows": "The hotel's corner at 9th Street and Massachusetts Avenue NW: the restored American Federation of Labor Building between the glass towers.",
+     "wc": "photos/marriott-marquis-dc_wc.jpg",
+     "adapted": "shown on the wall as a watercolour made after it"
     }
    },
    "portfolio_id": "marriott-marquis-dc"
@@ -281,19 +290,22 @@
       "src": "private/projects/courtyard-dc/01.jpg",
       "caption": "The corner at dusk",
       "kind": "photo",
-      "aspect": 1.236
+      "aspect": 1.236,
+      "wc": "private/projects/courtyard-dc/01_wc.jpg"
      },
      {
       "src": "private/projects/courtyard-dc/02.jpg",
       "caption": "The entrance and its screened facade",
       "kind": "photo",
-      "aspect": 1.497
+      "aspect": 1.497,
+      "wc": "private/projects/courtyard-dc/02_wc.jpg"
      },
      {
       "src": "private/projects/courtyard-dc/03.jpg",
       "caption": "The street front with the historic building",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/courtyard-dc/03_wc.jpg"
      }
     ]
    },
@@ -310,26 +322,19 @@
       "src": "private/projects/benton/01.jpg",
       "caption": "The street facade at night",
       "kind": "photo",
-      "aspect": 2.013
+      "aspect": 2.013,
+      "wc": "private/projects/benton/01_wc.jpg"
      },
      {
       "src": "private/projects/benton/02.jpg",
       "caption": "The corner at dusk",
       "kind": "photo",
-      "aspect": 1.497
+      "aspect": 1.497,
+      "wc": "private/projects/benton/02_wc.jpg"
      }
     ]
    },
    "portfolio_id": "benton-cc"
-  },
-  {
-   "slot": "arch_w9",
-   "reserved": {
-    "name": "Foothill Recovery Outpatient Center",
-    "location": "Location not stated",
-    "type": "Healthcare – outpatient recovery"
-   },
-   "portfolio_id": "foothill-recovery"
   },
   {
    "slot": "arch_e9",
@@ -342,25 +347,29 @@
       "src": "private/projects/1200-peachtree/01.jpg",
       "caption": "The promenade at dusk",
       "kind": "photo",
-      "aspect": 1.446
+      "aspect": 1.446,
+      "wc": "private/projects/1200-peachtree/01_wc.jpg"
      },
      {
       "src": "private/projects/1200-peachtree/02.jpg",
       "caption": "The promenade and its garden",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/1200-peachtree/02_wc.jpg"
      },
      {
       "src": "private/projects/1200-peachtree/03.jpg",
       "caption": "Under the canopy",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/1200-peachtree/03_wc.jpg"
      },
      {
       "src": "private/projects/1200-peachtree/04.jpg",
       "caption": "The lobby",
       "kind": "photo",
-      "aspect": 1.5
+      "aspect": 1.5,
+      "wc": "private/projects/1200-peachtree/04_wc.jpg"
      }
     ]
    },
@@ -374,41 +383,36 @@
     "type": "Convention center",
     "images": [
      {
-      "src": "private/projects/savannah/01.jpg",
-      "caption": "From above at dusk, the river beyond",
-      "kind": "photo",
-      "aspect": 1.336
-     },
-     {
       "src": "private/projects/savannah/02.jpg",
       "caption": "The main facade",
       "kind": "photo",
-      "aspect": 1.336
+      "aspect": 1.336,
+      "wc": "private/projects/savannah/02_wc.jpg"
+     },
+     {
+      "src": "private/projects/savannah/01.jpg",
+      "caption": "From above at dusk, the river beyond",
+      "kind": "photo",
+      "aspect": 1.336,
+      "wc": "private/projects/savannah/01_wc.jpg"
      },
      {
       "src": "private/projects/savannah/03.jpg",
       "caption": "The large hall under its ceiling fins",
       "kind": "photo",
-      "aspect": 1.333
+      "aspect": 1.333,
+      "wc": "private/projects/savannah/03_wc.jpg"
      },
      {
       "src": "private/projects/savannah/04.jpg",
       "caption": "A hall set for an event",
       "kind": "photo",
-      "aspect": 1.333
+      "aspect": 1.333,
+      "wc": "private/projects/savannah/04_wc.jpg"
      }
     ]
    },
    "portfolio_id": "savannah-cc"
-  },
-  {
-   "slot": "arch_e10",
-   "reserved": {
-    "name": "Penn Street Withdrawal and Recovery Center",
-    "location": "Location not stated",
-    "type": "Healthcare – residential withdrawal"
-   },
-   "portfolio_id": "penn-street-recovery"
   }
  ],
  "art": {
@@ -563,5 +567,7 @@
   ]
  },
  "_note_photos": "Where the owner has no image of a listed project, an openly licensed photograph of the completed building from Wikimedia Commons hangs in its frame, credited as a third-party photograph, never as the architect's own: today only the Marriott Marquis, Washington, DC. Projects with no image at all show 'Image pending'.",
- "_note_images": "26 December 2026: the owner's own project images (from their project folders) hang on the listed projects that had none, and are added to the further images of Javits, Zhumadian, Longgang and Amador; they live in museum/private/projects/ (git-ignored, private preview only). Renderings are captioned as renderings. Their owner-supplied images replace the Wikimedia Commons photographs of Las Vegas and Charleston."
+ "_note_images": "26 December 2026: the owner's own project images (from their project folders) hang on the listed projects that had none, and are added to the further images of Javits, Zhumadian, Longgang and Amador; they live in museum/private/projects/ (git-ignored, private preview only). Renderings are captioned as renderings. Their owner-supplied images replace the Wikimedia Commons photographs of Las Vegas and Charleston.",
+ "_note_arch_removed": "2 January 2027: Tysons Galleria, St. Anthony Athletic Complex, Foothill Recovery Outpatient Center and Penn Street Withdrawal and Recovery Center removed from the hall at the owner's request (no image).",
+ "_note_wc": "2 January 2027: every image on the Architecture hall's walls is a watercolour (tools/museum/watercolour_drawings.py, made from the image itself: its own edges and colours, no invented geometry); opened, a project shows its original images."
 }

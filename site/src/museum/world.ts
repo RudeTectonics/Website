@@ -244,7 +244,7 @@ function waterMaterial(sun: THREE.Vector3) {
     vertexShader: VS,
     fragmentShader: AGX + /* glsl */`
 uniform float uExposure, uMirror, uTime, uHasRefl, uMix; uniform sampler2D uRefl; uniform vec2 uRes; uniform vec3 uCam; uniform vec4 uBox;
-uniform vec3 sunDir;
+uniform vec3 sunDir; uniform vec4 uGrid; uniform vec2 uGridN; uniform float uGridH;
 varying vec2 vUv; varying vec3 vW;
 // the slope of a*sin(k d.p + w t): one train of small waves
 vec2 swell(vec2 p, vec2 d, float k, float w, float a){ return d * (a * k * cos(dot(p, d) * k + uTime * w)); }
@@ -253,9 +253,10 @@ void main(){
   // (2 January 2027) a still reflecting pool: a few long, slow swells crossing at angles and a fine shiver from the
   // air, summed as slopes (no repeating texture); farther off the surface reads calmer, as it does
   vec2 p = vW.xz;
-  vec2 g = swell(p, vec2(0.958, 0.287), 1.7, 0.8, 0.0055) + swell(p, vec2(-0.371, 0.928), 2.9, 1.2, 0.0032)
-         + swell(p, vec2(0.659, -0.753), 5.3, 1.9, 0.0015) + swell(p, vec2(-0.981, -0.196), 9.7, 2.8, 0.0007)
-         + swell(p, vec2(0.196, 0.981), 17.0, 4.1, 0.00035);
+  // (2 January 2027, second pass) halved: the larger pond at grazing angles broke its reflections into zigzags
+  vec2 g = swell(p, vec2(0.958, 0.287), 1.7, 0.8, 0.0027) + swell(p, vec2(-0.371, 0.928), 2.9, 1.2, 0.0016)
+         + swell(p, vec2(0.659, -0.753), 5.3, 1.9, 0.0008) + swell(p, vec2(-0.981, -0.196), 9.7, 2.8, 0.00035)
+         + swell(p, vec2(0.196, 0.981), 17.0, 4.1, 0.00018);
   g *= 1.0 - 0.6 * smoothstep(8.0, 40.0, length(uCam - vW));
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
   float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);       // water: 2% straight down
@@ -265,8 +266,26 @@ void main(){
   vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + N.xz * 0.4, 0.6).rgb : sky * 1.1;
   // the sun's glint (The Light): where a ripple turns the sun to the eye, a point of light (it blooms)
   refl += vec3(1.0, 0.95, 0.87) * pow(max(dot(Rd, sunDir), 0.0), 700.0) * 45.0 * (1.0 - uMix);
-  // a reflecting pool's dark floor gives back almost nothing, so what it shows is what it reflects
-  vec3 r = vec3(0.010, 0.013, 0.013) * (1.0 - F) + refl * max(F, 0.16) * mix(1.0, 0.35, uMix);
+  // (2 January 2027, the owner: the water with a blue tint) a deep blue body, and the sky it holds a little bluer
+  refl *= mix(vec3(0.86, 0.95, 1.06), vec3(0.62, 0.8, 1.05), uMix);
+  vec3 r = mix(vec3(0.004, 0.018, 0.034), vec3(0.004, 0.024, 0.06), uMix) * (1.0 - F) + refl * max(F, 0.16) * mix(1.0, 0.2, uMix);
+  // the lights in the water: a warm glow in the water around the foot of each planter of the grid (and a faint one
+  // by day), brightest against the concrete, fading within a metre
+  if (uGridN.x > 0.5) {
+    vec2 q = vec2(vW.x, -vW.z);                                  // the grid is in the plan's (Blender) coordinates
+    vec2 k = clamp(floor((q - uGrid.xy) / uGrid.zw + 0.5), vec2(0.0), uGridN - 1.0);
+    vec2 c = uGrid.xy + k * uGrid.zw;
+    vec2 dd = max(abs(q - c) - uGridH, 0.0);
+    float d = length(dd);
+    float glow = exp(-d / 0.28);
+    r += vec3(1.0, 0.76, 0.46) * glow * mix(0.04, 0.85, uMix) + vec3(0.2, 0.5, 0.75) * exp(-d / 0.9) * mix(0.0, 0.05, uMix);
+    // and a light set in the pond's floor at the middle of every cell of the grid: a soft pool of cool light seen
+    // through the water (faint by day), the water around it bluer
+    vec2 k2 = clamp(floor((q - uGrid.xy) / uGrid.zw), vec2(0.0), uGridN - 2.0);
+    vec2 c2 = uGrid.xy + (k2 + 0.5) * uGrid.zw;
+    float d2 = length(q - c2);
+    r += vec3(0.42, 0.74, 1.0) * (exp(-d2 * d2 / 0.35) * mix(0.03, 0.55, uMix) + exp(-d2 / 1.6) * mix(0.004, 0.06, uMix));
+  }
   // (1 January 2027) the pond's underwater light, in The Dark: a warm line under each long edge, glowing softly through
   // the dark water, and the faintest warmth across it
   if (uMix > 0.0 && uBox.y > uBox.x) {
@@ -276,7 +295,8 @@ void main(){
   }
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
-    uniforms: { ...U, uBox: { value: new THREE.Vector4(0, 0, 0, 0) }, sunDir: { value: sun } },
+    uniforms: { ...U, uBox: { value: new THREE.Vector4(0, 0, 0, 0) }, sunDir: { value: sun },
+      uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uGridN: { value: new THREE.Vector2(0, 0) }, uGridH: { value: 1 } },
   });
 }
 
@@ -842,6 +862,13 @@ export class World {
       m.geometry.computeBoundingBox();
       const bb = m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld);
       wm.uniforms.uBox.value.set(bb.min.x, bb.max.x, bb.min.z, bb.max.z);
+      const pond = (this.def as WorldDef & { pond?: { grid_x: number[]; grid_y: number[]; half: number } }).pond;
+      if (pond && pond.grid_x.length > 1 && pond.grid_y.length > 1) {
+        const gx = pond.grid_x, gy = pond.grid_y;
+        wm.uniforms.uGrid.value.set(gx[0], gy[0], gx[1] - gx[0], gy[1] - gy[0]);
+        wm.uniforms.uGridN.value.set(gx.length, gy.length);
+        wm.uniforms.uGridH.value = pond.half;
+      }
     }
     for (const m of find('luminous')) m.material = emissiveMaterial(this.def.luminous.colour, this.def.luminous.strength);
     if (this.opts.vegetation) jobs.push(this.loadVegetation().catch((e) => console.warn('[world] vegetation', e)));

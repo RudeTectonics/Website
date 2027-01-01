@@ -3,6 +3,99 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 2 January 2027 (v10): the owner's second refinement pass
+
+One brief from the owner (18 points), taken in full. One bake on an RTX 4090 (996 s at 224 samples; the pod at most $0.49; GPU spend to date about $5.92 of the approved $6, so
+there is no room for another bake under this approval). Tests ran in Chromium with
+a software GPU (SwiftShader) against the static build: they show function, layout, memory and relative cost, not real
+frame rates. No real device was available.
+
+### The Architecture hall
+- **Removed at the owner's request:** St. Anthony Athletic Complex, Foothill Recovery Outpatient Center, and the two
+  other projects that had no image, Tysons Galleria and Penn Street Withdrawal and Recovery Center (`arch_w6`,
+  `arch_w9`, `arch_e4`, `arch_e10`). Their frames are gone from the bake; the remaining sixteen wall slots keep their
+  names and are spread evenly along the two walls (`museum4.py`, `WEST`/`EAST`).
+- **Every image on the walls is a watercolour.** The nine listed projects whose photographs hung as photographs (the
+  "several in the back") and the Marriott Marquis now hang watercolours made after those images by
+  `tools/museum/watercolour_drawings.py` (photo mode: the image's own edges and colours, no invented geometry; outputs
+  `private/projects/*/NN_wc.jpg`, git-ignored, and `photos/marriott-marquis-dc_wc.jpg`). `exhibits.json` gives each
+  image a `wc` path; the wall hangs it and falls back to the photograph only if it fails to load. Opened, a project
+  still shows its original images. The Marriott's wall credit reads "Watercolour after a photograph by APK, CC BY 4.0,
+  Wikimedia Commons" (the licence allows adaptation with credit). Where a project's first image made a weak watercolour
+  (aerials, crowds), a stronger one leads: Governors Lake 04, Atlanta United 02, Savannah 02.
+
+### The Art gallery
+- The wall's horizontal reveals (construction joints at 3.6 m and 7.2 m) are removed.
+- All works much larger: the opener 2.6 m square, the main wall's squares 1.8 to 2.3 m, the stacked pair 1.55 m, the
+  Ink Rain trio 2.1 m tall, the long painting 3.8 x 2.85 m, the antechamber's four 1.3 m, the mezzanine's 2.2 and 1.8
+  m. Cathedral on Oak stays at 1.83 m (6 ft) and the watercolour at 0.91 m (3 ft), the sizes the owner set in the
+  previous brief.
+
+### The garden
+- The pond runs out past the canopy, 36.7 x 26.4 m, with thirty-six planters on a regular 6 x 6 grid (6.6 x 4.5 m):
+  warm-white concrete, a 10 cm rim 8 cm above a bed of gravel, a shadow gap and a concealed line of light at the
+  waterline, two uplights and a spot in each (The Dark). A floating walkway runs up the door's aisle to a platform in
+  the middle of the water.
+- The trees are thin, delicate young olives (`olive.py`: `girth`, `stems`, `leaf`, `spread`): one or two slender stems,
+  small leaves, an open crown, 4.4 to 5.3 m tall, uplit.
+- The green wall (3.05 m, 10 ft) closes the garden on three sides, washed from below.
+- The water (`world.ts`, `waterMaterial`): a deep blue body and a slightly bluer sky in it, and lights in the water, a
+  warm glow at the foot of every planter of the grid (read from `world.json`'s new `pond` record), strong in The Dark,
+  faint by day; the baked line of light runs round the pond's edge under the water.
+
+### The installation (`synaptic.ts`)
+- The white arch the owner saw was the ivory Roman vault (the anamorphic arch went earlier): removed.
+- Around the column, 120 glowing strands (aqua, cyan, some copper, as the earlier installation) wind loosely up and
+  down it; its lines are brighter.
+- 28,000 particles make the column: above the dissolution each keeps arriving out of the air and settling on the
+  surface; below it they leave.
+- A woman's face, 3.4 m tall, in 30,000 particles beside the column, turned to the balcony: the face of the owner's own
+  painting *Ink Rain, Facing* (work_20), converted by `tools/museum/face_particles.py` into `installation/face.bin`
+  (703 KB). One half holds; the other disintegrates into the column and the strands. (A public-domain marble head from
+  The Met was the first idea; its image host is not reachable from this environment, and the owner's own face is the
+  better choice.)
+- The drawing come loose from its sheet: glowing datum lines at chosen levels with elevation markers and their values,
+  broken level rings about the column, two section cuts across the floor with bubbles and arrows (A-A, B-B), a
+  dimension up the column (8.680), the floor's grid with its bubbles, and perspective lines rising from the floor's edge
+  toward a point above the capital, fading out before the ceiling.
+- Nine draw calls (was six); phones get about half the strands, particles and lines.
+
+### Interface
+- The compass: INSTALLATION sits at the foot of the square (on phones as on desktop), the square lifted clear of the
+  screen's edge and a phone's home bar.
+- The light control is a light bulb in hairline and nothing else: drawn out in The Light, glowing warm in The Dark. Its
+  words remain for screen readers and as a tooltip.
+- The granite plaque is upright: 2.5 x 4.0 m (the same monumental scale), its text in two columns; the tour's view
+  steps back to take in its height.
+
+### Concepts & Houses
+Seven of the twelve residences redesigned and re-rendered (`tools/museum/houses.py`, CPU Cycles): desert houses in Palm
+Springs, La Quinta and Joshua Tree, a hillside house in Bel Air, the coastal bluff in Pacific Palisades, the canyon pad
+in Trousdale, townhouses in Beverly Hills; no generic lawns remain. All twelve are labelled "Conceptual design study";
+no client, award or construction is claimed. Plants Poly Haven does not have (Joshua tree, yucca, agave, ocotillo,
+barrel cactus) are modelled procedurally; v1 images are kept in `private_backup/concepts_v1/`.
+
+### Tests
+- Walks (nav2): all pass. Up the stair to the mezzanine, over the bridge to the balcony, down to the chamber floor,
+  out along the new walkway to the platform in the middle of the pond, back to the terrace, and up to the mezzanine.
+- Journey (qa3): passes. The tour has 76 stops over 614 m (four fewer, the removed projects); every required stop is
+  present. Look-around works in seven spaces (21-22 degrees, nothing opens by accident). The plaque's reading view opens
+  and closes. A model focuses on the first click and opens on the second. The compass reaches all five places,
+  Installation included at its new place. One page load, no errors.
+- Memory (mem8, emulated): desktop peak 402 MB (436 before), phone peak 350 MB (339 before), no context lost.
+- Compass layout, desktop and phone (iPhone 13 emulation): INSTALLATION under the square, clear of the edge; the bulb
+  glows in The Dark.
+- Screenshots of every changed room in both modes (the hall, the hang, the garden, the installation from the balcony
+  and the floor, the plaque). The first garden views showed the water's swell breaking reflections into zigzags at this
+  size; the swell was halved, and the night water given pool lights and a deeper blue, and checked again.
+
+### Known limits (v10)
+- The Governors Lake images are renderings (as their captions say); their watercolours read less well than the others
+  (aerials, crowds). The Savannah aerial and some interiors are faint.
+- The face reads as a face from the balcony and the chamber's east side; from the far side it is a cloud of points, by
+  design.
+- No real device was available: phones were emulated.
+
 ## 2 January 2027 (v9): rendering upgrade, and the owner's refinement brief
 
 Two briefs from the owner, taken together: the "photorealistic rendering engine upgrade" and "advanced architectural,

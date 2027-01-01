@@ -254,13 +254,14 @@ def _bezier(p0, p1, p2, n):
     return [p0 * ((1 - t) ** 2) + p1 * (2 * (1 - t) * t) + p2 * (t * t) for t in (i / (n - 1) for i in range(n))]
 
 
-def make_olive(seed, name=None, height=6.0, leafiness=1.0):
+def make_olive(seed, name=None, height=6.0, leafiness=1.0, girth=1.0, stems=None, leaf=1.0, spread=1.0):
+    """girth < 1 and stems 1-2 make a young, slender tree (2 January 2027: the garden's delicate olives)"""
     rng = random.Random(seed)
     nprng = np.random.default_rng(seed)
     M = _Mesh()
     tips = []
-    n_stems = rng.choice((2, 3, 3))
-    trunk_h = height * rng.uniform(0.24, 0.3)
+    n_stems = stems if stems else rng.choice((2, 3, 3))
+    trunk_h = height * rng.uniform(0.24, 0.3) * (1.0 + 0.5 * (1.0 - girth))
     spin = rng.choice((-1, 1))
     for s in range(n_stems):
         a = 2 * math.pi * s / n_stems + rng.uniform(-0.3, 0.3)
@@ -270,30 +271,30 @@ def make_olive(seed, name=None, height=6.0, leafiness=1.0):
         for i in range(16):
             t = i / 15
             ang = a + spin * t * rng.uniform(0.8, 1.4)
-            rad = 0.1 + 0.12 * math.sin(t * math.pi) + lean * t * t
+            rad = (0.1 + 0.12 * math.sin(t * math.pi)) * girth + lean * t * t
             pts.append(Vector((math.cos(ang) * rad, math.sin(ang) * rad, -0.05 + t * trunk_h * rng.uniform(0.97, 1.03))))
         top = pts[-1]
-        r0 = rng.uniform(0.15, 0.2) * height / 6.0
+        r0 = rng.uniform(0.15, 0.2) * height / 6.0 * girth
         radii = [r0 * (1.6 - 0.6 * min(1, i / 3)) * (1 - 0.35 * i / 15) for i in range(16)]
         M.tube(pts, radii, 12, 0.24, rng)
         # primary branches from the stem's top, spread all round: together the stems make one rounded crown
         nb = rng.randint(3, 4)
         for b in range(nb):
             ba = a + (b - (nb - 1) / 2) * rng.uniform(0.7, 1.1) + rng.uniform(-0.3, 0.3)
-            reach = height * rng.uniform(0.2, 0.36)
+            reach = height * rng.uniform(0.2, 0.36) * spread
             rise = height * rng.uniform(0.3, 0.5)
             p0 = top
             p2 = top + Vector((math.cos(ba) * reach, math.sin(ba) * reach, rise))
             p1 = (p0 + p2) * 0.5 + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), -rise * 0.15))
             bp = _bezier(p0, p1, p2, 9)
-            br = [radii[-1] * 0.7 * (1 - 0.75 * i / 8) + 0.01 for i in range(9)]
+            br = [radii[-1] * 0.7 * (1 - 0.75 * i / 8) + 0.01 * girth for i in range(9)]
             M.tube(bp, br, 8, 0.12, rng)
             # secondary branches along the outer half, each ending in foliage
             for c in range(rng.randint(3, 5)):
                 i0 = rng.randint(3, 7)
                 q0 = bp[i0]
                 ca = ba + rng.uniform(-1.5, 1.5)
-                L = height * rng.uniform(0.1, 0.2)
+                L = height * rng.uniform(0.1, 0.2) * spread
                 q2 = q0 + Vector((math.cos(ca) * L, math.sin(ca) * L, L * rng.uniform(-0.1, 0.6)))
                 q1 = (q0 + q2) * 0.5 + Vector((0, 0, -L * 0.12))
                 cp = _bezier(q0, q1, q2, 5)
@@ -306,11 +307,11 @@ def make_olive(seed, name=None, height=6.0, leafiness=1.0):
         for _ in range(n_cards):
             p = path[rng.randint(max(0, len(path) - 4), len(path) - 1)]
             g3 = lambda m, sd: m + max(-1.6, min(1.6, rng.gauss(0, 1))) * sd
-            off = Vector((g3(0, 0.5), g3(0, 0.5), g3(0.05, 0.32))) * (height / 6.0)
+            off = Vector((g3(0, 0.5), g3(0, 0.5), g3(0.05, 0.32))) * (height / 6.0) * spread
             c = p + off
             out = (off + d * 0.4 + Vector((0, 0, 0.25))).normalized()
             nrm = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0.3, 0.8))).normalized()
-            M.card(c, nrm, out, rng.uniform(0.38, 0.55) * (height / 6.0), rng.randint(0, 3), rng.uniform(-0.6, 0.6))
+            M.card(c, nrm, out, rng.uniform(0.38, 0.55) * (height / 6.0) * leaf, rng.randint(0, 3), rng.uniform(-0.6, 0.6))
     me = bpy.data.meshes.new(name or f"olive_{seed}")
     me.from_pydata([tuple(v) for v in M.v], [], M.f)
     uvl = me.uv_layers.new(name="UVMap")
