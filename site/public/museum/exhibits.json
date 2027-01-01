@@ -7,30 +7,6 @@
   },
   {
    "slot": "arch_w1",
-   "project": "mbs"
-  },
-  {
-   "slot": "arch_e1",
-   "project": "zmd"
-  },
-  {
-   "slot": "arch_w2",
-   "project": "amador"
-  },
-  {
-   "slot": "arch_e2",
-   "project": "longgang"
-  },
-  {
-   "slot": "arch_w3",
-   "project": "gz"
-  },
-  {
-   "slot": "arch_e3",
-   "project": "bhhs"
-  },
-  {
-   "slot": "arch_w4",
    "reserved": {
     "name": "Las Vegas Convention Center – West Hall Expansion",
     "location": "Las Vegas, NV",
@@ -67,6 +43,93 @@
     ]
    },
    "portfolio_id": "lvcc-west-hall"
+  },
+  {
+   "slot": "arch_e1",
+   "reserved": {
+    "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
+    "location": "Marietta, GA",
+    "type": "Sports training facility",
+    "images": [
+     {
+      "src": "private/projects/atlanta-united/02.jpg",
+      "caption": "The building beside the pitches at dusk",
+      "kind": "photo",
+      "aspect": 1.208,
+      "wc": "private/projects/atlanta-united/02_wc.jpg"
+     },
+     {
+      "src": "private/projects/atlanta-united/01.jpg",
+      "caption": "The training ground building",
+      "kind": "photo",
+      "aspect": 1.881,
+      "wc": "private/projects/atlanta-united/01_wc.jpg"
+     },
+     {
+      "src": "private/projects/atlanta-united/03.jpg",
+      "caption": "The performance gym",
+      "kind": "photo",
+      "aspect": 1.165,
+      "wc": "private/projects/atlanta-united/03_wc.jpg"
+     },
+     {
+      "src": "private/projects/atlanta-united/04.jpg",
+      "caption": "The double-height lounge",
+      "kind": "photo",
+      "aspect": 0.925,
+      "wc": "private/projects/atlanta-united/04_wc.jpg"
+     }
+    ]
+   },
+   "portfolio_id": "atlanta-united-training"
+  },
+  {
+   "slot": "arch_w2",
+   "project": "amador"
+  },
+  {
+   "slot": "arch_e2",
+   "project": "mbs"
+  },
+  {
+   "slot": "arch_w3",
+   "reserved": {
+    "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
+    "location": "Washington, DC",
+    "type": "Hotel and residential",
+    "images": [
+     {
+      "src": "private/projects/courtyard-dc/01.jpg",
+      "caption": "The corner at dusk",
+      "kind": "photo",
+      "aspect": 1.236,
+      "wc": "private/projects/courtyard-dc/01_wc.jpg"
+     },
+     {
+      "src": "private/projects/courtyard-dc/02.jpg",
+      "caption": "The entrance and its screened facade",
+      "kind": "photo",
+      "aspect": 1.497,
+      "wc": "private/projects/courtyard-dc/02_wc.jpg"
+     },
+     {
+      "src": "private/projects/courtyard-dc/03.jpg",
+      "caption": "The street front with the historic building",
+      "kind": "photo",
+      "aspect": 1.5,
+      "wc": "private/projects/courtyard-dc/03_wc.jpg"
+     }
+    ]
+   },
+   "portfolio_id": "courtyard-residence-inn-dc"
+  },
+  {
+   "slot": "arch_e3",
+   "project": "bhhs"
+  },
+  {
+   "slot": "arch_w4",
+   "project": "longgang"
   },
   {
    "slot": "arch_w5",
@@ -169,42 +232,7 @@
   },
   {
    "slot": "arch_e6",
-   "reserved": {
-    "name": "Children's Healthcare of Atlanta Training Ground – Atlanta United FC",
-    "location": "Marietta, GA",
-    "type": "Sports training facility",
-    "images": [
-     {
-      "src": "private/projects/atlanta-united/02.jpg",
-      "caption": "The building beside the pitches at dusk",
-      "kind": "photo",
-      "aspect": 1.208,
-      "wc": "private/projects/atlanta-united/02_wc.jpg"
-     },
-     {
-      "src": "private/projects/atlanta-united/01.jpg",
-      "caption": "The training ground building",
-      "kind": "photo",
-      "aspect": 1.881,
-      "wc": "private/projects/atlanta-united/01_wc.jpg"
-     },
-     {
-      "src": "private/projects/atlanta-united/03.jpg",
-      "caption": "The performance gym",
-      "kind": "photo",
-      "aspect": 1.165,
-      "wc": "private/projects/atlanta-united/03_wc.jpg"
-     },
-     {
-      "src": "private/projects/atlanta-united/04.jpg",
-      "caption": "The double-height lounge",
-      "kind": "photo",
-      "aspect": 0.925,
-      "wc": "private/projects/atlanta-united/04_wc.jpg"
-     }
-    ]
-   },
-   "portfolio_id": "atlanta-united-training"
+   "project": "zmd"
   },
   {
    "slot": "arch_w7",
@@ -281,35 +309,7 @@
   },
   {
    "slot": "arch_w8",
-   "reserved": {
-    "name": "Courtyard & Residence Inn Washington Downtown / Convention Center",
-    "location": "Washington, DC",
-    "type": "Hotel and residential",
-    "images": [
-     {
-      "src": "private/projects/courtyard-dc/01.jpg",
-      "caption": "The corner at dusk",
-      "kind": "photo",
-      "aspect": 1.236,
-      "wc": "private/projects/courtyard-dc/01_wc.jpg"
-     },
-     {
-      "src": "private/projects/courtyard-dc/02.jpg",
-      "caption": "The entrance and its screened facade",
-      "kind": "photo",
-      "aspect": 1.497,
-      "wc": "private/projects/courtyard-dc/02_wc.jpg"
-     },
-     {
-      "src": "private/projects/courtyard-dc/03.jpg",
-      "caption": "The street front with the historic building",
-      "kind": "photo",
-      "aspect": 1.5,
-      "wc": "private/projects/courtyard-dc/03_wc.jpg"
-     }
-    ]
-   },
-   "portfolio_id": "courtyard-residence-inn-dc"
+   "project": "gz"
   },
   {
    "slot": "arch_e8",
@@ -569,5 +569,6 @@
  "_note_photos": "Where the owner has no image of a listed project, an openly licensed photograph of the completed building from Wikimedia Commons hangs in its frame, credited as a third-party photograph, never as the architect's own: today only the Marriott Marquis, Washington, DC. Projects with no image at all show 'Image pending'.",
  "_note_images": "26 December 2026: the owner's own project images (from their project folders) hang on the listed projects that had none, and are added to the further images of Javits, Zhumadian, Longgang and Amador; they live in museum/private/projects/ (git-ignored, private preview only). Renderings are captioned as renderings. Their owner-supplied images replace the Wikimedia Commons photographs of Las Vegas and Charleston.",
  "_note_arch_removed": "2 January 2027: Tysons Galleria, St. Anthony Athletic Complex, Foothill Recovery Outpatient Center and Penn Street Withdrawal and Recovery Center removed from the hall at the owner's request (no image).",
- "_note_wc": "2 January 2027: every image on the Architecture hall's walls is a watercolour (tools/museum/watercolour_drawings.py, made from the image itself: its own edges and colours, no invented geometry); opened, a project shows its original images."
+ "_note_wc": "2 January 2027: every image on the Architecture hall's walls is a watercolour (tools/museum/watercolour_drawings.py, made from the image itself: its own edges and colours, no invented geometry); opened, a project shows its original images.",
+ "_note_models": "3 January 2027: the hall re-hung so that each model stands in front of its own project's image: Mercedes-Benz Stadium (e2), Longgang (w4), Zhumadian (e6), Guangzhou (w8), Javits (end wall, its plinth before it)."
 }

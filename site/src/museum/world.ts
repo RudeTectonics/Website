@@ -63,6 +63,10 @@ export const U = {
 /** the room's reflection probe (probes.ts), for the materials that reflect: the floors and the glass */
 const PU = PROBE_U;
 
+/** (3 January 2027) groups whose light maps stay at full size wherever the visitor is: the board-formed walls (small,
+ *  seen from the whole garden) */
+const ALWAYS_FULL = new Set(['bfwall']);
+
 const VS = /* glsl */`
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -72,8 +76,30 @@ function lmMaterial(lm: THREE.Texture, enc: WorldDef['encode'], floor: number, b
     vertexShader: VS,
     fragmentShader: AGX + PROBE_GLSL + /* glsl */`
 uniform sampler2D lm, lmx; uniform float uLogMax, uR0, uFloor, uMix, uDayK; uniform float uExposure, uMirror, uHasRefl; uniform sampler2D uRefl;
-uniform vec2 uRes; uniform vec3 uCam; uniform sampler2D tDetF, tDetW; uniform float uDet;
+uniform vec2 uRes; uniform vec3 uCam; uniform sampler2D tDetF, tDetW; uniform float uDet; uniform float uBoard;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+float bhash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (3 January 2027) board-formed concrete at its real scale, over the baked light: boards 150 mm high laid level in
+// staggered 2.4 m lengths, each with its own tone and the grain of the timber it was cast against, hairline joints
+// between the boards, and the tie holes of the formwork on a 600 x 450 mm grid. The fine marks fade by pixel size so
+// they never shimmer
+float boardForm(vec3 w, vec3 n){
+  float u = abs(n.x) > abs(n.z) ? w.z : w.x;           // along the wall
+  float h = w.y / 0.15;                                 // in boards
+  float bi = floor(h), bf = fract(h);
+  float seg = floor((u + mod(bi, 3.0) * 0.8) / 2.4);
+  float tone = bhash(vec2(bi, seg)) - 0.5;
+  float grain = texture2D(tDetW, vec2(u * 0.55 + bi * 0.37, w.y * 7.0)).r - 0.5;
+  float fw = fwidth(h) * 0.15 + 1e-5;                  // a pixel, in metres across the boards
+  float jd = min(bf, 1.0 - bf) * 0.15;
+  float joint = (1.0 - smoothstep(0.0012, 0.0012 + fw, jd)) * clamp(0.004 / fw, 0.0, 1.0);
+  float su = fract((u + 0.3) / 0.6) - 0.5, sv = fract((w.y - 0.2) / 0.45) - 0.5;
+  float td = length(vec2(su * 0.6, sv * 0.45));
+  float fu = fwidth(td) + 1e-5;
+  float hole = (1.0 - smoothstep(0.011, 0.011 + fu * 1.5, td)) * clamp(0.02 / (fu * 8.0), 0.0, 1.0);
+  float ring = (1.0 - smoothstep(0.0, fu * 1.5, abs(td - 0.019))) * 0.5 * clamp(0.02 / (fu * 8.0), 0.0, 1.0);
+  return 1.0 + tone * 0.13 + grain * 0.10 - joint * 0.28 - hole * 0.5 - ring * 0.12;
+}
 // (1 January 2027) the light maps are sampled with a cubic B-spline (four bilinear reads): bilinear sampling showed the
 // texels as soft blocks up close ("pixelated walls"). The screen-space dither that used to be added here is gone: it
 // stayed fixed on the screen while the walls moved beneath it, so the grain swam as the visitor walked; the bake already
@@ -127,6 +153,9 @@ void main(){
       float Fr = (0.01 + 0.07 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0)) * pw;
       r = r * (1.0 - Fr) + probeLight(vW, reflect(-V, N), 4.2) * Fr;
     }
+  } else if (uBoard > 0.0) {
+    vec3 n = normalize(vN);
+    r *= mix(1.0, boardForm(vW, n), 1.0 - abs(n.y));
   } else if (near > 0.0 && false) {
     // walls and ceilings: a soft grain, projected along the surface's own axis
     vec3 n = abs(normalize(vN));
@@ -136,7 +165,7 @@ void main(){
   }
   gl_FragColor = uMirror > 0.5 ? vec4(r * uExposure, 1.0) : vec4(tone(r * uExposure), 1.0);
 }`,
-    uniforms: { lm: { value: lm }, lmx: { value: black }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, ...U, ...PU },
+    uniforms: { lm: { value: lm }, lmx: { value: black }, uLogMax: { value: Math.log2(1 + enc.rmax / enc.r0) }, uR0: { value: enc.r0 }, uFloor: { value: floor }, uBoard: { value: 0 }, ...U, ...PU },
     side: THREE.DoubleSide,
   });
 }
@@ -265,7 +294,7 @@ void main(){
   vec2 s = gl_FragCoord.xy / uRes;
   vec3 refl = uHasRefl > 0.5 ? textureLod(uRefl, s + N.xz * 0.4, 0.6).rgb : sky * 1.1;
   // the sun's glint (The Light): where a ripple turns the sun to the eye, a point of light (it blooms)
-  refl += vec3(1.0, 0.95, 0.87) * pow(max(dot(Rd, sunDir), 0.0), 700.0) * 45.0 * (1.0 - uMix);
+  refl += vec3(1.0, 0.95, 0.87) * pow(max(dot(Rd, sunDir), 0.0), 900.0) * 14.0 * (1.0 - uMix);      // (3 January 2027) softer on the calmer water
   // (2 January 2027, the owner: the water with a blue tint) a deep blue body, and the sky it holds a little bluer
   refl *= mix(vec3(0.86, 0.95, 1.06), vec3(0.62, 0.8, 1.05), uMix);
   vec3 r = mix(vec3(0.004, 0.018, 0.034), vec3(0.004, 0.024, 0.06), uMix) * (1.0 - F) + refl * max(F, 0.16) * mix(1.0, 0.2, uMix);
@@ -703,7 +732,7 @@ export class World {
     if (this.xOn) this.focusX(name);
     const job = ++this.focusJob;
     for (const [n, t] of [...this.full]) {
-      if (n === name) continue;
+      if (n === name || ALWAYS_FULL.has(n)) continue;
       const sm = this.small.get(n);
       const swap = (st: THREE.Texture) => { for (const m of this.mats.get(n) ?? []) m.uniforms.lm.value = st; t.dispose(); this.full.delete(n); };
       if (sm) swap(sm);
@@ -728,7 +757,7 @@ export class World {
     const url = g && (full ? g.lightmap_x : g.lightmap_x_small);
     if (!url) return Promise.resolve();
     return this.texture(this.base + url).then((t) => {
-      if (!this.xOn || (full && this.focusName !== name)) { t.dispose(); return; }
+      if (!this.xOn || (full && this.focusName !== name && !ALWAYS_FULL.has(name))) { t.dispose(); return; }
       const into = full ? this.xFull : this.xSmall, prev = into.get(name);
       into.set(name, t);
       if (!full && this.xFull.has(name)) return;           // the larger one is already showing
@@ -739,7 +768,7 @@ export class World {
   }
   private focusX(name: string) {
     for (const [n, t] of [...this.xFull]) {
-      if (n === name) continue;
+      if (n === name || ALWAYS_FULL.has(n)) continue;
       this.xFull.delete(n);
       const sm = this.xSmall.get(n);
       if (sm) this.setX(n, sm); else { this.setX(n, this.black); this.loadX(n, false); }
@@ -752,7 +781,7 @@ export class World {
     this.xOn = on;
     if (!on) return Promise.resolve();
     const here = this.focusName && !this.opts.small ? this.loadX(this.focusName, true) : Promise.resolve();
-    for (const g of this.def.groups) if (g.lightmap_x_small && !this.xSmall.has(g.name)) this.loadX(g.name, false);
+    for (const g of this.def.groups) if (g.lightmap_x_small && !this.xSmall.has(g.name)) this.loadX(g.name, !this.opts.small && ALWAYS_FULL.has(g.name));
     return here;
   }
   get hasExhibition() { return this.def.groups.some((g) => !!g.lightmap_x); }
@@ -824,7 +853,7 @@ export class World {
     black.needsUpdate = true;
     this.black = black;
     // the rooms first in the order a visitor meets them; each shows as soon as its light map is on the GPU
-    const order = ['pavilion', 'architecture', 'gallery', 'court', 'vision', 'drum', 'exterior'];
+    const order = ['pavilion', 'architecture', 'gallery', 'court', 'bfwall', 'vision', 'drum', 'exterior'];
     const groups = [...this.def.groups].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
     this.total = groups.length;
     const jobs: Promise<void>[] = [];
@@ -833,6 +862,7 @@ export class World {
       for (const { m } of meshes) this.solids.push(m);
       const mats = meshes.map(({ m, floor }) => {
         const mat = lmMaterial(black, this.def.encode, floor ? (g.name === 'architecture' ? 0.55 : 1.0) : 0, black);
+        if (g.name === 'bfwall') mat.uniforms.uBoard.value = 1;
         m.material = mat;
         m.frustumCulled = true;
         if (floor) { m.layers.set(2); this.floors.push(m); }
@@ -841,8 +871,8 @@ export class World {
       });
       this.mats.set(g.name, mats);
       // the first room is loaded at full size straight away (the visit begins there); the others at half size
-      const first = !this.opts.small && g.name === 'pavilion';
-      if (first) this.focusName = 'pavilion';
+      const first = !this.opts.small && (g.name === 'pavilion' || ALWAYS_FULL.has(g.name));
+      if (first && g.name === 'pavilion') this.focusName = 'pavilion';
       const job = this.texture(this.base + (first ? g.lightmap : g.lightmap_small)).then((t) => {
         (first ? this.full : this.small).set(g.name, t);
         for (const mat of mats) mat.uniforms.lm.value = t;

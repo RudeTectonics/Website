@@ -3,6 +3,144 @@
 The site's main flow, from 9 December 2026. It replaces the city and journey (`site/city.html`, kept and unlinked;
 "Do not return to the previous virtual-city concept").
 
+## 3 January 2027 (v11): destinations, the installation reworked, models, the swarm
+
+The owner's third brief, taken in full. One bake on an RTX 4090 (850 s at 256 samples; the pod at most $0.33). The GPU
+approval was raised by the owner to $7.50 for this round; spend to date is about $6.25. Tests ran in Chromium with a
+software GPU (SwiftShader) against the static build: they show function, layout, memory and relative cost, not real
+frame rates. No real device was available.
+
+### The Art gallery (baked)
+- No stacked paintings: all twelve works of the long wall hang in one row, the gaps even (0.67 m).
+- Cathedral on Oak is 12 ft (3.66 m) tall, in its float frame.
+- The watercolour by the west door: 3.8 x 2.73 m in a slim float frame, about nine times its former area. It is as
+  wide as the wall between the gallery's corner and the opening allows (4.05 m), and it stays under the mezzanine as
+  the owner chose. Ten times the area would need 4.5 m.
+
+### Navigation: destination circles (`dest.ts`)
+- 61 soft white rings on the floors, checked against the walk grid when the museum loads:
+  - the atrium at its quarters, and a place before the plaque and each inscription;
+  - the hall down its axis between the tables and along both aisles;
+  - the gallery at its quarters;
+  - the mezzanine, the bridge and the balcony (upstairs);
+  - the antechamber, and seven round the installation;
+  - the garden's terrace, walkway, platform and east path;
+  - Concepts at its quarters.
+- Behaviour:
+  - Selecting a circle walks there, up the stair when it is upstairs.
+  - A click on the floor goes to the circle nearest the point clicked.
+  - A drag anywhere looks all round.
+  - The wheel draws the view in or out instead of walking.
+  - A swipe on a phone only looks.
+  - Circles fade with distance, hide the one the visitor stands on, and brighten under the pointer.
+
+### The installation (`synaptic.ts`, `face_particles.py`)
+- The face:
+  - It has no border: beyond an uneven inner edge its weight falls away, and particles bleed out past it.
+  - Ink drips run down from the lower face and the jaw and keep running.
+  - The eyes glow blue, found in the painting by the script.
+  - 34,000 particles in `face.bin`, seven floats each.
+- Her hair: 720 strands (260 on phones) from the head's edge, carried by a slow swirl round the column, up and down the
+  whole room, fading as they go.
+- The crow at the base:
+  - In pixels, 3.4 cm square, built from simple volumes (body, head, heavy beak, fanned tail, wings, legs). No image is
+    used.
+  - One half is its surface, dark with a blue-violet sheen. The other is cut away: the section is drawn as a pixel field
+    in red with a hatch, the skeleton bright.
+  - Architectural fragments fly off the section into the face, turning and dissolving as they arrive: cubes, arches,
+    columns, stairs, windows, pediments, beams.
+- The column, far more detailed:
+  - Four more lines to every flute in 6 cm segments.
+  - A ring of its section at every module, with the module's value.
+  - Vignola's construction of the entasis beside it.
+  - An entablature fragment over the capital (three fasciae, frieze, cornice with dentils), its ends coming apart.
+- The notation:
+  - Twelve wireframe Platonic solids with their radii.
+  - A grid plane behind the face.
+  - Construction lines through the eyes and the axis, with ticks.
+  - A node-and-arrow diagram.
+  - A net of connected points.
+  - About 140 fractions, decimals, angles and datums set through the room, a few recomputing.
+- Lasers: 30 beams from the wall to the eyes, the capital, the crow or across the room, red, white and cyan. Seven line
+  weights from 2 to 28 mm, never thinner than a pixel.
+- The chamber (baked): a slot of red light behind a low dark lip runs round the foot of the wall. The wall rises out of
+  a red glow that fades upward, with the source unseen (after James Turrell).
+
+### The hall's models (`models.ts`)
+- The models:
+  - Five interpretive models drawn by the site, each in front of its own project's image. The hall was re-hung for
+    this, and the tables and the Javits plinth moved in the bake.
+  - They are Mercedes-Benz Stadium (1:350), Longgang (1:300), Zhumadian (1:450), Guangzhou (1:450) and the Javits
+    expansion (1:200).
+  - Their forms are read from the owner's images of the projects; they are not survey models.
+- Made as a model maker would:
+  - white massing on a base board with its streets scored in;
+  - clear acrylic glass with its mullion grid drawn fine;
+  - roof ribs, fins, space frames, petals, the halo board and small trees;
+  - floors lit warm behind the glass, with city blocks' windows lit, glowing after dark.
+- Each can be selected: the first click brings the visitor to it, the second opens the project.
+
+### The garden (baked)
+- The planters stand 6 in (0.15 m) above the water.
+- The green wall is now board-formed concrete. The bake lights it as its own group; the site lays the boards over it at
+  their real size (150 mm boards in staggered 2.4 m lengths, hairline joints, tie holes on a 600 x 450 mm grid).
+- At its foot: a narrow gravel bed with a few low grasses between the uplights.
+- The court's light map now covers the whole extended garden. The far planters and the back wall had fallen into the
+  low-resolution exterior map in v10.
+
+### The opening (`swarm.ts`)
+- The swarm:
+  - At the film's hand-over, 320,000 hairlines (90,000 on phones and the low profile) are flung out in every direction
+    round the visitor, turning and travelling.
+  - Within about a second and a half each folds onto one of the museum's edges, giving up its light as it lands.
+  - They are generated on the GPU from their index alone, with no geometry stored.
+  - Each is one pixel at under a twentieth of a line's light: as fine as a line can be drawn (a line cannot be
+    thinner than a pixel).
+  - Against the roughly 250 segments of the drawing, they are about 1,300 times as many on a desktop and 350 times on
+    a phone.
+- The drawing is finer still (0.22 px half-width) and complete in about 1.6 s (3.0 s before).
+- The light comes in from 3.0 to 4.4 s, with the music's release. The sequence lasts 5.0 s (6.4 s before).
+
+### From the owner's inspiration sheets ("use the inspiration")
+- The round room lit from above, in the interiors sheet (no. 7), and the shafts falling through the dark (nos. 8, 11).
+  The chamber's red cove already answers the room. Fourteen fine shafts of light (seven on phones) now fall from the
+  ceiling round the installation, each landing in a soft pool on the floor; they stand still while everything else
+  moves. Each destination circle holds a faint pool of light within its ring.
+- The hand-drawn sheet's construction lines: over half of the swarm's lines are the museum's own edges drawn long past
+  both corners, a little off their place, sliding and shortening onto the true line as a draughtsman's line settles.
+  The rest come in loose from anywhere.
+
+### Tests
+- Walks (nav2): all pass on the new bake. Up the stair to the mezzanine, over the bridge to the balcony, down to the
+  chamber floor, out along the walkway to the platform in the pond, back to the terrace, and up to the mezzanine.
+- Destinations (new test): 61 circles, 4 upstairs.
+  - Clicking a circle on screen walks there; one on the mezzanine, selected from the gallery floor, is reached up the
+    stair.
+  - A floor click ends on a circle.
+  - The wheel changes the field of view (56 to 70 degrees) and moves nothing.
+- Journey (qa3): passes.
+  - The tour has 77 stops over 610 m.
+  - Look-around works in seven spaces.
+  - The plaque's reading view opens and closes.
+  - The Javits model, now before the end wall, focuses on the first click and opens its project on the second.
+  - The compass reaches all five places.
+  - One page load, no errors.
+- Memory (mem8, emulated): desktop peak 451 MB (402 before), from the larger garden light map and the walls' own map.
+  Phone peak 385 MB (350 before). No context lost.
+- Screenshots of every changed room in both modes, the models, the chamber, and the opening at fixed moments. Fixes
+  made after looking:
+  - a numeral near the balcony filled the corner, huge and mirrored (labels now keep clear and fade up close);
+  - the crow read as a white bird (now dark, with a heavier beak and longer tail);
+  - the swarm piled into a glare where it landed (each line now fades as it lands);
+  - the sun's glint on the calmer water was too strong.
+
+### Known limits (v11)
+- The watercolour is about nine times its former area, not ten (the wall's width).
+- The face reads as a face from the balcony and the chamber's east side. From the far side it is a cloud of points, by
+  design.
+- The emulated browser runs at 1 to 5 frames a second, so the swarm's motion and the walks' pace could not be judged
+  there. A real device is needed for both.
+
 ## 2 January 2027 (v10): the owner's second refinement pass
 
 One brief from the owner (18 points), taken in full. One bake on an RTX 4090 (996 s at 224 samples; the pod at most $0.49; GPU spend to date about $5.92 of the approved $6, so

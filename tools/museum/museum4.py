@@ -826,7 +826,11 @@ gap_strip("agap_e", AW - g, AW, AY0, AY1)
 gap_strip("agap_n", -AW, AW, AY1 - g, AY1)
 
 # sculptural tables, white models (abstractions of the projects; the models are interpretive, not survey models)
-TABLES = [("javits", 29.0), ("mbs", 41.0), ("longgang", 53.0), ("zmd", 65.0), ("gz", 75.0)]
+# (3 January 2027, the owner: the models reflect the project on the wall) each table stands in front of its own project's
+# image (exhibits.json: e2 Mercedes-Benz Stadium, w4 Longgang, e6 Zhumadian, w8 Guangzhou), the Javits plinth before
+# the end wall where the Javits hangs. The models themselves are drawn by the site (models.ts: fine detail, lit from
+# inside), so the bake holds only the tables and the plinth.
+TABLES = [("mbs", 33.0), ("longgang", 45.1), ("zmd", 55.5), ("gz", 67.6), ("javits", 74.5)]
 SCULPT = []
 
 
@@ -940,9 +944,9 @@ def plinth(i, cy, L=2.7, W=1.75, H=0.86):
 
 
 for i, (kind, cy) in enumerate(TABLES):
-    model(kind, cy, plinth(i, cy) if kind == "javits" else table(i, cy))
+    plinth(i, cy) if kind == "javits" else table(i, cy)          # (3 January 2027) the models are the site's
 # two benches on the axis between the tables: oiled oak on graphite, a sage felt seat
-for k, by in enumerate((35.0, 59.0)):
+for k, by in enumerate((39.5, 61.0)):                # (3 January 2027) between the re-spaced tables
     obox(f"bench_{k}_leg_a", -1.05, by, 0.2, 0.08, 0.42, 0.4, 0, GRAPHITE)
     obox(f"bench_{k}_leg_b", 1.05, by, 0.2, 0.08, 0.42, 0.4, 0, GRAPHITE)
     obox(f"bench_{k}_top", 0, by, 0.42, 2.4, 0.48, 0.05, 0, OAK_B)
@@ -1082,22 +1086,24 @@ for nm, a0, a1, b0, b1 in SLABS:
 box("platform_bench", PLAT[0] + 0.45, PLAT[0] + 0.95, PLAT[2] + 0.6, PLAT[3] - 0.6, 0.3, 0.58, GARDEN_CONC)        # along its west side
 box("platform_bench_plinth", PLAT[0] + 0.55, PLAT[0] + 0.85, PLAT[2] + 0.8, PLAT[3] - 0.8, 0.12, 0.3, DARK_STONE)
 # the thirty-six planters
-TREE_Z = 0.44
+# (3 January 2027, the owner: the planters 6 in above the water) the rim stands 0.15 m above the water's surface (-0.02)
+TREE_Z = 0.085
 TRUNKS = [(gx, gy) for gy in GRID_Y for gx in GRID_X]
 RIM = 0.1
+PL_TOP, PL_BED = 0.13, 0.085
 for i, (tx, ty) in enumerate(TRUNKS):
     # a concrete planter, its rim standing 8 cm above a bed of gravel at the tree's foot
-    box(f"planter_{i}", tx - PHB, tx + PHB, ty - PHB, ty + PHB, 0.0, 0.42, GARDEN_CONC)
+    box(f"planter_{i}", tx - PHB, tx + PHB, ty - PHB, ty + PHB, 0.0, PL_BED, GARDEN_CONC)
     for nm, (a0, a1, b0, b1) in {"s": (tx - PHB, tx + PHB, ty - PHB, ty - PHB + RIM), "n": (tx - PHB, tx + PHB, ty + PHB - RIM, ty + PHB),
                                  "e": (tx + PHB - RIM, tx + PHB, ty - PHB + RIM, ty + PHB - RIM), "w": (tx - PHB, tx - PHB + RIM, ty - PHB + RIM, ty + PHB - RIM)}.items():
-        box(f"planter_{i}_rim_{nm}", a0, a1, b0, b1, 0.42, 0.5, GARDEN_CONC)
+        box(f"planter_{i}_rim_{nm}", a0, a1, b0, b1, PL_BED, PL_TOP, GARDEN_CONC)
     box(f"planter_{i}_gap", tx - PHB + 0.03, tx + PHB - 0.03, ty - PHB + 0.03, ty + PHB - 0.03, -0.42, 0.0, DARK_STONE)
-    box(f"planter_{i}_gravel", tx - PHB + RIM, tx + PHB - RIM, ty - PHB + RIM, ty + PHB - RIM, 0.42, 0.455, GRAVEL)
+    box(f"planter_{i}_gravel", tx - PHB + RIM, tx + PHB - RIM, ty - PHB + RIM, ty + PHB - RIM, PL_BED, PL_BED + 0.025, GRAVEL)
     for nm, (a0, a1, b0, b1) in {"s": (tx - PHB, tx + PHB, ty - PHB - 0.04, ty - PHB - 0.01), "n": (tx - PHB, tx + PHB, ty + PHB + 0.01, ty + PHB + 0.04),
                                  "e": (tx + PHB + 0.01, tx + PHB + 0.04, ty - PHB, ty + PHB), "w": (tx - PHB - 0.04, tx - PHB - 0.01, ty - PHB, ty + PHB)}.items():
         box(f"xl_planterline_{i}_{nm}", a0, a1, b0, b1, 0.0, 0.012, PLANTER_GLOW)
     for j, (dx, dy) in enumerate(((0.42, -0.42), (-0.45, 0.38))):
-        cyl(f"olive_uplight_{i}_{j}", tx + dx, ty + dy, 0.455, 0.47, 0.05, UPLIGHT_GLOW, 12)
+        cyl(f"olive_uplight_{i}_{j}", tx + dx, ty + dy, PL_BED + 0.025, PL_BED + 0.04, 0.05, UPLIGHT_GLOW, 12)
 # the green wall, across the back and down the east side
 def _green_wall_mat():
     m = bpy.data.materials.new("green_wall")
@@ -1124,11 +1130,20 @@ def _green_wall_mat():
     nt.links.new(vo.outputs["Distance"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 GREEN_WALL = _green_wall_mat()
-box("green_wall", GX1 + 2.0, GW_X[1], GW_Y[0], GW_Y[1], 0.0, 3.05, GREEN_WALL)
-box("green_wall_e", GW_X[0], GW_X[1], KY1, GW_Y[0], 0.0, 3.05, GREEN_WALL)
-box("green_wall_w", GX1 + 2.0, GX1 + 2.08, TERR, GW_Y[0], 0.0, 3.05, GREEN_WALL)          # a planted skin on the court's west wall
-box("green_wall_cap", GX1 + 2.0, GW_X[1], GW_Y[0] - 0.02, GW_Y[1] + 0.02, 3.05, 3.1, GARDEN_CONC)
-box("green_wall_e_cap", GW_X[0] - 0.02, GW_X[1] + 0.02, KY1, GW_Y[0], 3.05, 3.1, GARDEN_CONC)
+# (3 January 2027, the owner: the green wall becomes board-formed concrete, at its real scale, with minimal planting at
+# its foot and uplighting) the walls are baked as their own group (bake4: "bfwall") in a plain mid-grey; the site lays
+# the boards over them at their true size (150 mm boards, staggered 2.4 m lengths, tie holes on a 600 x 450 mm grid)
+BF_CONC = plain("board_formed", (0.50, 0.49, 0.47), 0.86)
+box("bf_wall_n", GX1 + 2.0, GW_X[1], GW_Y[0], GW_Y[1], 0.0, 3.05, BF_CONC)
+box("bf_wall_e", GW_X[0], GW_X[1], KY1, GW_Y[0], 0.0, 3.05, BF_CONC)
+box("bf_wall_w", GX1 + 2.0, GX1 + 2.06, TERR, GW_Y[0], 0.0, 3.05, BF_CONC)           # a board-formed face on the court's west wall
+# a narrow bed of gravel at the foot of each wall, with a few low grasses between the uplights
+box("bf_bed_n", GX1 + 2.3, GW_X[0] - 0.05, GW_Y[0] - 0.3, GW_Y[0], 0.0, 0.035, GRAVEL)
+box("bf_bed_e", GW_X[0] - 0.3, GW_X[0], KY1 + 0.3, GW_Y[0] - 0.3, 0.0, 0.035, GRAVEL)
+box("bf_bed_w", GX1 + 2.06, GX1 + 2.34, TERR + 0.2, GW_Y[0] - 0.3, 0.0, 0.035, GRAVEL)
+BF_GRASS = [(GX0 - 2.75 - 2.3 * k, GW_Y[0] - 0.15) for k in range(40) if GX0 - 2.75 - 2.3 * k > GX1 + 2.8]
+BF_GRASS += [(GW_X[0] - 0.15, KY1 + 2.35 + 2.3 * k) for k in range(20) if KY1 + 2.35 + 2.3 * k < GW_Y[0] - 0.8]
+BF_GRASS += [(GX1 + 2.2, TERR + 2.15 + 2.3 * k) for k in range(20) if TERR + 2.15 + 2.3 * k < GW_Y[0] - 0.8]
 box("court_paving_back", GX1 + 2.0, GW_X[1], GW_Y[1], GW_Y[1] + 1.2, -0.02, 0.03, GARDEN_CONC)
 GW_LIGHTS = [(GX0 - 1.6 - 2.3 * k, GW_Y[0] - 0.22, 0) for k in range(40) if GX0 - 1.6 - 2.3 * k > GX1 + 2.6]
 GW_LIGHTS += [(GW_X[0] - 0.22, KY1 + 1.2 + 2.3 * k, 1) for k in range(20) if KY1 + 1.2 + 2.3 * k < GW_Y[0] - 0.6]
@@ -1141,6 +1156,11 @@ DA = math.asin(2.45 / DR)                    # half-angle of the opening, seen f
 ring("drum_wall", DC[0], DC[1], DR, DR + 0.9, 0.0, DH, CHAMBER, a0=DA, a1=2 * math.pi - DA, n=160)
 ring("drum_lintel", DC[0], DC[1], DR, DR + 0.9, AH2, DH, CHAMBER, a0=-DA - 0.002, a1=DA + 0.002, n=24)
 cyl("drum_roof", DC[0], DC[1], DH, DH + 0.7, DR + 0.9, CHAMBER, verts=160)       # closed: no oculus, no daylight
+# (3 January 2027, the owner: a red glow, hidden light at the floor washing up the walls, as a James Turrell room) a slot
+# of red light runs round the foot of the wall behind a low dark lip: the source is never seen, the wall rises out of
+# a red glow that fades upward and the floor's edge takes a little of it
+ring("drum_cove_lip", DC[0], DC[1], DR - 0.42, DR - 0.34, 0.0, 0.16, bpy.data.materials["shadow_gap"], a0=DA + 0.03, a1=2 * math.pi - DA - 0.03, n=160)
+ring("drum_cove_light", DC[0], DC[1], DR - 0.33, DR - 0.02, -0.02, 0.005, light_emitter("drum_cove", (1.0, 0.09, 0.04), 30.0), a0=DA + 0.03, a1=2 * math.pi - DA - 0.03, n=160)
 # the short passage from the gallery's end wall to the drum
 PX0, PX1 = GX1 - T, DC[0] + DR * math.cos(DA) - 0.4
 # (1 January 2027) the antechamber rises to 8.6 m: the bridge crosses it on the axis, and two slots of sky along its walls
@@ -1373,6 +1393,8 @@ for k, (seed, hh, st) in enumerate(((41, 4.8, 1), (57, 5.2, 2), (73, 4.5, 1))):
     PROTOS[f"olive_thin_{k}"] = o_
 for i, (tx, ty) in enumerate(TRUNKS):
     put(f"olive_thin_{i % 3}", tx, ty, 4.4 + 0.9 * ((i * 7) % 5) / 4, (i * 53) % 360, z=TREE_Z)
+for k, (gx_, gy_) in enumerate(BF_GRASS):                 # (3 January 2027) the minimal planting at the walls' foot
+    put("grass_medium_01" if k % 2 else "grass_medium_02", gx_, gy_, 0.45 + 0.12 * ((k * 5) % 3) / 2, (k * 67) % 360, z=0.03)
 # (2 January 2027) the landscape's olives beyond the garden (those that stood where the pond now runs are gone)
 for (x, y, h, a) in ((-61.0, 25.0, 6.6, 0), (-26.0, 41.0, 8.2, 1), (-38.0, 43.0, 7.2, 2), (-57.0, 44.0, 8.4, 0),
                      (-66.0, 46.0, 6.0, 2), (-68.0, 34.0, 7.4, 1), (-46.0, 52.0, 8.6, 0), (-72.0, 22.0, 6.2, 2)):
@@ -1535,7 +1557,8 @@ def picture_light(name, loc, target, power, cone_deg, blend=0.55):
 
 
 # the Javits model on its plinth: one soft spot from the vault (1 January 2027)
-picture_light("plight_model_javits", (0.0, TABLES[0][1] - 2.4, ASPR - 0.35), (0.0, TABLES[0][1], 1.0), 300, 48)
+JAV_Y = dict(TABLES)["javits"]
+picture_light("plight_model_javits", (0.0, JAV_Y - 2.4, ASPR - 0.35), (0.0, JAV_Y, 1.0), 300, 48)
 for f in FRAMES:
     if f["room"] != "architecture":
         continue
@@ -1569,18 +1592,22 @@ def place(fid, w, h, zc, gap_after, float_=False):
     ow = w + 2 * (0.034 if float_ else (max(0.08, 0.075 * max(w, h)) + 0.024))
     HANG.append((fid, x_ - ow / 2, zc, w, h, float_))
     x_ -= ow + gap_after
-place("art_s1", 2.3, 2.3, 2.05, 1.0)
-place("art_s2", 1.9, 1.9, 1.95, 0.35)
-place("art_s3", 1.9, 1.9, 1.95, 1.0)
-place("art_s4", 1.8, 1.8, 1.95, 1.0)
-st_x = x_ - outer_w(1.55, 1.55) / 2                # the stacked pair
-HANG += [("art_s5", st_x, 1.15, 1.55, 1.55, False), ("art_s6", st_x, 3.15, 1.55, 1.55, False)]
-x_ -= outer_w(1.55, 1.55) + 1.0
-for i, (asp, fid) in enumerate(INK):
-    place(fid, 2.1 * asp, 2.1, 2.0, 0.25 if i < 2 else 1.0)
-place("art_s7", 2.2, 2.2, 2.05, 1.45)
-place("art_s12", 0.472, 1.83, 1.95, 1.45, True)     # Cathedral on Oak: 6 ft, its wood kept, in a float frame
-place("art_s11", 3.8, 2.85, 2.55, 0.0)
+# (3 January 2027, the owner: no stacked paintings, every work in one row; Cathedral on Oak 12 ft tall) one row along
+# the wall from the entrance westward; the gaps shrink evenly if the row would run under the mezzanine
+ROW = [("art_s1", 2.3, 2.3, 2.05, False), ("art_s2", 1.9, 1.9, 1.95, False), ("art_s3", 1.9, 1.9, 1.95, False),
+       ("art_s4", 1.8, 1.8, 1.95, False), ("art_s5", 1.55, 1.55, 1.9, False), ("art_s6", 1.55, 1.55, 1.9, False)]
+ROW += [(fid, 2.1 * asp, 2.1, 2.0, False) for (asp, fid) in INK]
+ROW += [("art_s7", 2.2, 2.2, 2.05, False), ("art_s12", 3.66 * 0.472 / 1.83, 3.66, 2.38, True), ("art_s11", 3.8, 2.85, 2.55, False)]
+def _ow(w, h, fl):
+    return w + 2 * (0.034 if fl else (max(0.08, 0.075 * max(w, h)) + 0.024))
+run = (GX0 - 0.75) - (MZX0 + 0.35)                                  # from the entrance corner to just short of the mezzanine
+used = sum(_ow(w, h, fl) for (_, w, h, _, fl) in ROW)
+gap = (run - used) / (len(ROW) - 1)
+assert gap > 0.3, ("the row does not fit", gap)
+print(f"[frames] art row: {len(ROW)} works, {used:.2f} m of frames, gap {gap:.2f} m", flush=True)
+for (fid, w, h, zc, fl) in ROW:
+    place(fid, w, h, zc, gap, fl)
+x_ += gap
 assert x_ > MZX0 - 0.2, ("the hang runs under the mezzanine", x_)
 print(f"[frames] art hang ends at x {x_:.2f} (mezzanine edge {MZX0})", flush=True)
 for fid, cx, cz, w_, h_, fl in HANG:
@@ -1591,7 +1618,9 @@ for fid, cx, cz, w_, h_ in (("art_u1", -51.9, 1.8, 0.688, 1.1), ("art_u2", -55.0
 DALI = (2.31, 3.05)
 frame("art_c", GX1, -1.45, 6.0 + DALI[1] / 2, DALI[0], DALI[1], 1.0, 0.0, "art")
 frame("art_x1", GX0, (GY0 + PSY[0]) / 2, 2.15, 2.6, 2.6, -1.0, 0.0, "art")           # east end wall, beside the entrance: the opener
-frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 1.58, 1.273, 0.914, 1.0, 0.0, "art")        # under the mezzanine: the watercolour, 3 ft high
+# (3 January 2027, the owner: the watercolour ten times bigger, in its place by the door) as large as the wall between the
+# gallery's corner and the opening allows: 3.8 x 2.73 m (about nine times its former area), in a slim float frame
+frame("art_x2", GX1, (GY0 + OPY[0]) / 2, 1.95, 3.8, 3.8 / 1.393, 1.0, 0.0, "art", float_frame=True)
 AX = [PX0 - (PX0 - XO) * f for f in (0.29, 0.71)]                                  # two centres along the antechamber
 frame("art_d1", AX[0], OPY[0], 1.75, 1.3, 1.3, 0.0, 1.0, "art")                        # south wall, nearer the gallery
 frame("art_d2", AX[1], OPY[0], 1.75, 1.3, 1.3, 0.0, 1.0, "art")
@@ -1909,6 +1938,7 @@ LIGHT_STATE = {
     "olive_uplight_glow": ((1.0, 0.8, 0.55), 0.6, (1.0, 0.8, 0.55), 14.0),
     "planter_glow": ((1.0, 0.8, 0.56), 0.25, (1.0, 0.78, 0.52), 7.0),
     "gw_up_glow": ((1.0, 0.82, 0.56), 0.2, (1.0, 0.8, 0.55), 6.0),
+    "drum_cove": ((1.0, 0.09, 0.04), 30.0, (1.0, 0.09, 0.04), 30.0),   # (3 January 2027) always on: the chamber is always dark
     "glow_sculpt_mat": ((0.16, 0.62, 0.60), 2.2, (0.16, 0.66, 0.64), 3.6),
     "glow_sculpt_warm_mat": ((1.0, 0.52, 0.22), 2.0, (1.0, 0.55, 0.25), 3.0),
 }
@@ -1954,10 +1984,10 @@ STATIONS = {
     "hero": st((0, -12.0), (0, HY, 6.4), 56, 0.8, "pavilion"),
     "hc": st((0, 4.0), (0, HY, 6.0), 56, 0.8, "pavilion"),            # the atrium's centre: where every crossing passes
     "a0": st((0, 22.0), (0, AY1, 3.6), 56, 0.85, "architecture"),
-    "a1": st((0, 35.0), (0, AY1, 3.4), 56, 0.85, "architecture"),
-    "a2": st((0, 47.0), (0, AY1, 3.4), 56, 0.85, "architecture"),
-    "a3": st((0, 59.0), (0, AY1, 3.6), 56, 0.85, "architecture"),
-    "a4": st((0, 70.0), (0, AY1, 4.6), 58, 0.85, "architecture"),
+    "a1": st((0, 37.6), (0, AY1, 3.4), 56, 0.85, "architecture"),     # (3 January 2027) between the re-spaced tables
+    "a2": st((0, 50.3), (0, AY1, 3.4), 56, 0.85, "architecture"),
+    "a3": st((0, 63.2), (0, AY1, 3.6), 56, 0.85, "architecture"),
+    "a4": st((0, 71.2), (0, AY1, 4.6), 58, 0.85, "architecture"),
     "a5": st((0, 77.6), (0, AY1, 4.4), 60, 0.85, "architecture"),     # close to the end wall: the featured project
     "g0": st((-19.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
     "g1": st((-31.0, 2.5), (GX1, 2.5, 2.4), 56, 0.45, "art"),
@@ -2002,8 +2032,8 @@ for i in range(len(seq) - 1):                      # around the tables, left and
     ROUTES[f"{seq[i]}>{seq[i + 1]}"] = [wp((sx, ty, EYE), (0, AY1, 3.6))]
     ROUTES[f"{seq[i + 1]}>{seq[i]}"] = [wp((sx, ty, EYE), (0, AY0 - 20, 3.0))]
 seq.append("a5")
-ROUTES["a4>a5"] = [wp((-2.3, 75.0, EYE), (0, AY1, 4.0))]
-ROUTES["a5>a4"] = [wp((-2.3, 75.0, EYE), (0, AY0 - 20, 3.0))]
+ROUTES["a4>a5"] = [wp((-2.3, 74.5, EYE), (0, AY1, 4.0))]
+ROUTES["a5>a4"] = [wp((-2.3, 74.5, EYE), (0, AY0 - 20, 3.0))]
 gseq = ["g0", "g1", "g2", "g3", "d0", "d1"]
 for i in range(len(gseq) - 1):
     a, b = STATIONS[gseq[i]]["loc"], STATIONS[gseq[i + 1]]["loc"]

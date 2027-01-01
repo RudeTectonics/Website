@@ -111,7 +111,7 @@ export class Synaptic {
   constructor(centre: THREE.Vector3, small = false, faceUrl?: string) {
     this.group.position.copy(centre);
     const R = rng(20270102);
-    const column = new Lines(), dome = new Lines(), conn = new Lines(), fil = new Lines(), bp = new Lines();
+    const column = new Lines(), dome = new Lines(), conn = new Lines(), fil = new Lines(), bp = new Lines(), hair = new Lines(), wire = new Lines();
     const points: { p: THREE.Vector3; c: RGB; k: number; s: number }[] = [];
     const labels: { t: string; p: THREE.Vector3; r: THREE.Vector3; u: THREE.Vector3; h: number; c: RGB; live: number }[] = [];
     const anchors = { volute: [] as THREE.Vector3[], frag: [] as THREE.Vector3[], spring: [] as THREE.Vector3[], rib: [] as THREE.Vector3[] };
@@ -516,6 +516,168 @@ export class Synaptic {
       }
     }
 
+    // ============================================================================================ 3 January 2027
+    // The owner's third pass: "more detailed, a lot a lot more ... numbers, decimals, fractions, grids, construction
+    // lines, diagrammatic language, connecting lines and points, more wireframe elements, a crow at the base made of
+    // pixelated dots, half of it a section cut of the inside, architectural elements flying off it into the woman's face,
+    // her eyes glowing blue, her hair flowing all over the installation ... lasers with varied line thickness ... the
+    // whole room integrated and activated."
+    const faceAt = (x: number, y: number, z: number) => V3(z + 0.35, y + 0.45, -1.32 - x);      // the face's placement (as its shader)
+    const EYES = [faceAt(-0.458, 0.567, 0.491), faceAt(0.435, 0.462, 0.517)];                      // face_particles.py
+    const lab2 = (t: string, p: THREE.Vector3, r: THREE.Vector3, h: number, c: RGB, live = 0) => labels.push({ t, p, r: r.clone().normalize(), u: V3(0, 1, 0), h, c, live });
+
+    // ---- the column, in far more detail: every fillet and flute bottom in fine segments, rings of the shaft's
+    // section at its modules, the entasis drawn by Vignola's construction beside it, an entablature fragment above
+    {
+      for (let i = 0; i < NF; i++) for (const da of [-0.42, -0.58, 0.18, -0.18]) {
+        const ang = ((i + 0.5 + da) / NF) * Math.PI * 2, depth = Math.abs(da) < 0.3 ? 0.06 : 0.01;
+        let prev: THREE.Vector3 | null = null;
+        for (let y = yShaft0; y <= yShaft1 + 1e-6; y += 0.06) {
+          const r = radiusAt(y) * (1 - depth);
+          const pt = V3(Math.cos(ang) * r, y, Math.sin(ang) * r);
+          if (prev) piece(prev, pt, C.ice, 0.16);
+          prev = pt;
+        }
+      }
+      for (let y = yShaft0 + 0.215; y < yShaft1; y += 0.43) {              // a ring at each module (half a diameter)
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k <= 96; k++) { const a = (k / 96) * Math.PI * 2; const r = radiusAt(y) * (1 - 0.0425 * (1 - Math.cos(a * NF))); pts.push(V3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+        for (let k = 0; k + 1 < pts.length; k++) piece(pts[k], pts[k + 1], C.cyan, 0.32);
+        if (dis(y) < 0.3) lab2(`${((y - yShaft0) / 0.86).toFixed(1)} D`, V3(radiusAt(y) + 0.06, y, 0.02), V3(0, 0, -1), 0.045, C.cyan, 1);
+      }
+      // Vignola's construction of the entasis, beside the column: the half diameter, its quarter circle divided, the
+      // lines carried up to the profile
+      const X0 = -1.15, Z0 = 0.35;
+      bp.seg(V3(X0, yShaft0, Z0), V3(X0, yShaft1, Z0), C.white, 0.45);
+      const q: THREE.Vector3[] = [];
+      for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI / 2; q.push(V3(X0 + Math.cos(a) * R0, yShaft0 + (yShaft1 - yShaft0) / 3 + Math.sin(a) * R0 * 0.0, Z0 + Math.sin(a) * R0 * 0)); }
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6, y = yShaft0 + (yShaft1 - yShaft0) * (1 / 3 + (2 / 3) * t);
+        const r = radiusAt(y);
+        bp.seg(V3(X0, y, Z0), V3(X0 - r, y, Z0), C.white, 0.5);
+        bp.seg(V3(X0 - R0, yShaft0 + (yShaft1 - yShaft0) / 3, Z0), V3(X0 - r, y, Z0), C.cyan, 0.28);
+        lab2(`${k}/6`, V3(X0 - r - 0.16, y, Z0), V3(1, 0, 0), 0.05, C.white);
+      }
+      // the entablature, a fragment above the abacus: architrave in three fasciae, a frieze, a cornice with its dentils,
+      // whole over the column, its ends coming apart
+      const E0 = yTop + 0.05;
+      const band = (y0: number, y1: number, d: number, k: number) => {
+        for (let xi = -26; xi < 26; xi++) {
+          const x0 = xi * 0.1, x1 = x0 + 0.1, dd = smooth(0.9, 2.6, Math.abs(x0));
+          if (R() < dd * 0.75) continue;
+          const lift = V3(0, dd * (0.2 + R() * 0.5), (R() - 0.5) * dd * 0.6);
+          for (const z of [-d, d]) { column.seg(V3(x0, y0, z).add(lift), V3(x1, y0, z).add(lift), C.white, k * (1 - dd * 0.6)); column.seg(V3(x0, y1, z).add(lift), V3(x1, y1, z).add(lift), C.white, k * (1 - dd * 0.6)); }
+          if (xi % 2 === 0) column.seg(V3(x0, y0, d).add(lift), V3(x0, y1, d).add(lift), C.ice, k * 0.4);
+        }
+      };
+      band(E0, E0 + 0.12, 0.62, 0.5); band(E0 + 0.12, E0 + 0.26, 0.64, 0.5); band(E0 + 0.26, E0 + 0.42, 0.66, 0.55);   // the fasciae
+      band(E0 + 0.44, E0 + 0.86, 0.62, 0.35);                                                                           // the frieze
+      band(E0 + 0.88, E0 + 0.96, 0.72, 0.6); band(E0 + 1.08, E0 + 1.24, 0.86, 0.6);                                     // the cornice
+      for (let xi = -20; xi <= 20; xi++) {                                                                               // the dentils
+        const x = xi * 0.11; if (R() < smooth(0.8, 2.2, Math.abs(x)) * 0.8) continue;
+        column.poly([V3(x, E0 + 0.96, 0.74), V3(x + 0.06, E0 + 0.96, 0.74), V3(x + 0.06, E0 + 1.06, 0.74), V3(x, E0 + 1.06, 0.74)], C.white, 0.5, true);
+      }
+      lab2('ENTABLATURE', V3(-2.4, E0 + 1.34, 0.7), V3(1, 0, 0), 0.07, C.white);
+      lab2('H 1.290 = 3/2 D', V3(0.9, E0 + 0.5, 0.7), V3(1, 0, 0), 0.05, C.cyan);
+    }
+
+    // ---- her hair: several hundred long strands from the head's edge, carried by a slow swirl about the column, up
+    // and down through the whole room, thinning and fading as they go
+    {
+      const NH = small ? 260 : 720;
+      const rx = 0.78, ry = 1.45;
+      for (let i = 0; i < NH; i++) {
+        const th = (R() < 0.7 ? 0.15 + R() * 2.85 : -0.9 + R() * 1.1) + (R() - 0.5) * 0.1;   // mostly over the crown, some from the sides
+        let p = faceAt(Math.cos(th) * rx * (1.0 + R() * 0.12), 0.15 + Math.sin(th) * ry * (1.0 + R() * 0.06), 0.05 + R() * 0.2);
+        const c0 = faceAt(0, 0.15, 0.2);
+        let v = p.clone().sub(c0).setLength(0.06).add(V3(0, th > 0.2 && th < 2.9 ? 0.03 : -0.05, 0));
+        const spin = R() < 0.75 ? 1 : -1, fall = R() < 0.35, k0 = 0.05 + R() * 0.14, seed = R();
+        const col = R() < 0.82 ? C.ice : R() < 0.5 ? C.white : C.champagne;
+        const n = 70 + Math.floor(R() * 110);
+        for (let k = 1; k <= n; k++) {
+          const rr = Math.hypot(p.x, p.z) + 1e-3;
+          const tan = V3(-p.z / rr, 0, p.x / rr).multiplyScalar(spin * 0.012);
+          const wav = V3(Math.sin(p.y * 1.7 + seed * 20.0), Math.sin(p.x * 1.3 + k * 0.05 + seed * 9.0) * 0.8, Math.cos(p.z * 1.5 + seed * 13.0)).multiplyScalar(0.006);
+          v.add(tan).add(wav).add(V3(0, fall ? -0.0025 : 0.0006, 0));
+          v.setLength(0.07 + 0.03 * Math.sin(k * 0.2 + seed * 7.0));
+          const q = p.clone().add(v);
+          const rq = Math.hypot(q.x, q.z);
+          if (rq > 7.4) { q.x *= 7.4 / rq; q.z *= 7.4 / rq; v.x *= -0.5; v.z *= -0.5; }
+          if (q.y < -4.9 || q.y > 5.8) v.y *= -0.6;
+          const fade = Math.pow(1 - k / n, 1.2) * Math.min(1, k / 6);
+          hair.seg(p, q, col, k0 * fade * 1.15, k0 * fade, undefined, seed + k * 0.01);
+          p = q;
+        }
+      }
+    }
+
+    // ---- wireframe solids about the room, a grid plane behind the face, construction lines through the eyes and
+    // the axis, a diagram of nodes and arrows, fractions and decimals set among them
+    {
+      const solid = (kind: 'ico' | 'dodeca' | 'tetra' | 'cube' | 'octa', c: THREE.Vector3, r: number, col: RGB, k: number) => {
+        const geo = kind === 'ico' ? new THREE.IcosahedronGeometry(r) : kind === 'dodeca' ? new THREE.DodecahedronGeometry(r) : kind === 'tetra' ? new THREE.TetrahedronGeometry(r) : kind === 'octa' ? new THREE.OctahedronGeometry(r) : new THREE.BoxGeometry(r * 1.4, r * 1.4, r * 1.4);
+        const e = new THREE.EdgesGeometry(geo), a = e.getAttribute('position');
+        const rot = new THREE.Euler(R() * 3, R() * 3, R() * 3);
+        for (let i = 0; i < a.count; i += 2) wire.seg(V3(a.getX(i), a.getY(i), a.getZ(i)).applyEuler(rot).add(c), V3(a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)).applyEuler(rot).add(c), col, k);
+        geo.dispose(); e.dispose();
+        points.push({ p: c.clone(), c: col, k: 0.9, s: R() });
+      };
+      const SOL: ['ico' | 'dodeca' | 'tetra' | 'cube' | 'octa', number, number, number, number][] = [
+        ['ico', 3.2, 2.6, 2.4, 0.55], ['dodeca', -3.0, 1.2, 3.1, 0.7], ['tetra', 2.6, -2.2, 3.4, 0.45], ['cube', -3.6, -1.0, -2.2, 0.5],
+        ['octa', 1.8, 4.2, -3.6, 0.5], ['ico', -2.2, 3.4, -3.2, 0.35], ['dodeca', 4.4, 0.2, -1.6, 0.4], ['tetra', -4.6, 2.4, 0.9, 0.6],
+        ['cube', 0.4, -3.6, 3.6, 0.35], ['octa', -1.4, -2.6, 4.6, 0.42], ['ico', 5.6, 3.6, 2.0, 0.3], ['dodeca', -5.8, -2.8, -2.6, 0.55]];
+      for (const [k, x, y, z, r] of SOL) { solid(k, V3(x, y, z), r, R() < 0.3 ? C.cyan : R() < 0.5 ? C.white : C.violet, 0.45); lab2(`R ${r.toFixed(3)}`, V3(x + r + 0.05, y, z), V3(1, 0, 0.3), 0.05, C.white); }
+      // a grid plane behind the face, fine lines every 0.1 m, the major every 0.5, fading out from its middle
+      const G = faceAt(0, 0.4, -0.35);
+      for (let i = -20; i <= 20; i++) {
+        const major = i % 5 === 0, kk = major ? 0.3 : 0.12;
+        const f0 = 1 - Math.abs(i) / 21;
+        wire.seg(G.clone().add(V3(0, -2.0, i * 0.1)), G.clone().add(V3(0, 2.0, i * 0.1)), C.teal, kk * f0, kk * f0);
+        wire.seg(G.clone().add(V3(0, i * 0.1, -2.0)), G.clone().add(V3(0, i * 0.1, 2.0)), C.teal, kk * f0, kk * f0);
+      }
+      // construction lines: through both eyes and on across the room, through the axis, each with its ticks
+      const through = (a: THREE.Vector3, b: THREE.Vector3, L: number, col: RGB) => {
+        const d = b.clone().sub(a).normalize(), m = a.clone().add(b).multiplyScalar(0.5);
+        const p0 = m.clone().addScaledVector(d, -L / 2), p1 = m.clone().addScaledVector(d, L / 2);
+        bp.seg(p0, p1, col, 0.35);
+        const n = V3(0, 1, 0).cross(d).normalize();
+        for (let k = -10; k <= 10; k++) { const c = m.clone().addScaledVector(d, k * L / 22); bp.seg(c.clone().addScaledVector(n, -0.03), c.clone().addScaledVector(n, 0.03), col, 0.6); }
+      };
+      through(EYES[0], EYES[1], 9.0, C.white);
+      through(V3(0, -5, 0), V3(0, 6, 0), 11, C.cyan);
+      through(EYES[0], V3(0, yCap, 0), 8, C.white);
+      // a diagram: nodes (small circles) joined by arrows, a flow of reasoning hung beside the face
+      const D0 = faceAt(-1.6, 1.2, 0.1);
+      const nodes = Array.from({ length: 9 }, (_, i) => D0.clone().add(V3((R() - 0.5) * 0.6, (i % 3) * 0.45 - 0.45, (Math.floor(i / 3) - 1) * 0.55)));
+      for (const nd of nodes) { const ring: THREE.Vector3[] = []; for (let j = 0; j <= 16; j++) { const a = (j / 16) * Math.PI * 2; ring.push(nd.clone().add(V3(0, Math.sin(a) * 0.05, Math.cos(a) * 0.05))); } wire.poly(ring, C.white, 0.7); }
+      for (let i = 0; i < nodes.length; i++) for (const j of [i + 1, i + 3]) {
+        if (j >= nodes.length || R() < 0.3) continue;
+        const a = nodes[i], b = nodes[j], d = b.clone().sub(a).normalize();
+        const a1 = a.clone().addScaledVector(d, 0.06), b1 = b.clone().addScaledVector(d, -0.06);
+        wire.seg(a1, b1, C.white, 0.5);
+        const n = V3(1, 0, 0).cross(d).normalize();
+        wire.seg(b1, b1.clone().addScaledVector(d, -0.05).addScaledVector(n, 0.025), C.white, 0.6);
+        wire.seg(b1, b1.clone().addScaledVector(d, -0.05).addScaledVector(n, -0.025), C.white, 0.6);
+      }
+      const FRACS = ['1/2', '3/4', '5/8', '1/φ', '√2/2', 'π/4', '0.618', '1.414', '2.718', '0.375', '1/12', '7/16', 'φ² = φ + 1', '3.14159', '0.0625', '22.5°', '15°', '(0.000, 3.680, 0.000)', 'Σ 24', '∆ 0.043', 'α 35.0°', '1:20', '0.86 D', 'ELEVATION', 'PLAN', 'DATUM ±0.000'];
+      for (let i = 0; i < (small ? 60 : 140); i++) {
+        const t = FRACS[Math.floor(R() * FRACS.length)];
+        let a = R() * Math.PI * 2;
+        if (Math.cos(a) > 0.8) a += Math.PI * 0.35;                          // not across the balcony or the way in
+        const r = 0.8 + R() * 5.6, y = -4.6 + R() * 10.0;
+        const c = R() < 0.35 ? C.cyan : R() < 0.5 ? C.champagne : C.white;
+        lab2(t, V3(Math.cos(a) * r, y, Math.sin(a) * r), V3(-Math.sin(a), 0, Math.cos(a)), 0.04 + R() * 0.05, c, R() < 0.25 ? 1 : 0);
+        if (R() < 0.5) points.push({ p: V3(Math.cos(a) * r - 0.04, y - 0.02, Math.sin(a) * r), c, k: 0.8, s: R() });
+      }
+      // connecting lines and points: a net of thin lines joining scattered points across the room
+      const net = Array.from({ length: small ? 40 : 90 }, () => { const a = R() * Math.PI * 2, r = 1.0 + R() * 6.5; return V3(Math.cos(a) * r, -4.8 + R() * 10.4, Math.sin(a) * r); });
+      for (const p0 of net) {
+        points.push({ p: p0, c: C.white, k: 1.0, s: R() });
+        const near = net.filter((q) => q !== p0).sort((x, y) => x.distanceToSquared(p0) - y.distanceToSquared(p0)).slice(0, 2);
+        for (const q of near) conn.seg(p0, q, C.white, 0.16, 0.16, undefined, R());
+      }
+    }
+
     // ============================================================================================ particles
     // (2 January 2027, the owner: particles creating the column) tens of thousands of fine points on the column's
     // surface, its flutes and its bell. Above the dissolution each one keeps arriving out of the air and settling into
@@ -576,29 +738,264 @@ void main(){
     // across into the column and the strands round it, always leaving, never quite gone.
     if (faceUrl) {
       fetch(faceUrl).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((buf) => {
-        const f = new Float32Array(buf), n0 = Math.floor(f.length / 6), step = small ? 2 : 1, n = Math.floor(n0 / step);
-        const P = new Float32Array(n * 3), A = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { const j = i * step * 6; P.set([f[j], f[j + 1], f[j + 2]], i * 3); A.set([f[j + 3], f[j + 4], f[j + 5]], i * 3); }
+        const ST = 7, f = new Float32Array(buf), n0 = Math.floor(f.length / ST), step = small ? 2 : 1, n = Math.floor(n0 / step);
+        const P = new Float32Array(n * 3), A = new Float32Array(n * 4);
+        for (let i = 0; i < n; i++) { const j = i * step * ST; P.set([f[j], f[j + 1], f[j + 2]], i * 3); A.set([f[j + 3], f[j + 4], f[j + 5], f[j + 6]], i * 4); }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-        g.setAttribute('bds', new THREE.BufferAttribute(A, 3));
-        dust(g, /* glsl */`uniform float uPx, uTime; attribute vec3 bds; varying vec3 vC; varying float vA;
+        g.setAttribute('bdsk', new THREE.BufferAttribute(A, 4));
+        dust(g, /* glsl */`uniform float uPx, uTime; attribute vec4 bdsk; varying vec3 vC; varying float vA;
+const vec3 EL = vec3(-0.458, 0.567, 0.491), ER = vec3(0.435, 0.462, 0.517);
 void main(){
-  float D = bds.y, s = bds.z;
-  // the coming apart: the further into the dissolving half, the further each particle has travelled, drifting toward
-  // (and past) the column on a slow cycle of its own, rising a little, turning
-  float ph = fract(uTime * 0.018 + s * 5.0);
-  float go = D * D * (0.35 + 2.6 * ph);
-  vec3 p = position + vec3(-go * 1.1, go * (0.25 + 0.5 * sin(s * 40.0)), (s - 0.5) * go * 1.4);
+  float B = bdsk.x, D = bdsk.y, s = bdsk.z, K = bdsk.w;
+  vec3 p = position;
+  float a = 1.0;
+  if (K < 0.5) {
+    // the face: its dissolving half drifts off toward (and past) the column on slow cycles of its own
+    float ph = fract(uTime * 0.018 + s * 5.0);
+    float go = D * D * (0.35 + 2.6 * ph);
+    p += vec3(-go * 1.1, go * (0.25 + 0.5 * sin(s * 40.0)), (s - 0.5) * go * 1.4);
+    a = (1.0 - 0.8 * D * ph) * (1.0 - smoothstep(0.92, 1.0, ph) * D);
+  } else if (K < 1.5) {
+    // a drip: the ink runs down its stream, always running
+    float ph = fract(uTime * 0.05 + s * 3.0);
+    p.y -= ph * (0.25 + 0.6 * D);
+    a = (1.0 - ph) * (1.0 - 0.6 * D);
+  } else {
+    // bled out past the edge: breathing slowly outward, faint
+    p.xy *= 1.0 + 0.06 * sin(uTime * 0.13 + s * 20.0) + 0.1 * D;
+    a = 0.55;
+  }
   p.y += sin(uTime * 0.2 + s * 60.0) * 0.012 * (1.0 + 6.0 * D);
-  // placed: beside the column, looking along +x (to the balcony), its dissolving half toward the column
   vec3 w = vec3(p.z + 0.35, p.y + 0.45, -1.32 - p.x);
   vec4 mv = modelViewMatrix * vec4(w, 1.0);
-  vC = mix(vec3(0.95, 0.93, 0.9), vec3(0.62, 0.86, 1.0), D) * (0.18 + 0.5 * bds.x);
-  vA = (1.0 - 0.8 * D * ph) * (1.0 - smoothstep(0.92, 1.0, ph) * D);
+  vC = mix(vec3(0.95, 0.93, 0.9), vec3(0.62, 0.86, 1.0), D) * (0.18 + 0.5 * B);
+  // the eyes: glowing blue
+  float e = min(length(position.xy - EL.xy), length(position.xy - ER.xy));
+  vC = mix(vC, vec3(0.35, 0.72, 1.0) * 2.2, 1.0 - smoothstep(0.05, 0.14, e));
+  vA = a;
   gl_PointSize = clamp(uPx * 0.012 / -mv.z, 1.0, 3.0); gl_Position = projectionMatrix * mv;
 }`, 14);
       }).catch(() => { /* the face is an addition: without it the installation stands as it is */ });
+    }
+    // the eyes' light: two points of blue with a halo, at the painting's eyes
+    {
+      const g = new THREE.BufferGeometry();
+      const faceAt2 = (x: number, y: number, z: number) => [z + 0.35 + 0.02, y + 0.45, -1.32 - x];
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...faceAt2(-0.458, 0.567, 0.491), ...faceAt2(0.435, 0.462, 0.517)], 3));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`uniform float uPx; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(uPx * 0.34 / -mv.z, 6.0, 90.0); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain, uTime; void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard;
+  float core = exp(-d * d * 60.0), halo = exp(-d * d * 7.0) * 0.35; float pulse = 0.9 + 0.1 * sin(uTime * 0.8);
+  gl_FragColor = vec4(vec3(0.3, 0.66, 1.0) * (core * 3.0 + halo) * pulse * uGain, 1.0); }`, 3.0),
+        uniforms: { uPx: { value: 900 }, uTime: { value: 0 }, uGain: { value: 1 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(m); this.dustMats.push(m);
+      const o = new THREE.Points(g, m); o.renderOrder = 16; o.frustumCulled = false; this.group.add(o);
+    }
+
+    // ---- the crow at the base, in pixels: one half its surface, the other half cut away to show its section, the
+    // inside drawn as a pixel field with its skeleton bright; it stands on the floor beside the face, looking north
+    const CX = 1.95, CZ = -1.15, SC2 = 1.25, CELL = small ? 0.05 : 0.034;
+    {
+      const e3 = (f: number, u: number, s: number, cf: number, cu: number, cs: number, rf: number, ru: number, rs: number) => ((f - cf) / rf) ** 2 + ((u - cu) / ru) ** 2 + ((s - cs) / rs) ** 2 <= 1;
+      const inside = (F: number, U: number, S: number) => {
+        const f = F / SC2, u = U / SC2, s = S / SC2;
+        const ft = f * 0.966 + (u - 0.95) * 0.259, ut = -f * 0.259 + (u - 0.95) * 0.966 + 0.95;   // the body tilted up 15 degrees
+        if (e3(ft, ut, s, 0, 0.95, 0, 0.62, 0.42, 0.34)) return true;
+        if (e3(f, u, s, 0.62, 1.38, 0, 0.24, 0.24, 0.22)) return true;                           // head
+        if (e3(f, u, s, 0.42, 1.2, 0, 0.3, 0.26, 0.26)) return true;                             // neck
+        if (f > 0.78 && f < 1.3) { const t = (f - 0.78) / 0.52, rr = 0.12 * (1 - t * 0.85); if (((u - (1.37 - 0.1 * t * t)) / 0.85) ** 2 + (s / 1.1) ** 2 < rr * rr) return true; }   // the heavy beak, its tip turned down
+        if (f > -1.5 && f < -0.45) { const t = (-0.45 - f) / 1.05, uc = 0.86 - 0.3 * t, w = 0.1 + 0.16 * t; if (Math.abs(u - uc) < 0.045 && Math.abs(s) < w) return true; }   // the long tail, fanned
+        for (const sg of [-1, 1]) if (e3(f, u, s, -0.12, 1.02, 0.3 * sg, 0.74, 0.3, 0.09)) return true;   // wings
+        for (const sg of [-1, 1]) { const t = (0.56 - u) / 0.56; if (t >= 0 && t <= 1) { const lf = 0.05 + 0.05 * t, ls = 0.12 * sg; if ((f - lf) ** 2 + (s - ls) ** 2 < 0.035 ** 2) return true; } }
+        for (const sg of [-1, 1]) if (u < 0.035 && Math.abs(s - 0.13 * sg) < 0.025 && f > -0.05 && f < 0.32) return true;   // toes
+        return false;
+      };
+      const bone = (F: number, U: number) => {
+        const f = F / SC2, u = U / SC2;
+        const spine = Math.abs(u - (0.98 + 0.25 * f + 0.12 * f * f)) < 0.025 && f > -0.7 && f < 0.6;
+        const skull = Math.abs(Math.hypot(f - 0.62, u - 1.38) - 0.17) < 0.022;
+        const rib = f > -0.4 && f < 0.35 && Math.abs(((f + 0.4) / 0.09) % 1 - 0.5) < 0.12 && u < 0.98 + 0.25 * f && u > 0.66;
+        const leg = Math.abs(f - 0.07) < 0.03 && u < 0.6;
+        return spine || skull || rib || leg;
+      };
+      const SP: number[] = [], SCc: number[] = [], SS: number[] = [];
+      const push = (F: number, U: number, S: number, c: RGB, k: number) => { SP.push(CX + S, FLOOR + U, CZ - F); SCc.push(c[0] * k, c[1] * k, c[2] * k); SS.push(R()); };
+      for (let F = -1.6 * SC2; F <= 1.7 * SC2; F += CELL) for (let U = 0; U <= 1.75 * SC2; U += CELL) for (let S = -0.5 * SC2; S <= CELL * 0.5; S += CELL) {
+        if (!inside(F, U, S)) continue;
+        const cut = S > -CELL * 0.5;
+        if (cut) {
+          // the section: every pixel of the cut face, the skeleton bright, a hatch every four pixels
+          const b = bone(F, U), hatch = (Math.round(F / CELL) + Math.round(U / CELL)) % 4 === 0;
+          push(F, U, S, b ? C.white : hatch ? [1.0, 0.32, 0.22] : [0.85, 0.16, 0.1], b ? 0.85 : hatch ? 0.42 : 0.2);
+        } else {
+          const surf = !inside(F + CELL, U, S) || !inside(F - CELL, U, S) || !inside(F, U + CELL, S) || !inside(F, U - CELL, S) || !inside(F, U, S - CELL);
+          if (surf) push(F, U, S, R() < 0.86 ? [0.34, 0.36, 0.62] : R() < 0.5 ? C.violet : C.ice, R() < 0.9 ? 0.16 + 0.12 * R() : 0.5);      // black plumage: a blue-violet sheen, a few glints
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(SCc, 3));
+      g.setAttribute('seed', new THREE.Float32BufferAttribute(SS, 1));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`uniform float uPx, uTime; attribute vec3 color; attribute float seed; varying vec3 vC;
+void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vC = color * (0.8 + 0.2 * step(0.5, fract(seed * 13.0 + floor(uTime * 1.5) * 0.37)));
+  gl_PointSize = clamp(uPx * ${(CELL * 0.92).toFixed(4)} / -mv.z, 1.0, 16.0); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain; varying vec3 vC; void main(){ vec2 q = abs(gl_PointCoord - 0.5); float e = smoothstep(0.5, 0.36, max(q.x, q.y)); gl_FragColor = vec4(vC * (0.55 + 0.45 * e) * uGain, 1.0); }`, 2.4),
+        uniforms: { uPx: { value: 900 }, uTime: { value: 0 }, uGain: { value: 1 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(m); this.dustMats.push(m);
+      const o = new THREE.Points(g, m); o.renderOrder = 14; o.frustumCulled = false; this.group.add(o);
+      lab2('SECTION C-C', V3(CX + 0.05, FLOOR + 2.35, CZ + 1.1), V3(0, 0, -1), 0.08, C.white);
+      lab2('CORVUS 1:1.25', V3(CX + 0.05, FLOOR + 2.2, CZ + 1.1), V3(0, 0, -1), 0.05, C.cyan);
+    }
+
+    // ---- architectural fragments flying off the crow's section into her face: small wireframe cubes, arches,
+    // columns, stairs, windows, pediments and beams, each turning as it rises and dissolving as it arrives
+    {
+      const PR: Record<string, number[][]> = {
+        cube: [], beam: [],
+        arch: [[-0.5, 0, 0, -0.5, 0.6, 0], [0.5, 0, 0, 0.5, 0.6, 0]],
+        column: [[-0.12, 0, 0, -0.12, 1, 0], [0.12, 0, 0, 0.12, 1, 0], [-0.22, 1, 0, 0.22, 1, 0], [-0.22, 1.08, 0, 0.22, 1.08, 0], [-0.2, 0, 0, 0.2, 0, 0]],
+        stair: [], window: [[-0.5, -0.5, 0, 0.5, -0.5, 0], [0.5, -0.5, 0, 0.5, 0.5, 0], [0.5, 0.5, 0, -0.5, 0.5, 0], [-0.5, 0.5, 0, -0.5, -0.5, 0], [0, -0.5, 0, 0, 0.5, 0], [-0.5, 0, 0, 0.5, 0, 0]],
+        pediment: [[-0.6, 0, 0, 0.6, 0, 0], [-0.6, 0, 0, 0, 0.35, 0], [0, 0.35, 0, 0.6, 0, 0], [-0.6, -0.08, 0, 0.6, -0.08, 0]],
+      };
+      const boxE = (sx: number, sy: number, sz: number) => { const out: number[][] = []; const v = (i: number) => [((i & 1) ? 0.5 : -0.5) * sx, ((i & 2) ? 0.5 : -0.5) * sy, ((i & 4) ? 0.5 : -0.5) * sz]; for (const [a2, b2] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) out.push([...v(a2), ...v(b2)]); return out; };
+      PR.cube = boxE(1, 1, 1); PR.beam = boxE(1.4, 0.12, 0.12);
+      for (let k = 0; k < 8; k++) { const a0 = Math.PI * (k / 8), a1 = Math.PI * ((k + 1) / 8); PR.arch.push([-Math.cos(a0) * 0.5, 0.6 + Math.sin(a0) * 0.5, 0, -Math.cos(a1) * 0.5, 0.6 + Math.sin(a1) * 0.5, 0]); }
+      for (let k = 0; k < 5; k++) { const x = -0.5 + k * 0.2, y = k * 0.18; PR.stair.push([x, y, 0, x, y + 0.18, 0], [x, y + 0.18, 0, x + 0.2, y + 0.18, 0]); }
+      const kinds = Object.keys(PR);
+      const P: number[] = [], A0: number[] = [], A1: number[] = [], A2: number[] = [], PRM: number[] = [], CO: number[] = [];
+      const NE = small ? 36 : 84;
+      for (let i = 0; i < NE; i++) {
+        const segs = PR[kinds[Math.floor(R() * kinds.length)]];
+        const F = (-0.6 + R() * 1.5) * SC2, U = (0.7 + R() * 1.1) * SC2;
+        const st = V3(CX + 0.02, FLOOR + U, CZ - F);
+        const en = faceAt((R() - 0.5) * 1.2, -0.9 + R() * 1.6, 0.35);
+        const ct = st.clone().lerp(en, 0.5).add(V3(0.9 + R() * 1.2, 0.6 + R() * 1.2, (R() - 0.5) * 1.6));
+        const prm = [R(), 0.018 + R() * 0.03, 0.08 + R() * 0.26, (R() - 0.5) * 3.0];
+        const col = R() < 0.5 ? C.white : R() < 0.6 ? C.cyan : [1.0, 0.36, 0.26];
+        for (const sg of segs) for (const v of [[sg[0], sg[1], sg[2]], [sg[3], sg[4], sg[5]]]) {
+          P.push(v[0], v[1], v[2]); A0.push(st.x, st.y, st.z); A1.push(ct.x, ct.y, ct.z); A2.push(en.x, en.y, en.z); PRM.push(...prm); CO.push(...col);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('a0', new THREE.Float32BufferAttribute(A0, 3)); g.setAttribute('a1', new THREE.Float32BufferAttribute(A1, 3)); g.setAttribute('a2', new THREE.Float32BufferAttribute(A2, 3));
+      g.setAttribute('prm', new THREE.Float32BufferAttribute(PRM, 4)); g.setAttribute('color', new THREE.Float32BufferAttribute(CO, 3));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`uniform float uTime; attribute vec3 a0, a1, a2, color; attribute vec4 prm; varying vec3 vC; varying float vA;
+void main(){
+  float t = fract(uTime * prm.y + prm.x);
+  vec3 c = mix(mix(a0, a1, t), mix(a1, a2, t), t);
+  float sz = prm.z * (1.0 - 0.7 * t), an = t * 6.2831 * prm.w;
+  float cs = cos(an), sn = sin(an), cb = cos(an * 0.6), sb = sin(an * 0.6);
+  vec3 q = position * sz;
+  q = vec3(q.x * cs + q.z * sn, q.y, -q.x * sn + q.z * cs);
+  q = vec3(q.x, q.y * cb - q.z * sb, q.y * sb + q.z * cb);
+  vC = color; vA = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.72, 1.0, t));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(c + q, 1.0);
+}`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain; varying vec3 vC; varying float vA; void main(){ gl_FragColor = vec4(vC * vA * 0.7 * uGain, 1.0); }`, 2.6),
+        uniforms: { uTime: { value: 0 }, uGain: { value: 1 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(m);
+      const o = new THREE.LineSegments(g, m); o.renderOrder = 15; o.frustumCulled = false; this.group.add(o);
+    }
+
+    // ---- lasers: straight beams across the chamber, from the wall to the eyes, the capital, the crow, or across the
+    // room to the wall again; a few broad, most fine, red, white and cyan, the line weights composed
+    {
+      const NB = small ? 14 : 30;
+      const P: number[] = [], AA: number[] = [], BB: number[] = [], SD: number[] = [], CO: number[] = [];
+      const targets = [EYES[0], EYES[1], V3(0, yCap + 0.4, 0), V3(CX, FLOOR + 1.4, CZ), V3(0, -1.0, 0)];
+      const widths = [0.002, 0.003, 0.004, 0.006, 0.009, 0.016, 0.028];
+      for (let i = 0; i < NB; i++) {
+        const a = R() * Math.PI * 2, y = -4.6 + R() * 10.2;
+        const A = V3(Math.cos(a) * 7.85, y, Math.sin(a) * 7.85);
+        let B: THREE.Vector3;
+        if (R() < 0.55) B = targets[Math.floor(R() * targets.length)].clone();
+        else { const a2 = a + Math.PI * (0.6 + R() * 0.8); B = V3(Math.cos(a2) * 7.85, -4.6 + R() * 10.2, Math.sin(a2) * 7.85); }
+        const w = widths[Math.min(widths.length - 1, Math.floor(Math.pow(R(), 2.2) * widths.length))];
+        const col = R() < 0.45 ? [1.0, 0.14, 0.07] : R() < 0.6 ? C.white : C.cyan;
+        const seed = R();
+        for (const [al, sd] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) { P.push(al, sd, w); AA.push(A.x, A.y, A.z); BB.push(B.x, B.y, B.z); SD.push(seed); CO.push(...col); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('pa', new THREE.Float32BufferAttribute(AA, 3)); g.setAttribute('pb', new THREE.Float32BufferAttribute(BB, 3));
+      g.setAttribute('seed', new THREE.Float32BufferAttribute(SD, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(CO, 3));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`attribute vec3 pa, pb, color; attribute float seed; varying vec3 vC; varying float vS; varying float vSeed; varying float vAl;
+void main(){
+  vec3 A = (modelMatrix * vec4(pa, 1.0)).xyz, B = (modelMatrix * vec4(pb, 1.0)).xyz;
+  vec3 P = mix(A, B, position.x), d = normalize(B - A), V = normalize(cameraPosition - P);
+  vec3 side = normalize(cross(d, V));
+  // never thinner than a pixel's worth on screen, so the fine beams stay unbroken
+  float w = max(position.z, 0.0009 * length(cameraPosition - P));
+  vC = color; vS = position.y; vSeed = seed; vAl = position.x;
+  gl_Position = projectionMatrix * viewMatrix * vec4(P + side * w * position.y, 1.0);
+}`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain, uTime; varying vec3 vC; varying float vS; varying float vSeed; varying float vAl;
+void main(){ float core = exp(-vS * vS * 9.0), glow = exp(-vS * vS * 2.0) * 0.3;
+  float pulse = 0.82 + 0.18 * sin(uTime * (0.6 + vSeed) + vSeed * 40.0);
+  float ends = smoothstep(0.0, 0.04, vAl) * smoothstep(1.0, 0.96, vAl);
+  gl_FragColor = vec4(vC * (core + glow) * pulse * ends * 0.9 * uGain, 1.0); }`, 2.8),
+        uniforms: { uGain: { value: 1 }, uTime: { value: 0 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      });
+      this.mats.push(m);
+      const o = new THREE.Mesh(g, m); o.renderOrder = 13; o.frustumCulled = false; this.group.add(o);
+    }
+
+    // ---- (3 January 2027, the owner's interior inspiration: the round room lit from above, pools of light on its floor,
+    // shafts falling through the dark) a ring of fine shafts of light falls from the ceiling round the installation, each
+    // landing in a soft pool on the floor; they stand still while everything else moves
+    {
+      const NS = small ? 7 : 14;
+      const P: number[] = [], AA: number[] = [], SD: number[] = [];
+      const pools: number[] = [], poolS: number[] = [];
+      for (let i = 0; i < NS; i++) {
+        const a = (i / NS) * Math.PI * 2 + R() * 0.2, r = 5.6 + R() * 1.6;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r, w = 0.05 + R() * 0.16, seed = R();
+        for (const [al, sd] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) { P.push(al, sd, w); AA.push(x, 0, z); SD.push(seed); }
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { pools.push(x + u * 0.9, FLOOR + 0.012, z + v * 0.9); poolS.push(u, v, seed); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('px', new THREE.Float32BufferAttribute(AA, 3)); g.setAttribute('seed', new THREE.Float32BufferAttribute(SD, 1));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`attribute vec3 px; attribute float seed; varying float vS; varying float vAl; varying float vSeed;
+void main(){
+  vec3 A = (modelMatrix * vec4(px.x, 6.0, px.z, 1.0)).xyz, B = (modelMatrix * vec4(px.x, -5.0, px.z, 1.0)).xyz;
+  vec3 P = mix(A, B, position.x), d = normalize(B - A), V = normalize(cameraPosition - P);
+  vec3 side = normalize(cross(d, V));
+  vS = position.y; vAl = position.x; vSeed = seed;
+  gl_Position = projectionMatrix * viewMatrix * vec4(P + side * position.z * position.y, 1.0);
+}`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain; varying float vS; varying float vAl; varying float vSeed;
+void main(){ float across = exp(-vS * vS * 3.0); float along = smoothstep(0.0, 0.25, vAl) * (0.35 + 0.65 * vAl);
+  gl_FragColor = vec4(vec3(1.0, 0.92, 0.84) * across * along * 0.16 * uGain, 1.0); }`, 2.2),
+        uniforms: { uGain: { value: 1 }, uTime: { value: 0 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      });
+      this.mats.push(m);
+      const o = new THREE.Mesh(g, m); o.renderOrder = 12; o.frustumCulled = false; this.group.add(o);
+      const gp = new THREE.BufferGeometry();
+      gp.setAttribute('position', new THREE.Float32BufferAttribute(pools, 3)); gp.setAttribute('uvs', new THREE.Float32BufferAttribute(poolS, 3));
+      const mp = new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`attribute vec3 uvs; varying vec2 vU; void main(){ vU = uvs.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: sceneFS(/* glsl */`uniform float uGain; varying vec2 vU; void main(){ float r = length(vU); float a = exp(-r * r * 4.5);
+  gl_FragColor = vec4(vec3(1.0, 0.9, 0.8) * a * 0.22 * uGain, 1.0); }`, 2.0),
+        uniforms: { uGain: { value: 1 }, uTime: { value: 0 }, ...HDRU },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      this.mats.push(mp);
+      const op = new THREE.Mesh(gp, mp); op.renderOrder = 11; op.frustumCulled = false; this.group.add(op);
     }
 
     // ============================================================================================ build
@@ -614,7 +1011,7 @@ void main(){
       o.frustumCulled = false;
       this.group.add(o);
     };
-    mk(column, 2.7); mk(dome, 2.4); mk(conn, 2.0, 0.8, 13); mk(fil, 2.8, 0.9, 13); mk(bp, 2.2, 0, 12);
+    mk(column, 2.7); mk(dome, 2.4); mk(conn, 2.0, 0.8, 13); mk(fil, 2.8, 0.9, 13); mk(bp, 2.2, 0, 12); mk(hair, 2.0, 0.5, 13); mk(wire, 2.3, 0.4, 12);
 
     // points: the vertices where the column becomes information
     {
@@ -641,7 +1038,7 @@ void main(){ vec2 q = gl_PointCoord - 0.5; float d = dot(q, q); if (d > 0.25) di
 
     // numerals: one atlas of thin glyphs, one draw call of quads set into the geometry
     {
-      const uniq = [...new Set('0123456789.,:-+=°/√φπθ×xyzrhDRØ^ ENTASIOBCFGL'.split(''))];
+      const uniq = [...new Set('0123456789.,:-+=°/√φπθ×xyzrhDRØ^ ABCDEFGHIJKLMNOPQRSTUVWXYZ()²Σ∆α:'.split(''))];
       const COLS = 8, ROWS = Math.ceil(uniq.length / COLS), CELL = 64;
       const cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = ROWS * CELL;
       const tex = new THREE.CanvasTexture(cv);
@@ -688,7 +1085,7 @@ void main(){
   if (live.x > 0.5) { float d = mod(live.z + floor(uTime * 0.45 + live.y * 37.0), 8.0); st.x += (d - live.z) / ${COLS}.0; }
   vUv = st; vC = color;
   // legible only from close by, and breathing a little
-  vA = smoothstep(7.5, 2.5, -mv.z) * (0.65 + 0.35 * sin(uTime * 0.3 + live.y * 19.0));
+  vA = smoothstep(7.5, 2.5, -mv.z) * smoothstep(0.5, 1.6, -mv.z) * (0.65 + 0.35 * sin(uTime * 0.3 + live.y * 19.0));
   gl_Position = projectionMatrix * mv;
 }`,
         fragmentShader: sceneFS(/* glsl */`uniform sampler2D map; uniform float uGain; varying vec2 vUv; varying vec3 vC; varying float vA;

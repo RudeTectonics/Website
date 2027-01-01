@@ -13,6 +13,9 @@
  * Query: ?intro=0 (no film or line)  ?hud=0 (no interface)  ?tier=low|high  ?gfx=high|medium|low  ?pr=N (pixel ratio)  ?t=SECONDS (freeze the
  *        line sequence at a time, for screenshots)
  */
+import { Destinations } from './dest';
+import { Swarm } from './swarm';
+import { Models } from './models';
 import '@fontsource/cormorant-garamond/300.css';
 import '@fontsource/cormorant-garamond/300-italic.css';
 import '@fontsource/cormorant-garamond/400.css';
@@ -208,16 +211,15 @@ let world!: World;
 let walker!: Walker;
 let busy = false;                           // a work is opening or closing
 let sculpture: Synaptic | undefined;
+let dests: Destinations | undefined;            // (3 January 2027) the floor's destination circles
 let plaques: Plaques | undefined;
 let entrance: Entrance | undefined;
 const BIO_ID = 'biography-plaque';
 // (1 January 2027) the Javits Center model on its plinth in the Architecture Gallery: chosen through its volume, it brings
 // the visitor to it; chosen again, it opens the Javits project (its plinth at Blender (0, 29), 0.86 m high)
-const MODEL_ID = 'model-javits';
-const MODEL = { c: [0.0, 29.0, 0.86], half: [0.78, 1.3, 0.16] };
-const modelProxy = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false }));
-{ const c = b2t([MODEL.c[0], MODEL.c[1], MODEL.c[2] + MODEL.half[2]]); modelProxy.position.copy(c); modelProxy.scale.set(MODEL.half[0] * 2, MODEL.half[2] * 2 + 0.1, MODEL.half[1] * 2); modelProxy.updateMatrixWorld(true); }
-const modelCorners = () => { const out: THREE.Vector3[] = []; for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [0, 1]) out.push(b2t([MODEL.c[0] + sx * MODEL.half[0], MODEL.c[1] + sy * MODEL.half[1], MODEL.c[2] + sz * MODEL.half[2] * 2])); return out; };
+// (3 January 2027) the hall's five models (models.ts), each before its own project's image
+const models = new Models((p) => b2t(p));
+const isModel = (id?: string) => !!id && id.startsWith('model-');
 const AIR_ID = 'installation-synaptic';
 // the sculpture's centre (Blender coordinates): the middle of the dark chamber, 3.3 m up (tools/museum/museum4.py DC, SC_Z)
 const SC = { x: -75.0, y: 2.5, z: 5.0 };                  // (1 January 2027) it rises with the 11 m chamber
@@ -451,7 +453,7 @@ function placeOverlays() {
     const show = HUD && !project && phase === 'museum' && (hoverId === id || (focusId === id && (!hoverId || hoverId === id))) && !(walker.walking && focusId !== id);
     if (!show) { el.classList.remove('on'); continue; }
     // beside the frame, on whichever side has room; never over the work
-    const corners = id === AIR_ID ? airCorners() : id === MODEL_ID ? modelCorners() : pictures.items.get(id)!.def.outer.map((c) => b2t(c));
+    const corners = id === AIR_ID ? airCorners() : isModel(id) ? models.corners(id, (p) => b2t(p)) : pictures.items.get(id)!.def.outer.map((c) => b2t(c));
     const o = corners.map((c) => v3.copy(c).project(camera).clone());
     if (o.some((p) => p.z > 1)) { el.classList.remove('on'); continue; }
     const xs = o.map((p) => (p.x * 0.5 + 0.5) * W), ys = o.map((p) => (0.5 - p.y * 0.5) * H);
@@ -490,7 +492,7 @@ function frameAt(x: number, y: number) {
   ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
   // (1 January 2027) the biography plaque at the entrance
   if (entrance) { const ph = ray.intersectObject(entrance.plaque, false)[0]; if (ph && ph.distance < 22) return BIO_ID; }
-  { const mh = ray.intersectObject(modelProxy, false)[0]; if (mh && mh.distance < 26 && here0 === 'architecture') return MODEL_ID; }
+  { const mh = models.pick(ray); if (mh && mh.distance < 26 && here0 === 'architecture') return mh.id; }
   const hit = ray.intersectObjects([...pictures.items.values()].map((it) => it.mesh))[0];
   if (!hit || hit.distance > 32) {
     // the suspended installation: chosen through the volume it occupies
@@ -547,9 +549,11 @@ addEventListener('wheel', (e) => {
   if (project && (e.target as Element | null)?.closest?.('#info')) return;      // let the text scroll
   e.preventDefault();
   if (project) return;
-  // sideways (a trackpad's two-finger swipe): look around; vertical: walk the museum's route forward or back
+  // sideways (a trackpad's two-finger swipe): look around; vertical: (3 January 2027) no longer walks (the floor's
+  // circles do that): it draws the view in or out, as a panorama viewer does
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { walker.viewT.yaw += e.deltaX * 0.0022; return; }
-  routeScroll(e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY);
+  const dy = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  walker.viewT.vfov = THREE.MathUtils.clamp(walker.viewT.vfov * Math.exp(THREE.MathUtils.clamp(dy, -200, 200) * 0.0011), 34, 78);
 }, { passive: false });
 /** the museum's route, moved by a scroll (or, in the installation chamber on a touch screen, by a swipe) */
 function routeScroll(dy: number) {
@@ -576,6 +580,13 @@ function routeScroll(dy: number) {
   tourT = THREE.MathUtils.clamp(tourT, tourS - 6, tourS + 6);
   const nx = tour.next(tourS, Math.sign(step));
   tourT = step > 0 ? Math.min(tourT, nx) : Math.max(tourT, nx);
+}
+/** (3 January 2027) walk to a destination circle, keeping the gaze free (the walk turns along the way, then the visitor
+ *  looks where they like) */
+function goDest(i: number) {
+  const d = dests!.dests[i];
+  focusId = undefined;
+  walker.goTo(d.x, d.z, { lv: d.lv });
 }
 /** a few steps along the gaze (or back), stopping short of anything in the way */
 function stepAlong(d: number) {
@@ -627,12 +638,8 @@ const endDrag = (e: PointerEvent) => {
   canvas.classList.remove('looking');
   const dt = (e.timeStamp || performance.now()) - d.t, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
   lastSwipe = { dt, dx, dy, type: e.pointerType };
-  if (e.pointerType === 'touch' && dt < 380 && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.6) {
-    // (1 January 2027) a phone has no wheel: in the installation chamber a swipe up goes on round the sculpture, a swipe
-    // down goes back, one viewpoint at a time, exactly as scrolling does on a computer
-    if (world.roomAt(walker.pos.x, walker.pos.z) === 'drum' && tour?.ready) { routeScroll(dy < 0 ? 300 : -300); return; }
-    stepAlong(dy < 0 ? 3 : -2); return;
-  }
+  // (3 January 2027) a swipe only looks: moving is done with the circles on the floor
+  void dx; void dy; void dt;
   if (!d.moved) select(e.clientX, e.clientY);
   // (31 December 2026) a look released in motion glides on and settles, as a turning head does, instead of stopping dead
   else if (performance.now() - lookV.t < 90) lookV.on = true;
@@ -677,6 +684,13 @@ addEventListener('blur', () => { keys.clear(); if (walker) updateKeys(); });
 
 addEventListener('pointermove', (e) => {
   if (phase !== 'museum' || project || drag || e.pointerType === 'touch') return;
+  // (3 January 2027) a destination circle under the pointer brightens
+  if (dests) {
+    ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera);
+    const di = dests.pick(ray.ray);
+    dests.setHover(di);
+    if (di >= 0) { canvas.style.cursor = 'pointer'; return; }
+  }
   const id = frameAt(e.clientX, e.clientY);
   if (id !== hoverId) {
     const was = hoverId && hoverId !== BIO_ID ? pictures.items.get(hoverId) : undefined;
@@ -722,16 +736,23 @@ function closeReading() {
 function select(x: number, y: number) {
   if (phase !== 'museum' || project || readingOpen) return;
   leaveTour();
+  // (3 January 2027) a destination circle: walk to it
+  if (dests) {
+    ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
+    const di = dests.pick(ray.ray);
+    if (di >= 0) { goDest(di); return; }
+  }
   const id = frameAt(x, y);
   // the installation: chosen once, the visitor is brought to it (and moves around it); chosen again, its text opens
   if (id === AIR_ID) { if (focusId === AIR_ID) openReading('air'); else focusAir(); return; }
   if (id === BIO_ID) { openReading(); return; }
-  if (id === MODEL_ID) {
-    const jav = content.projects.find((q) => q.id === 'javits');
-    if (focusId === MODEL_ID && !walker.walking && jav) { openItem(jav.frame); return; }
+  if (isModel(id)) {
+    const d = models.get(id!)!, pr = content.projects.find((q) => q.id === d.project);
+    if (focusId === id && !walker.walking && pr) { openItem(pr.frame); return; }
     { const f = focusId ? pictures.items.get(focusId) : undefined; if (f) f.target = 0; }
-    focusId = MODEL_ID;
-    const c = b2t(MODEL.c), st = b2t([MODEL.c[0] + 1.7, MODEL.c[1] - 2.9, 0]);
+    focusId = id;
+    // the visitor is brought to the model's corner, a little off its axis, looking down across it
+    const c = b2t(d.c), st = b2t([d.c[0] + d.half[0] + 1.25, d.c[1] - d.half[1] - 1.2, 0]);
     const a = anglesOf(c.clone().sub(new THREE.Vector3(st.x, 1.65, st.z)));
     walker.goTo(st.x, st.z, { lv: 0, face: { yaw: a.yaw, pitch: THREE.MathUtils.clamp(a.pitch, -0.45, 0.1), vfov: 56 } });
     return;
@@ -742,6 +763,8 @@ function select(x: number, y: number) {
   // mezzanine's soffit seen from below); glass lets it through, to the garden beyond the gallery's glazing
   const hit = world.raycastSolid(ray.ray);
   const p = walker.pick(ray.ray, hit ? hit.distance + 0.3 : 70);
+  // (3 January 2027) the floor clicked: go to the destination nearest that point
+  if (p && dests) { const di = dests.nearest(p.x, p.z, p.lv); if (di >= 0) { goDest(di); return; } }
   if (p) {
     if (focusId) { const f = pictures.items.get(focusId); if (f) f.target = 0; focusId = undefined; }
     walker.baseVfov = 56;
@@ -1405,7 +1428,8 @@ $('sound').onclick = () => audio.set(!audio.on);
 type Phase = 'gate' | 'film' | 'line' | 'museum';
 let phase: Phase = 'gate';
 let lineT = -1;                  // seconds into the line sequence
-const LINE_DUR = 6.4;            // from the film's hand-over to the first free step in the atrium (2 January 2027: 9.6 before, 12.4 before that)
+const LINE_DUR = 5.0;            // from the film's hand-over to the first free step in the atrium (3 January 2027: 6.4 before, 9.6, 12.4 before that)
+let swarm: Swarm | undefined;     // (3 January 2027) the hairlines flung out at the hand-over (swarm.ts)
 const frozenT = Q.has('t') ? Number(Q.get('t')) : undefined;
 
 /** The opening film (film3/film.json) ends on one luminous line drawn up the paper toward the vanishing point. The
@@ -1440,9 +1464,14 @@ function calibrateLine() {
   const dir = [-Math.sin(yaw) * Math.cos(down), Math.cos(yaw) * Math.cos(down), -Math.sin(down)];
   C0 = P(loc, [loc[0] + 10 * dir[0], loc[1] + 10 * dir[1], loc[2] + 10 * dir[2]], V0, 0);
   if (lines) { lineScene.remove(lines.mesh); lines.mesh.geometry.dispose(); }
-  lines = new Lines(lineSegments());
+  const segs = lineSegments();
+  lines = new Lines(segs);
   lines.mat.uniforms.uRes.value.set(W * PR, H * PR);
   lineScene.add(lines.mesh);
+  if (swarm) { lineScene.remove(swarm.mesh); swarm.dispose(); }
+  const many = GFX === 'low' || phone ? 90000 : 320000;
+  swarm = new Swarm(segs.filter((q) => q.t0 >= -1 && (q.i ?? 1) > 0), many);
+  lineScene.add(swarm.mesh);
 }
 
 /** the museum drawn in the brief's order: regulating line, structural grid, floor, walls, ceiling, openings, roof
@@ -1470,8 +1499,9 @@ function lineSegments() {
   // (2 January 2027) faster, and from several places at once: the drawing spreads as connected wavefronts from the
   // film's own lines (the axis before the eye), the three portals and the far end of the hall; primary geometry
   // first, construction lines rushing out past the corners and vanishing, then the complete wireframe for a moment
-  const START: Record<string, [number, number]> = { floor: [0.0, 0.75], walls: [0.2, 1.3], ceiling: [0.6, 1.8], openings: [0.9, 2.1],
-    apertures: [1.2, 2.4], glazing: [1.5, 2.6], proportions: [1.7, 2.9] };
+  // (3 January 2027) faster still, to keep pace with the film: the whole drawing is down in about a second and a half
+  const START: Record<string, [number, number]> = { floor: [0.0, 0.45], walls: [0.1, 0.75], ceiling: [0.3, 1.0], openings: [0.5, 1.15],
+    apertures: [0.65, 1.3], glazing: [0.8, 1.45], proportions: [0.9, 1.6] };
   const eye = b2t([0, -16.2, 1.25]);
   const seeds = [eye, b2t([0, 17, 0]), b2t([-14, 3, 0]), b2t([14, 3, 0]), b2t([0, 82, 0]), b2t([-37, 1, 0]), b2t([33, 3, 0])];
   const reach = (p: THREE.Vector3) => { let best = Infinity, at = seeds[0]; for (const q of seeds) { const d = p.distanceTo(q); if (d < best) { best = d; at = q; } } return { d: best, at }; };
@@ -1494,7 +1524,7 @@ function lineSegments() {
     // a vertical rises from the floor; a horizontal runs out from its end nearer the wavefront's seed
     const flip = Math.abs(a.y - b.y) > 0.5 ? a.y > b.y : a.distanceTo(r.at) > b.distanceTo(r.at);
     const A0 = flip ? b : a, B0 = flip ? a : b;
-    const t1 = t0 + 0.22 + 0.3 * len;
+    const t1 = t0 + 0.14 + 0.18 * len;
     segs.push({ a: A0, b: B0, t0, t1, w: W8[g] ?? 1, i: I8[g] ?? 1 });
     // construction lines: a fine ray runs on past the corner along the line, out across the space, and is gone
     if ((g === 'walls' || g === 'ceiling' || g === 'openings' || g === 'floor') && A0.distanceTo(B0) > 2 && hash(n + 0.5) < 0.42) {
@@ -1515,7 +1545,7 @@ const drawProg = (t: number) => t;
 function lineFrame(t: number) {
   // the camera carries the film's forward glide on without a pause: moving from the first frame, it rises from the
   // film's low viewpoint to eye height and settles, turning gently, on the atrium's first view
-  const s0 = THREE.MathUtils.clamp(t / 6.1, 0, 1);
+  const s0 = THREE.MathUtils.clamp(t / 4.8, 0, 1);
   const u = 1 - Math.pow(1 - s0, 2.2);
   pose = along([C0, stationPose(def.stations.hero)], u);
   viewShift = 0;
@@ -1527,15 +1557,18 @@ function lineFrame(t: number) {
     // a little of the film's light at first, condensing at once to a fine drafting line (31 December 2026: finer)
     const px = H / 720;
     // (2 January 2027) the film's light condenses within the first second into an extremely fine, sharp line
-    lines.mat.uniforms.uWidth.value = (0.8 * px - (0.8 * px - 0.4) * smooth(0.15, 1.3, t)) * PR;
-    lines.mat.uniforms.uGlow.value = 0.5 * (1 - smooth(0.1, 1.1, t));
-    lines.mat.uniforms.uAlpha.value = smooth(0.0, 0.5, t) * (1 - smooth(4.7, 6.0, t));
+    // (3 January 2027) finer still: the film's light is gone in half a second, the line a hair's breadth
+    lines.mat.uniforms.uWidth.value = (0.5 * px - (0.5 * px - 0.22) * smooth(0.05, 0.6, t)) * PR;
+    lines.mat.uniforms.uGlow.value = 0.15 * (1 - smooth(0.05, 0.5, t));
+    lines.mat.uniforms.uAlpha.value = smooth(0.0, 0.3, t) * (1 - smooth(4.0, 4.9, t));
     (lines.mat.uniforms.uInk.value as THREE.Color).copy(LUMINOUS);
   }
   // geometry becomes architecture: daylight enters the drawn space, the brightest surfaces first, until the room is lit
   comp.material.uniforms.uDark.value = 1;
-  // the complete wireframe holds a moment (about 2.9 to 3.2 s), then materials, surfaces, shadows and light emerge
-  comp.material.uniforms.uReveal.value = smooth(3.15, 5.7, t);
+  swarm?.frame(t, camera.position);
+  // the complete wireframe holds a moment, then materials, surfaces, shadows and light emerge with the music's release
+  // (about 3.1 s after the hand-over), quicker than before
+  comp.material.uniforms.uReveal.value = smooth(3.0, 4.4, t);
   comp.material.uniforms.uWash.value = 1;
   comp.material.uniforms.uColour.value = 1;
 }
@@ -1702,7 +1735,7 @@ function frame() {
     if (focusId && !walker.walking) {
       let away = false;
       if (focusId === AIR_ID) away = r !== 'drum';
-      else if (focusId === MODEL_ID) { const c = b2t(MODEL.c); away = Math.hypot(walker.pos.x - c.x, walker.pos.z - c.z) > 7; }
+      else if (isModel(focusId)) { const c = b2t(models.get(focusId)!.c); away = Math.hypot(walker.pos.x - c.x, walker.pos.z - c.z) > 7; }
       else {
         const f = pictures.items.get(focusId)?.def;
         if (f) { const c = b2t(f.centre); away = Math.hypot(walker.pos.x - c.x, walker.pos.z - c.z) > focusReach || v3.copy(c).project(camera).z > 1; }
@@ -1716,7 +1749,7 @@ function frame() {
     const was = lightMix;
     lightMix += (goal - lightMix) * (1 - Math.exp(-dt * 0.8));
     if (Math.abs(goal - lightMix) < 0.002) lightMix = goal;
-    if (lightMix !== was) { world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); }
+    if (lightMix !== was) { world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); models.setMix(lightMix); }
     if (xHeld && lightMode === 0 && lightMix === 0) { world.dropExhibition(); xHeld = false; }
   }
   exposureEV += (targetEV - exposureEV) * (1 - Math.exp(-dt * 1.1));
@@ -1724,6 +1757,7 @@ function frame() {
   applyCamera(pose);
   pictures.tick(dt);
   sculpture?.update(clock.elapsedTime, dt, Math.round(H * PR), phase === 'museum' && camera.position.x < -50);
+  if (dests) { dests.visible = phase === 'museum' && !project; dests.update(camera.position, walker.pos, walker.lv, dt); }
 
   // the world, the works multiplied into its paper, then the room materialising (or not) through the composite.
   // (2 January 2027) Once the room has fully appeared, and where the profile allows, the world is drawn as linear
@@ -2023,6 +2057,9 @@ async function boot() {
   beams = new Beams((def as unknown as { beams?: BeamDef[] }).beams ?? [], phone ? 6 : 12);
   sculpture = new Synaptic(b2t([SC.x, SC.y, SC.z]), phone, BASE + 'installation/face.bin');
   world.scene.add(sculpture.group);
+  world.scene.add(models.group);
+  // the circles are placed once the walk grid has loaded (they are checked against it)
+  world.ready.then(() => { dests = new Destinations(world.grid, (p) => b2t(p), phone); world.scene.add(dests.group); });
   // reflections: the room's probe, desktop only (high). On phones its six views from the room's middle drew the
   // neighbouring rooms' light maps onto the GPU (peak memory 313 -> 434 MB in the test): stability comes first there
   if (GFX === 'high' && !Q.has('noprobe')) world.ready.then(() => { probes = new Probes(renderer, world, true, 256); }).catch((e) => console.warn('[museum] probes', e));
@@ -2107,19 +2144,21 @@ async function boot() {
     el.className = 'label label-wide';
     el.dataset.work = AIR_ID;
     const touch = matchMedia('(pointer: coarse)').matches;
-    el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">${touch ? 'Swipe up to move around it · tap again to read' : 'Scroll to move around it · select again to read'}</span>`;
+    el.innerHTML = `<span class="l-kick">Installation</span><b>${esc(SYNAPTIC.title)}</b>${esc(SYNAPTIC.subtitle)}<span class="l-desc">${touch ? 'Tap a circle on the floor to move around it · tap again to read' : 'Select a circle on the floor to move around it · select again to read'}</span>`;
     labelsEl.appendChild(el);
     labelEls.set(AIR_ID, el);
-    const mel = document.createElement('p');
-    mel.className = 'label';
-    mel.dataset.work = MODEL_ID;
-    mel.innerHTML = `<span class="l-kick">Model</span><b>Javits Center Expansion</b>New York · massing model, about 1:200<span class="l-desc">An interpretive model, made from the project's photographs. ${touch ? 'Tap again' : 'Select again'} to open the project.</span>`;
-    labelsEl.appendChild(mel);
-    labelEls.set(MODEL_ID, mel);
+    for (const d of models.defs) {
+      const mel = document.createElement('p');
+      mel.className = 'label';
+      mel.dataset.work = d.id;
+      mel.innerHTML = `<span class="l-kick">Model</span><b>${esc(d.title)}</b>${esc(d.place)} · model, about 1:${d.scale}<span class="l-desc">An interpretive model of the building, made from the project's images. ${touch ? 'Tap again' : 'Select again'} to open the project.</span>`;
+      labelsEl.appendChild(mel);
+      labelEls.set(d.id, mel);
+    }
   }
 
   // the works on the walls load room by room, as the room's stations are fetched (see station())
-  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading: (k?: 'bio' | 'air') => openReading(k), audio: () => audio.debug(),
+  window.__museumDebug = { renderer: () => renderer, compRT: () => compRT, lineScene: () => lineScene, lines: () => lines, camera: () => camera, freezeP: (v?: number) => { freezeP = v; }, rect: (id: string) => pictures.rect(id, camera, W, H), travel, openItem, closeProject, focusFrame, at: () => here0, view: () => walker.view, walker: () => walker, world: () => world, select, stepAlong, routeScroll, goDest, dests: () => dests, pictures: () => pictures, THREE, state: () => ({ phase, hoverId, focusId, project: !!project }), tour: () => tour, beams: () => beams, snapEV: () => { const r = world.roomAt(walker.pos.x, walker.pos.z); if (r) exposureEV = (EXPOSURE[r] ?? exposureEV) * (1 - lightMix) + (EXPOSURE_X[r] ?? exposureEV) * lightMix; return exposureEV; }, light: () => ({ lightMode, lightMix, lightReady }), swipe: () => lastSwipe, snapLight: () => { if (lightReady) { lightMix = lightMode; world.setMix(lightMix); plaques?.setMix(lightMix); entrance?.setMix(lightMix); } return lightMix; }, reading: () => readingOpen, openReading: (k?: 'bio' | 'air') => openReading(k), audio: () => audio.debug(),
     gfx: () => ({ profile: GFX, canHDR, hdr: HDRU.uHDR.value, finish: finishK, dof: dofK, samples: rts[0].samples, type: rts[0].texture.type, probeRooms: probes?.rooms }),
     // luminance percentiles of the scene's linear radiance (HDR profiles): for tuning the bloom threshold
     hdrStats: () => {

@@ -62,8 +62,8 @@ WEB_TRIS = {"island_tree_01": 70000, "island_tree_02": 60000, "island_tree_03": 
 ROCK_TRIS = {"mountainside": 30000}
 FLOOR_MATS = {"light_polished_concrete", "hall_limestone", "chamber_floor"}
 # texels per metre per group (the outside needs little); and the room each group belongs to
-DENSITY = {"pavilion": 26, "architecture": 30, "gallery": 32, "drum": 28, "court": 24, "vision": 28, "exterior": 2.2}
-ROOM_ID = {"pavilion": 1, "architecture": 2, "gallery": 3, "drum": 4, "court": 5, "vision": 6, "exterior": 0}
+DENSITY = {"pavilion": 26, "architecture": 30, "gallery": 32, "drum": 28, "court": 24, "bfwall": 30, "vision": 28, "exterior": 2.2}
+ROOM_ID = {"pavilion": 1, "architecture": 2, "gallery": 3, "drum": 4, "court": 5, "bfwall": 5, "vision": 6, "exterior": 0}
 
 
 def asset_of(o):
@@ -83,6 +83,8 @@ def group_of(o):
     n = o.name
     if n.startswith(("outside", "land_")) or asset_of(o) == "mountainside":
         return "exterior"
+    if n.startswith("bf_wall"):                    # (3 January 2027) the board-formed walls: the site draws their boards
+        return "bfwall"
     c = bbox_centre(o)
     x, y = c.x, c.y
     if 14.5 < x < 53 and y < 17.6:
@@ -95,7 +97,7 @@ def group_of(o):
         return "gallery"
     if x <= -58.9 and -12 < y < 13:
         return "drum"
-    if -60 < x < -8.5 and 6.6 <= y <= 24:
+    if -60 < x < -8.5 and 6.6 <= y <= 38.5:      # (3 January 2027) the garden now runs out to y 37
         return "court"
     return "exterior"
 
@@ -348,7 +350,7 @@ meta = {"version": 5, "units": "metres; Blender coordinates (x east, y north, z 
         "groups": [], "frames": FRAMES, "lines": M["LINES"], "sun_dir": list(M["sun_d"]),
         "spawn": M["STATIONS"]["hero"], "stations": M["STATIONS"], "room_ids": ROOM_ID,
         "room_boxes": {"pavilion": [-15, 15, -18, 18], "architecture": [-9, 9, 18, 83], "gallery": [-59, -15, -5, 6.7],
-                       "drum": [-85, -59, -8, 13], "court": [-57, -9, 6.7, 22], "vision": [15, 52, -11, 17]},
+                       "drum": [-85, -59, -8, 13], "court": [-57, -9, 6.7, 37.5], "vision": [15, 52, -11, 17]},
         "line_cams": {"c0": M["wp"]((0, -M["HY"] + 0.25, 0.16), (0, M["AY1"], 0.0), 52),
                       "c1": M["wp"]((0, -14.6, 0.9), (0, M["AY1"], 2.6), 54)},
         "sky": {"strength": M["SKY_STRENGTH"], "horizon": [0.93, 0.93, 0.92], "mid": [0.70, 0.78, 0.90], "zenith": [0.30, 0.50, 0.86]},
@@ -411,7 +413,7 @@ def bake_vertices(name, g):
 
 
 export_objs = []
-for name in ["pavilion", "architecture", "gallery", "drum", "court", "vision", "exterior"]:
+for name in ["pavilion", "architecture", "gallery", "drum", "court", "bfwall", "vision", "exterior"]:
     if organic.get(name):
         og = join_organic(name, organic[name])
         if not SKIP_BAKE and (ONLY == ["all"] or name in ONLY):
